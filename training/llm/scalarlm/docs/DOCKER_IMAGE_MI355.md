@@ -86,16 +86,27 @@ The chart ships a hardware file for this image. Pass it after the model file:
 helm install qwen3 repo/deployment/helm/scalarlm -n scalarlm --create-namespace \
   -f repo/deployment/helm/scalarlm/values/qwen3-32b.yaml \
   -f repo/deployment/helm/scalarlm/values/hardware/amd-mi355x.yaml \
-  --set megatron.gpus=8 --set extraConfig.max_gpus_per_node=8
+  --set megatron.gpus=8 \
+  --set cloudflared.tunnelToken=$CF_TOKEN
 ```
 
 [`values/hardware/amd-mi355x.yaml`](../repo/deployment/helm/scalarlm/values/hardware/amd-mi355x.yaml)
-sets this image, requests GPUs as `amd.com/gpu`, runs the GPU pods with an
-unconfined seccomp profile and gives them a 64Gi `/dev/shm`; a pod's default
-64 MB deadlocks RCCL exactly as the Docker default does. The cluster needs the
-AMD GPU device plugin, which passes `/dev/kfd` and `/dev/dri` into the pod.
-`max_gpus_per_node` is the chart's spelling of `SCALARLM_MAX_GPUS_PER_NODE`.
-The rendered manifests have not been deployed on an MI355X cluster yet.
+is the pod-spec form of the flags above:
+
+| `docker run` | Chart |
+|---|---|
+| `--device=/dev/kfd --device=/dev/dri` | `amd.com/gpu` requests; the AMD GPU device plugin passes the devices in |
+| `--shm-size=64g` | 64Gi memory-backed `/dev/shm` on the vLLM and training pods |
+| `--security-opt seccomp=unconfined` | `seccompProfile: Unconfined` on those pods |
+| `--cap-add SYS_PTRACE --cap-add IPC_LOCK` | added to both containers |
+| `--group-add video` | not set: the containers run as root, which opens the device nodes without the group |
+| `--ulimit memlock=-1` | no pod equivalent; `IPC_LOCK` lets the process lock memory past the runtime's limit |
+| `SCALARLM_MAX_GPUS_PER_NODE=8` | `megatron.gpus=8` sets `max_gpus_per_node` |
+
+The model files carry NVIDIA-cluster settings (`rdma/hca`, the `longhorn` storage class,
+`vllm.extraArgs`); see the chart README before reusing one. The rendered manifests have not
+been deployed on an MI355X cluster yet, so the last two rows of the table in particular are
+untested.
 
 ## Customizing the training recipe (`ml/`)
 

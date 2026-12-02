@@ -16,6 +16,9 @@ gpu:
   # default, or RuntimeDefault / Unconfined. ROCm needs Unconfined on clusters
   # that default pods to RuntimeDefault.
   seccompProfile: ""
+  # Linux capabilities added to the GPU containers (vllm, megatron), on top of
+  # megatron.capabilities and megatron.extraCapabilities.
+  capabilities: []
 
 model: Qwen/Qwen3-14B
 gpu_memory_utilization: 0.85
@@ -89,6 +92,9 @@ megatron:
   enabled: true
   hostPID: true
   hostIPC: false
+  # Also written to cray-config as max_gpus_per_node when above 1, unless
+  # extraConfig.max_gpus_per_node is set. The application default of 1 caps
+  # every training job to a single GPU.
   gpus: 1
   resources: {}
   extraResources: {}

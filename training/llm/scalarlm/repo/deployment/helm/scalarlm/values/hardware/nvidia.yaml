@@ -5,11 +5,8 @@
 # The cluster needs the NVIDIA device plugin (or NVIDIA GPU Operator), which
 # advertises nvidia.com/gpu. The image comes from the chart default and the
 # model file's tag; set image.repository and image.tag to use another build.
+#
+# These are the chart defaults, so this file changes nothing today. It exists
+# so that both vendors are selected the same way.
 gpu:
   resourceName: nvidia.com/gpu
-
-# Where the NVIDIA runtime is the node default, a pod without a GPU request
-# still sees every GPU. Keep them out of the api pod.
-api:
-  extraEnv:
-    NVIDIA_VISIBLE_DEVICES: "none"

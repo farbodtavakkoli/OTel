@@ -78,7 +78,9 @@ spec:
             limits:
               {{- include "scalarlm.limits" (dict "root" . "component" .Values.megatron) | nindent 14 }}
               {{- range $k, $v := .Values.megatron.extraResources }}
+              {{- if not (kindIs "invalid" $v) }}
               {{ $k }}: {{ $v }}
+              {{- end }}
               {{- end }}
             {{- with (include "scalarlm.resourcesWithoutLimits" .Values.megatron) }}
             {{- . | nindent 12 }}
@@ -86,10 +88,7 @@ spec:
           securityContext:
             capabilities:
               add:
-                {{- range .Values.megatron.capabilities }}
-                - {{ . }}
-                {{- end }}
-                {{- range .Values.megatron.extraCapabilities }}
+                {{- range (concat .Values.megatron.capabilities .Values.megatron.extraCapabilities .Values.gpu.capabilities | uniq) }}
                 - {{ . }}
                 {{- end }}
       volumes:

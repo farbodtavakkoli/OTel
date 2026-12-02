@@ -79,6 +79,14 @@ spec:
             {{- with (include "scalarlm.resourcesWithoutLimits" .Values.vllm) }}
             {{- . | nindent 12 }}
             {{- end }}
+          {{- with .Values.gpu.capabilities }}
+          securityContext:
+            capabilities:
+              add:
+                {{- range . }}
+                - {{ . }}
+                {{- end }}
+          {{- end }}
       volumes:
         - name: scalarlm-jobs
           persistentVolumeClaim:

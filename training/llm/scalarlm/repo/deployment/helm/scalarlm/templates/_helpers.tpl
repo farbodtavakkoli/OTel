@@ -83,6 +83,9 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if eq .serverList "vllm" -}}
 {{- $lines = append $lines (printf "api_url: \"http://%s:%v\"" (include "scalarlm.fullname" $root) $root.Values.service.api_port) -}}
 {{- end -}}
+{{- if and (gt (int $root.Values.megatron.gpus) 1) (not (hasKey $root.Values.extraConfig "max_gpus_per_node")) -}}
+{{- $lines = append $lines (printf "max_gpus_per_node: %d" (int $root.Values.megatron.gpus)) -}}
+{{- end -}}
 {{- range $k, $v := $root.Values.extraConfig -}}
 {{- if and (kindIs "string" $v) (eq $v "") -}}
 {{- $lines = append $lines (printf "%s: \"\"" $k) -}}
@@ -138,6 +141,11 @@ keyed by gpu.resourceName. Call with (dict "root" . "component" .Values.vllm).
 */}}
 {{- define "scalarlm.limits" -}}
 {{- $limits := deepCopy (default dict (default dict .component.resources).limits) -}}
+{{- range $vendorKey := list "nvidia.com/gpu" "amd.com/gpu" -}}
+{{- if and (hasKey $limits $vendorKey) (ne $vendorKey $.root.Values.gpu.resourceName) -}}
+{{- fail (printf "resources.limits sets %s but gpu.resourceName is %s; a pod cannot request both. Use <component>.gpus for the GPU count." $vendorKey $.root.Values.gpu.resourceName) -}}
+{{- end -}}
+{{- end -}}
 {{- if not (hasKey $limits .root.Values.gpu.resourceName) -}}
 {{- $_ := set $limits .root.Values.gpu.resourceName (default 0 .component.gpus) -}}
 {{- end -}}

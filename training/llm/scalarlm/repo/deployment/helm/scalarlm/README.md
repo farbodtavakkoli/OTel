@@ -38,23 +38,39 @@ file's tag:
 helm install qwen3 ./deployment/helm/scalarlm -n scalarlm --create-namespace \
   -f ./deployment/helm/scalarlm/values/qwen3-32b.yaml \
   -f ./deployment/helm/scalarlm/values/hardware/amd-mi355x.yaml \
-  --set megatron.gpus=8 --set extraConfig.max_gpus_per_node=8
+  --set megatron.gpus=8 \
+  --set cloudflared.tunnelToken=$CF_TOKEN
 
 # NVIDIA
 helm install qwen3 ./deployment/helm/scalarlm -n scalarlm --create-namespace \
   -f ./deployment/helm/scalarlm/values/qwen3-32b.yaml \
   -f ./deployment/helm/scalarlm/values/hardware/nvidia.yaml \
-  --set megatron.gpus=8 --set extraConfig.max_gpus_per_node=8
+  --set megatron.gpus=8 \
+  --set cloudflared.tunnelToken=$CF_TOKEN
 ```
+
+The model files enable the Cloudflare tunnel, so the install fails without a
+token; pass `--set cloudflared.enabled=false` to go without the tunnel.
 
 GPU counts are `api.gpus`, `vllm.gpus` and `megatron.gpus`, requested as
 `gpu.resourceName`. Without a hardware file the chart requests
-`nvidia.com/gpu`, as before. `max_gpus_per_node` defaults to 1 on every
-vendor and caps each training job to a single GPU, whatever `megatron.gpus`
-says; set it to the per-pod GPU count.
+`nvidia.com/gpu`, as before, and `values/hardware/nvidia.yaml` only restates
+those defaults. A `nvidia.com/gpu` or `amd.com/gpu` key under
+`resources.limits` that differs from `gpu.resourceName` fails the render.
 
-The existing model files were written for NVIDIA images. Their
-`vllm.extraArgs` have not been checked on ROCm.
+`megatron.gpus` above 1 is also written to the cray config as
+`max_gpus_per_node`, whose default of 1 caps each training job to a single
+GPU. `extraConfig.max_gpus_per_node` overrides it.
+
+The model files were written for specific NVIDIA clusters and a hardware file
+does not undo that. Check these before using one elsewhere:
+
+- `megatron.extraResources` requests `rdma/hca: 1` in `qwen3-14b.yaml` and
+  `qwen3-32b.yaml`. Pods stay pending on a cluster without that resource;
+  drop it with `--set megatron.extraResources.rdma/hca=null`.
+- `storage.*.storageClass` is `longhorn`.
+- `vllm.extraArgs` have not been checked on ROCm.
+- `api.extraEnv.NVIDIA_VISIBLE_DEVICES` is ignored on AMD.
 
 ## What you configure
 
@@ -63,6 +79,7 @@ The existing model files were written for NVIDIA images. Their
 | `model`                         | HF model ID                            |
 | `gpu.resourceName`              | `nvidia.com/gpu` \| `amd.com/gpu`      |
 | `gpu.seccompProfile`            | seccomp profile of the vllm and megatron pods (`Unconfined` for ROCm) |
+| `gpu.capabilities`              | capabilities added to the vllm and megatron containers |
 | `api.gpus` / `vllm.gpus` / `megatron.gpus` | GPUs per pod              |
 | `replicaCounts.inference`       | vLLM replicas (set 0 to disable)       |
 | `replicaCounts.training`        | Megatron StatefulSet replicas          |
