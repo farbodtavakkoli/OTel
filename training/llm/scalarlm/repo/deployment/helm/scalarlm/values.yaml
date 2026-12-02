@@ -5,6 +5,18 @@ image:
 
 imagePullSecrets: []
 
+# GPU vendor wiring. The chart itself is vendor neutral; values/hardware/ holds
+# one file per accelerator that sets these together with the matching image.
+gpu:
+  # Extended resource advertised by the cluster's device plugin:
+  # nvidia.com/gpu (NVIDIA device plugin / GPU Operator) or
+  # amd.com/gpu (AMD GPU device plugin / GPU Operator).
+  resourceName: nvidia.com/gpu
+  # Seccomp profile for the GPU pods (vllm, megatron): "" leaves the cluster
+  # default, or RuntimeDefault / Unconfined. ROCm needs Unconfined on clusters
+  # that default pods to RuntimeDefault.
+  seccompProfile: ""
+
 model: Qwen/Qwen3-14B
 gpu_memory_utilization: 0.85
 max_train_time: 86400
@@ -39,9 +51,10 @@ storage:
     hostPath: /root/.cache
 
 api:
-  resources:
-    limits:
-      nvidia.com/gpu: 0
+  # GPUs requested as <gpu.resourceName>. A key of that name under
+  # resources.limits takes precedence.
+  gpus: 0
+  resources: {}
   extraEnv: {}
   hostPort: false
   nodeAffinityHostnames: []
@@ -55,11 +68,14 @@ api:
 
 vllm:
   enabled: true
-  resources:
-    limits:
-      nvidia.com/gpu: 1
+  gpus: 1
+  resources: {}
   extraArgs: []
   extraEnv: {}
+  dshm:
+    kind: disabled
+    sizeLimit: 64Gi
+    hostPath: /dev/shm
   nodeAffinityHostnames: []
   probes:
     enabled: true
@@ -73,9 +89,8 @@ megatron:
   enabled: true
   hostPID: true
   hostIPC: false
-  resources:
-    limits:
-      nvidia.com/gpu: 1
+  gpus: 1
+  resources: {}
   extraResources: {}
   capabilities:
     - NET_ADMIN

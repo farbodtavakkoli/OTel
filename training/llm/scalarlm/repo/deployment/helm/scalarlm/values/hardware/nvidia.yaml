@@ -1,0 +1,15 @@
+# NVIDIA GPUs (CUDA). Apply after the model file:
+#
+#   helm install qwen3 . -f values/qwen3-32b.yaml -f values/hardware/nvidia.yaml
+#
+# The cluster needs the NVIDIA device plugin (or NVIDIA GPU Operator), which
+# advertises nvidia.com/gpu. The image comes from the chart default and the
+# model file's tag; set image.repository and image.tag to use another build.
+gpu:
+  resourceName: nvidia.com/gpu
+
+# Where the NVIDIA runtime is the node default, a pod without a GPU request
+# still sees every GPU. Keep them out of the api pod.
+api:
+  extraEnv:
+    NVIDIA_VISIBLE_DEVICES: "none"

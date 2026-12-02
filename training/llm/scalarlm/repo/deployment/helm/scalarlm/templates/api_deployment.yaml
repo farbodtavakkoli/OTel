@@ -76,7 +76,11 @@ spec:
               mountPath: /root/.cache/huggingface
             {{- end }}
           resources:
-            {{- toYaml .Values.api.resources | nindent 12 }}
+            limits:
+              {{- include "scalarlm.limits" (dict "root" . "component" .Values.api) | nindent 14 }}
+            {{- with (include "scalarlm.resourcesWithoutLimits" .Values.api) }}
+            {{- . | nindent 12 }}
+            {{- end }}
       volumes:
         - name: scalarlm-jobs
           persistentVolumeClaim:

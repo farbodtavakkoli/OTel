@@ -80,18 +80,22 @@ For multi-GPU training submit `gpus: 8, nodes: 1` in `train_args`.
 
 ### Helm chart
 
-```yaml
-image:
-  repository: farbodatdocker/scalarlm
-  tag: mi355-v1.8          # AMD MI355X / gfx950; use the H100 tag for NVIDIA
-  pullPolicy: Always
+The chart ships a hardware file for this image. Pass it after the model file:
+
+```bash
+helm install qwen3 repo/deployment/helm/scalarlm -n scalarlm --create-namespace \
+  -f repo/deployment/helm/scalarlm/values/qwen3-32b.yaml \
+  -f repo/deployment/helm/scalarlm/values/hardware/amd-mi355x.yaml \
+  --set megatron.gpus=8 --set extraConfig.max_gpus_per_node=8
 ```
 
-The chart's stock `values.yaml` points at `gdiamos/scalarlm-nvidia-12.0`, an NVIDIA image
-that will not run on this hardware — override the image block. The AMD device flags above
-have no `docker run` equivalent in a pod spec: request GPUs through the AMD device plugin
-(`amd.com/gpu`), mount `/dev/kfd` and `/dev/dri`, and size `/dev/shm` — a pod's default
-64 MB deadlocks RCCL exactly as the Docker default does.
+[`values/hardware/amd-mi355x.yaml`](../repo/deployment/helm/scalarlm/values/hardware/amd-mi355x.yaml)
+sets this image, requests GPUs as `amd.com/gpu`, runs the GPU pods with an
+unconfined seccomp profile and gives them a 64Gi `/dev/shm`; a pod's default
+64 MB deadlocks RCCL exactly as the Docker default does. The cluster needs the
+AMD GPU device plugin, which passes `/dev/kfd` and `/dev/dri` into the pod.
+`max_gpus_per_node` is the chart's spelling of `SCALARLM_MAX_GPUS_PER_NODE`.
+The rendered manifests have not been deployed on an MI355X cluster yet.
 
 ## Customizing the training recipe (`ml/`)
 

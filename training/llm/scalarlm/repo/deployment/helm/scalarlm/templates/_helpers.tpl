@@ -131,3 +131,50 @@ dnsConfig:
   value: {{ $v | quote }}
 {{- end }}
 {{- end -}}
+
+{{/*
+Resource limits of one component: its resources.limits plus the GPU request,
+keyed by gpu.resourceName. Call with (dict "root" . "component" .Values.vllm).
+*/}}
+{{- define "scalarlm.limits" -}}
+{{- $limits := deepCopy (default dict (default dict .component.resources).limits) -}}
+{{- if not (hasKey $limits .root.Values.gpu.resourceName) -}}
+{{- $_ := set $limits .root.Values.gpu.resourceName (default 0 .component.gpus) -}}
+{{- end -}}
+{{- toYaml $limits -}}
+{{- end -}}
+
+{{/*
+Component resources other than limits (for example requests), if any.
+*/}}
+{{- define "scalarlm.resourcesWithoutLimits" -}}
+{{- $rest := omit (default dict .resources) "limits" -}}
+{{- if $rest -}}
+{{ toYaml $rest }}
+{{- end -}}
+{{- end -}}
+
+{{- define "scalarlm.gpuPodSecurityContext" -}}
+{{- if .Values.gpu.seccompProfile -}}
+securityContext:
+  seccompProfile:
+    type: {{ .Values.gpu.seccompProfile }}
+{{- end -}}
+{{- end -}}
+
+{{/*
+/dev/shm volume. Call with a component's dshm block.
+*/}}
+{{- define "scalarlm.dshmVolume" -}}
+{{- if eq .kind "emptyDir" -}}
+- name: dshm
+  emptyDir:
+    medium: Memory
+    sizeLimit: {{ .sizeLimit }}
+{{- else if eq .kind "hostPath" -}}
+- name: dshm
+  hostPath:
+    path: {{ .hostPath }}
+    type: Directory
+{{- end -}}
+{{- end -}}
