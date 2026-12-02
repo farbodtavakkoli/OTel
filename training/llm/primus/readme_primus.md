@@ -18,6 +18,7 @@ execs `primus-cli`.
 
 - `train_llm_primus.py` — launcher; resolves the config for your GPU arch, splits the data, checks ROCm, execs `primus-cli`.
 - `otel_recipes/chat_sft.py` — Megatron-Bridge recipe that wraps a stock fine-tuning recipe and trains on chat JSONL instead of SQuAD.
+- `tests/` — CPU tests of the data split and the chat rendering: `pip install pytest && python -m pytest tests`.
 - `data/OTel_LLM_sample_10.jsonl` — 10-row chat-`messages` sample.
 - `configs/MI300X/qwen3_32b_sft_posttrain.yaml` — full fine-tune, gfx942 (MI300X / MI325X).
 - `configs/MI300X/qwen3_32b_lora_posttrain.yaml` — LoRA, gfx942.
@@ -125,7 +126,9 @@ argument, so on its own Primus always fine-tunes on SQuAD. The configs in this f
 dataset:
 
 1. `train_llm_primus.py` shuffles `--data-path` and writes `training.jsonl` and
-   `validation.jsonl` (`--val-fraction`, default 0.1) to `<--work-dir>/otel_dataset`.
+   `validation.jsonl` (`--val-fraction`, default 0.1) to `<--work-dir>/otel_dataset`. Every
+   row needs at least one turn before a final assistant turn; a bad row stops the launcher
+   with its line number.
 2. Inside the training process the recipe renders each row with the model's chat template
    into a prompt (everything up to the generation prompt) and an answer (the last assistant
    turn), under `otel_dataset/rendered/<tokenizer>-seq<seq_length>/`. The loss covers the
@@ -139,15 +142,31 @@ Things to know:
   turns validation off with a warning when the validation split is. The 10-row sample trains
   with the SFT configs (`global_batch_size: 8`); for LoRA pass `--global-batch-size 8`.
 - **The Qwen3 answer starts with an empty `<think>` block,** because that is how its chat
-  template renders an assistant turn. The recipe refuses a tokenizer whose template it cannot
-  split into prompt + answer + EOS.
-- **`otel_recipes` must be importable in the training process.** The launcher mounts this
-  folder into the container and sets `PYTHONPATH`. For a raw `primus-cli` run, mount the
-  folder yourself and add it to `PYTHONPATH`.
+  template renders an assistant turn. The tuned model therefore answers without reasoning.
+  The training tokens are the same in both inference modes: with the default prompt the
+  model writes the empty block itself, and with `enable_thinking=False` (what the GRPO judge
+  and the torchtitan recipe in this repo use) the template puts it in the prompt. Neither
+  mode has been tried on a tuned checkpoint yet. The recipe refuses a tokenizer whose
+  template it cannot split into prompt + answer + EOS.
+- **Evaluation wraps around.** With the `batch` dataloader Megatron-Bridge cycles the
+  validation split, so `eval_iters` (32 in the stock recipe) larger than the split repeats
+  rows instead of failing. This is from reading the code; confirm on the first GPU run.
+- **`otel_recipes` must be importable in the training process.** The launcher bind-mounts
+  this folder into the container at the same path and sets `PYTHONPATH`. For a raw
+  `primus-cli` run, pass `--volume <this folder>:<this folder>` (a bare path makes Docker
+  create an empty volume) and add it to `PYTHONPATH`.
+- **`--mode slurm` is unverified, and multi-node needs a shared filesystem** for this folder
+  and `--work-dir`. Ranks coordinate the rendering with `flock`, which is unreliable on NFS;
+  render once with a single-node run first, and later runs reuse the files.
+- **Rendering is single-threaded** and the other ranks wait for it. It runs once per
+  tokenizer and `seq_length`, but budget for it on a large corpus.
+- **`--work-dir` grows and its files are root-owned.** It holds the converted base checkpoint
+  as well as the data, and the container writes as root. The default `primus_work/` is
+  git-ignored.
 - **Status:** the recipe and data path were checked on CPU against Primus `release/v26.5`
   and its pinned Megatron-Bridge (config loading through Primus, and token-for-token
   agreement with the chat template on the sample rows). A training run on MI300X / MI355X
-  has not been done yet.
+  has not been done yet, and neither has the container launch.
 
 Primus's `auto_filter_and_call()` silently drops keys the stock recipe does not accept
 (`Retry 20: Removing invalid parameter '...'`) instead of failing. It drops
@@ -230,7 +249,7 @@ A LoRA run must report a far smaller trainable-parameter count than SFT; the ful
 | `--cli` | `./primus-cli` | Path to `primus-cli`; a repo clone usually exposes `./runner/primus-cli` |
 | `--data-path` | `data/OTel_LLM_sample_10.jsonl` | Chat JSONL to train on (see Data) |
 | `--work-dir` | `primus_work` | Host folder for the prepared dataset; mounted at `/data` in container mode, so the converted base checkpoint lands here too |
-| `--val-fraction` | `0.1` | Share of rows held out for validation; `0` disables validation |
+| `--val-fraction` | `0.1` | Share of rows held out for validation, from `0` (no validation) to below `1` |
 | `--split-seed` | `5678` | Seed of the train/validation shuffle |
 | `--train-iters` | `None` | Override `train_iters` in the YAML |
 | `--global-batch-size` | `None` | Override `global_batch_size` |

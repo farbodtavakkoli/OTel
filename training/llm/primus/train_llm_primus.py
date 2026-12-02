@@ -79,33 +79,69 @@ def resolve_config(args):
             f"qwen3_32b_{args.method}_posttrain.yaml")
 
 
+def read_row_offsets(data_path):
+    """Validate every row and return the byte offset of each, without keeping the text."""
+    offsets = []
+    with open(data_path, "rb") as handle:
+        number = 0
+        while True:
+            offset = handle.tell()
+            line = handle.readline()
+            if not line:
+                break
+            number += 1
+            if not line.strip():
+                continue
+            try:
+                messages = json.loads(line).get("messages")
+            except (json.JSONDecodeError, AttributeError) as error:
+                raise SystemExit(f"{data_path} line {number}: not a JSON object ({error})")
+            if not isinstance(messages, list) or len(messages) < 2 or messages[-1].get("role") != "assistant":
+                raise SystemExit(
+                    f"{data_path} line {number}: expected \"messages\" with at least one turn "
+                    "before a final assistant turn"
+                )
+            offsets.append(offset)
+    return offsets
+
+
 def prepare_dataset(args):
     """Split --data-path into the training.jsonl / validation.jsonl the recipe reads."""
-    with open(args.data_path, encoding="utf-8") as handle:
-        rows = [line for line in handle if line.strip()]
-    for number, line in enumerate(rows, start=1):
-        messages = json.loads(line).get("messages")
-        if not messages or messages[-1].get("role") != "assistant":
-            raise SystemExit(f"{args.data_path} line {number}: expected \"messages\" ending with an assistant turn")
+    if not 0 <= args.val_fraction < 1:
+        raise SystemExit(f"--val-fraction must be at least 0 and below 1, got {args.val_fraction}")
 
-    random.Random(args.split_seed).shuffle(rows)
-    val_count = min(round(len(rows) * args.val_fraction), len(rows) - 1)
+    offsets = read_row_offsets(args.data_path)
+    if not offsets:
+        raise SystemExit(f"{args.data_path} has no rows")
+    val_count = 0
     if args.val_fraction > 0:
-        val_count = max(val_count, 1)
-    splits = {"training.jsonl": rows[val_count:], "validation.jsonl": rows[:val_count]}
+        if len(offsets) < 2:
+            raise SystemExit(
+                f"{args.data_path} has 1 row; a validation split needs at least 2. "
+                "Add data or pass --val-fraction 0."
+            )
+        val_count = min(max(round(len(offsets) * args.val_fraction), 1), len(offsets) - 1)
+
+    # The trainer reads rows in file order, so shuffle here.
+    random.Random(args.split_seed).shuffle(offsets)
+    splits = {"training.jsonl": offsets[val_count:], "validation.jsonl": offsets[:val_count]}
 
     dataset_dir = os.path.join(os.path.abspath(args.work_dir), DATASET_SUBDIR)
     if args.dry_run:
         return dataset_dir
     os.makedirs(dataset_dir, exist_ok=True)
-    for name, split in splits.items():
-        path = os.path.join(dataset_dir, name)
-        if split:
-            with open(path, "w", encoding="utf-8") as handle:
-                handle.writelines(line if line.endswith("\n") else line + "\n" for line in split)
-        elif os.path.exists(path):
-            os.remove(path)
-    logger.info("dataset: %d training / %d validation rows in %s", len(rows) - val_count, val_count, dataset_dir)
+    with open(args.data_path, "rb") as source:
+        for name, split in splits.items():
+            path = os.path.join(dataset_dir, name)
+            if not split:
+                if os.path.exists(path):
+                    os.remove(path)
+                continue
+            with open(path, "wb") as target:
+                for offset in split:
+                    source.seek(offset)
+                    target.write(source.readline().rstrip(b"\r\n") + b"\n")
+    logger.info("dataset: %d training / %d validation rows in %s", len(offsets) - val_count, val_count, dataset_dir)
     return dataset_dir
 
 
@@ -129,7 +165,7 @@ def build_command(args, config, dataset_dir):
         if os.getenv("HF_TOKEN"):
             cmd += ["--env", f"HF_TOKEN={os.environ['HF_TOKEN']}"]
         # This folder holds the recipe module and the configs; mount it at the same path.
-        cmd += ["--volume", RECIPE_DIR, "--env", f"PYTHONPATH={RECIPE_DIR}"]
+        cmd += ["--volume", f"{RECIPE_DIR}:{RECIPE_DIR}", "--env", f"PYTHONPATH={RECIPE_DIR}"]
         cmd += ["--volume", f"{os.path.abspath(args.work_dir)}:{CONTAINER_DATA_DIR}"]
         dataset_root = f"{CONTAINER_DATA_DIR}/{DATASET_SUBDIR}"
         if os.path.exists(config):

@@ -57,8 +57,8 @@ def render_chat_row(messages, tokenizer):
     again. For Qwen3 the answer therefore starts with the empty ``<think>``
     block its template gives an assistant turn.
     """
-    if not messages or messages[-1].get("role") != "assistant":
-        raise ValueError("each row must end with an assistant message")
+    if len(messages) < 2 or messages[-1].get("role") != "assistant":
+        raise ValueError("a row needs at least one turn before a final assistant turn")
     prompt = tokenizer.apply_chat_template(messages[:-1], tokenize=False, add_generation_prompt=True)
     rendered = tokenizer.apply_chat_template(messages, tokenize=False).rstrip()
     eos = tokenizer.eos_token or ""
@@ -96,12 +96,16 @@ def render_split(source_path, target_path, tokenizer, seq_length):
                 return previous["rows"]
 
         kept, dropped = 0, 0
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=target_dir, delete=False) as out:
-            with open(source_path, encoding="utf-8") as source:
-                for line in source:
+        out = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=target_dir, delete=False)
+        try:
+            with out, open(source_path, encoding="utf-8") as source:
+                for number, line in enumerate(source, start=1):
                     if not line.strip():
                         continue
-                    prompt, answer = render_chat_row(json.loads(line)["messages"], tokenizer)
+                    try:
+                        prompt, answer = render_chat_row(json.loads(line)["messages"], tokenizer)
+                    except (ValueError, KeyError, TypeError) as error:
+                        raise ValueError(f"{source_path} line {number}: {error}") from error
                     # +1 for the EOS token the dataset appends. Over-length rows are
                     # dropped: truncating the prompt would cut the generation prompt.
                     tokens = len(tokenizer(prompt + answer, add_special_tokens=False)["input_ids"]) + 1
@@ -110,6 +114,9 @@ def render_split(source_path, target_path, tokenizer, seq_length):
                         continue
                     out.write(json.dumps({"input": prompt, "output": answer}, ensure_ascii=False) + "\n")
                     kept += 1
+        except BaseException:
+            os.unlink(out.name)
+            raise
 
         # Megatron-Bridge caches a line index next to the file; it is stale now.
         for name in os.listdir(target_dir):

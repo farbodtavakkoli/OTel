@@ -1,0 +1,102 @@
+import json
+from types import SimpleNamespace
+
+import pytest
+
+import train_llm_primus as launcher
+
+
+def write_rows(path, count):
+    lines = [
+        json.dumps({"messages": [{"role": "user", "content": f"q{i}"}, {"role": "assistant", "content": f"a{i}"}]})
+        for i in range(count)
+    ]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return lines
+
+
+def make_args(tmp_path, **overrides):
+    values = dict(data_path=str(tmp_path / "data.jsonl"), work_dir=str(tmp_path / "work"),
+                  val_fraction=0.1, split_seed=5678, dry_run=False)
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def read_split(dataset_dir, name):
+    path = dataset_dir / name
+    return path.read_text(encoding="utf-8").splitlines() if path.exists() else None
+
+
+@pytest.mark.parametrize("rows,fraction,expected", [
+    (10, 0.1, (9, 1)),
+    (10, 0.0, (10, None)),
+    (2, 0.1, (1, 1)),
+    (10, 0.99, (1, 9)),
+    (1, 0.0, (1, None)),
+])
+def test_split_sizes(tmp_path, rows, fraction, expected):
+    lines = write_rows(tmp_path / "data.jsonl", rows)
+    dataset_dir = tmp_path / "work" / "otel_dataset"
+    launcher.prepare_dataset(make_args(tmp_path, val_fraction=fraction))
+
+    training = read_split(dataset_dir, "training.jsonl")
+    validation = read_split(dataset_dir, "validation.jsonl")
+    assert (len(training), validation and len(validation)) == expected
+    assert sorted(training + (validation or [])) == sorted(lines), "every row lands in exactly one split"
+
+
+def test_split_is_shuffled_and_repeatable(tmp_path):
+    lines = write_rows(tmp_path / "data.jsonl", 50)
+    dataset_dir = tmp_path / "work" / "otel_dataset"
+    launcher.prepare_dataset(make_args(tmp_path))
+    first = read_split(dataset_dir, "training.jsonl")
+    launcher.prepare_dataset(make_args(tmp_path))
+
+    assert first == read_split(dataset_dir, "training.jsonl")
+    assert first != [line for line in lines if line in first]
+
+
+def test_stale_validation_file_is_removed(tmp_path):
+    write_rows(tmp_path / "data.jsonl", 10)
+    dataset_dir = tmp_path / "work" / "otel_dataset"
+    launcher.prepare_dataset(make_args(tmp_path))
+    launcher.prepare_dataset(make_args(tmp_path, val_fraction=0.0))
+    assert read_split(dataset_dir, "validation.jsonl") is None
+
+
+@pytest.mark.parametrize("fraction", [-0.1, 1.0, 1.5])
+def test_val_fraction_out_of_range_is_rejected(tmp_path, fraction):
+    write_rows(tmp_path / "data.jsonl", 10)
+    with pytest.raises(SystemExit, match="--val-fraction"):
+        launcher.prepare_dataset(make_args(tmp_path, val_fraction=fraction))
+
+
+@pytest.mark.parametrize("content,message", [
+    ("", "no rows"),
+    ('{"messages": [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}]}\n', "at least 2"),
+    ('{"messages": [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}]}\n{broken\n', "line 2"),
+    ('{"messages": [{"role": "assistant", "content": "alone"}]}\n', "line 1"),
+    ('{"messages": [{"role": "user", "content": "q"}]}\n', "line 1"),
+    ('["not", "an", "object"]\n', "line 1"),
+])
+def test_bad_input_is_rejected_with_a_clear_message(tmp_path, content, message):
+    (tmp_path / "data.jsonl").write_text(content, encoding="utf-8")
+    with pytest.raises(SystemExit, match=message):
+        launcher.prepare_dataset(make_args(tmp_path))
+    assert not (tmp_path / "work").exists()
+
+
+def test_dry_run_writes_nothing(tmp_path):
+    write_rows(tmp_path / "data.jsonl", 10)
+    launcher.prepare_dataset(make_args(tmp_path, dry_run=True))
+    assert not (tmp_path / "work").exists()
+
+
+def test_container_mode_bind_mounts_the_recipe_folder(tmp_path):
+    args = SimpleNamespace(cli="primus-cli", mode="container", image="img", work_dir=str(tmp_path), log_file=None,
+                           train_iters=None, global_batch_size=None, micro_batch_size=None, seq_length=None,
+                           finetune_lr=None, method="sft", extra=[])
+    cmd, _ = launcher.build_command(args, "missing.yaml", str(tmp_path / "otel_dataset"))
+    volumes = [cmd[i + 1] for i, token in enumerate(cmd) if token == "--volume"]
+    assert f"{launcher.RECIPE_DIR}:{launcher.RECIPE_DIR}" in volumes
+    assert all(":" in volume for volume in volumes), "a bare path makes Docker create an empty anonymous volume"
