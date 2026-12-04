@@ -104,9 +104,12 @@ is the pod-spec form of the flags above:
 | `SCALARLM_MAX_GPUS_PER_NODE=8` | `megatron.gpus=8` sets `max_gpus_per_node` |
 
 The model files carry NVIDIA-cluster settings (`rdma/hca`, the `longhorn` storage class,
-`vllm.extraArgs`); see the chart README before reusing one. The rendered manifests have not
-been deployed on an MI355X cluster yet, so the last two rows of the table in particular are
-untested.
+`vllm.extraArgs`); see the chart README before reusing one.
+
+Status: deployed with this file on a two-node cluster with 8 MI325X (gfx942) per node, using
+`Qwen/Qwen3-0.6B`. `helm test` passed, the training pod saw all 8 GPUs and ran a HIP matrix
+multiply, and `max_gpus_per_node: 8` reached the cray config. Not yet done: a deployment on
+MI355X hardware, and a training job submitted through the client.
 
 ## Customizing the training recipe (`ml/`)
 
