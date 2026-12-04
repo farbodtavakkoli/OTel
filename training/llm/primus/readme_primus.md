@@ -181,10 +181,12 @@ Things to know:
 - **`--work-dir` grows and its files are root-owned.** It holds the converted base checkpoint
   as well as the data, and the container writes as root. The default `primus_work/` is
   git-ignored.
-- **Status:** the recipe and data path were checked on CPU against Primus `release/v26.5`
-  and its pinned Megatron-Bridge (config loading through Primus, and token-for-token
-  agreement with the chat template on the sample rows). A training run on MI300X / MI355X
-  has not been done yet, and neither has the container launch.
+- **Status:** run end to end on 8 MI325X (gfx942) with `rocm/primus:v26.5`, Qwen3-0.6B and
+  the 10-row sample: `--mode direct`, 20 iterations at global batch 8, exit code 0, with the
+  base checkpoint converted by the Primus hook and the rendered `training.jsonl` read by
+  Megatron-Bridge. The data path was also checked on CPU for token-for-token agreement with
+  the chat template. Not yet run: the Qwen3-32B configs in this folder, MI355X hardware,
+  `--mode container`, LoRA, and a validation split large enough to be used.
 
 Primus's `auto_filter_and_call()` silently drops keys the stock recipe does not accept
 (`Retry 20: Removing invalid parameter '...'`) instead of failing. It drops
