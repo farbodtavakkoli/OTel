@@ -1,0 +1,5 @@
+# Pins for rocm/primus releases after v26.5 (checked on v26.10), applied through
+# PIP_CONSTRAINT. Primus's 00_install_requirements.sh hook still runs
+# `pip install -U nvidia_resiliency_ext` at every launch, and 0.7.x no longer ships the
+# `inprocess` module Megatron-Bridge imports. The hook bounds datasets itself from v26.10.
+nvidia-resiliency-ext==0.6.0

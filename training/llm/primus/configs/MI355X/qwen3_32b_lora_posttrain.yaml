@@ -15,6 +15,16 @@ modules:
     model: qwen3_32b.yaml
 
     overrides:
+      # Train on OTel chat JSONL. The stock qwen.qwen3 recipe is fixed to SQuAD;
+      # otel_recipes.chat_sft wraps it and swaps the dataset (see readme_primus.md).
+      recipe: otel_recipes.chat_sft
+      flavor: otel_chat_finetune_config
+      otel_base_recipe: qwen.qwen3
+      otel_base_flavor: qwen3_32b_finetune_config
+      # Folder with training.jsonl / validation.jsonl; train_llm_primus.py fills
+      # it and overrides this path outside container mode.
+      otel_dataset_root: /data/otel_dataset
+
       peft: lora
 
       finetune_lr: 1.0e-4
