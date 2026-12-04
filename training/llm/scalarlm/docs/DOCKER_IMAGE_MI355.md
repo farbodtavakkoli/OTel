@@ -107,9 +107,13 @@ The model files carry NVIDIA-cluster settings (`rdma/hca`, the `longhorn` storag
 `vllm.extraArgs`); see the chart README before reusing one.
 
 Status: deployed with this file on a two-node cluster with 8 MI325X (gfx942) per node, using
-`Qwen/Qwen3-0.6B`. `helm test` passed, the training pod saw all 8 GPUs and ran a HIP matrix
-multiply, and `max_gpus_per_node: 8` reached the cray config. Not yet done: a deployment on
-MI355X hardware, and a training job submitted through the client.
+`Qwen/Qwen3-0.6B`. The training pod saw all 8 GPUs and ran a HIP matrix multiply, Slurm
+listed it with `gpu:8`, `/dev/shm` was 64G on the vLLM and training pods, and
+`max_gpus_per_node: 8` reached the cray config. `helm test` passed shortly after install;
+`/v1/health` later reported `"all":"mixed"` because the vLLM pod registers as a Slurm node
+that the controller cannot reach (`DOWN+NOT_RESPONDING`). That registration is done by the
+image and has not been compared against the unmodified chart. Not yet done: a deployment on
+MI355X hardware.
 
 ## Customizing the training recipe (`ml/`)
 
