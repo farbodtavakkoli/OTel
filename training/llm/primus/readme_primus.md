@@ -181,13 +181,21 @@ Things to know:
 - **`--work-dir` grows and its files are root-owned.** It holds the converted base checkpoint
   as well as the data, and the container writes as root. The default `primus_work/` is
   git-ignored.
-- **Status:** run end to end on 8 MI325X (gfx942) with `rocm/primus:v26.5`, Qwen3-0.6B and
-  the 10-row sample: `--mode direct`, 20 iterations at global batch 8, exit code 0, with the
-  base checkpoint converted by the Primus hook and the rendered `training.jsonl` read by
-  Megatron-Bridge. `lm loss` fell from 1.70 to 1.19 (the same 8 rows every step, so this
-  shows the loop learns, not model quality) and the iteration-20 checkpoint was written. The data path was also checked on CPU for token-for-token agreement with
-  the chat template. Not yet run: the Qwen3-32B configs in this folder, MI355X hardware,
-  `--mode container`, LoRA, and a validation split large enough to be used.
+- **Status:** run end to end on 8 MI325X (gfx942) with `rocm/primus:v26.5` and the 10-row
+  sample, `--mode direct`, 20 iterations at global batch 8, both finishing with exit code 0
+  and an iteration-20 checkpoint:
+
+  | Model | Config | `--seq-length` | `lm loss`, iteration 1 to 20 | Peak allocation, rank 0 |
+  |---|---|---|---|---|
+  | Qwen3-32B | `configs/MI355X/qwen3_32b_sft_posttrain.yaml` | 4096 | 1.32 to 0.85 | 262 GB as logged |
+  | Qwen3-0.6B | the same config with a 0.6B model preset | 4096 | 1.70 to 1.19 | 11 GB as logged |
+
+  The same 8 rows are seen every step, so the loss shows that the loop learns, not model
+  quality. The 32B run sits close to an MI325X's 256 GB; the config's own `seq_length: 8192`
+  was not tried there. For 32B, download and conversion took about six minutes and `/data`
+  held 125 GB afterwards. The data path was also checked on CPU for token-for-token agreement
+  with the chat template. Not yet run: MI355X hardware, `--mode container`, LoRA, the MI300X
+  configs (tensor parallelism 2), and a validation split large enough to be used.
 
 Primus's `auto_filter_and_call()` silently drops keys the stock recipe does not accept
 (`Retry 20: Removing invalid parameter '...'`) instead of failing. It drops
