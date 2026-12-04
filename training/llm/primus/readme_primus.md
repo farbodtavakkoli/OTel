@@ -25,6 +25,7 @@ execs `primus-cli`.
 - `configs/MI355X/qwen3_32b_sft_posttrain.yaml` — full fine-tune, gfx950 (MI350X / MI355X).
 - `configs/MI355X/qwen3_32b_lora_posttrain.yaml` — LoRA, gfx950.
 - `requirements_primus.txt` — install paths (container / wheel / bare metal).
+- `pip_constraints_primus.txt` — package pins the launcher applies inside the training environment (see Setup).
 
 ## Setup
 
@@ -71,9 +72,26 @@ docker run -d --name primus_mi355x \
   -v $OUTPUT_DIR/data_root:/data \
   rocm/primus:v26.5 sleep infinity
 
-# required fix: the image ships datasets 3.6.0, too old to parse current Hub dataset cards
-docker exec primus_mi355x pip install "datasets==4.3.0"
 ```
+
+**Package pins.** Primus's install hook (`00_install_requirements.sh`) runs `pip install -U`
+on `datasets` and `nvidia_resiliency_ext` at every launch, with no upper bound. On this image
+the current releases break `train posttrain`: `datasets` 5.x needs a `huggingface_hub` that
+`transformers==4.57.6` forbids (`cannot import name 'BucketNotFoundError'`), and
+`nvidia-resiliency-ext` 0.7.x dropped the module Megatron-Bridge imports
+(`No module named 'nvidia_resiliency_ext.inprocess'`). A manual `pip install` of an older
+version is undone by the next launch. `train_llm_primus.py` therefore passes
+`pip_constraints_primus.txt` through `PIP_CONSTRAINT`, which the hook's own `pip` calls obey.
+For a raw `primus-cli` run, export it yourself:
+
+```bash
+export PIP_CONSTRAINT=$PWD/pip_constraints_primus.txt
+```
+
+If a launch without the pins has already upgraded the packages, restore them once with
+`pip install -c pip_constraints_primus.txt datasets nvidia-resiliency-ext`, and delete any
+half-written `megatron_checkpoints/<model>*` before retrying, since the conversion hook
+treats an existing folder as done.
 
 For all GPUs, pass the whole `/dev/dri` (`--device /dev/kfd --device /dev/dri`) and let
 `GPUS_PER_NODE` line up with the rewrite. Confirm `torch.cuda.device_count()` inside the

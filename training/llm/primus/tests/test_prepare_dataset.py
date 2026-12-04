@@ -92,6 +92,36 @@ def test_dry_run_writes_nothing(tmp_path):
     assert not (tmp_path / "work").exists()
 
 
+def make_launch_args(tmp_path, mode):
+    return SimpleNamespace(cli="primus-cli", mode=mode, image="img", work_dir=str(tmp_path), log_file=None,
+                           train_iters=None, global_batch_size=None, micro_batch_size=None, seq_length=None,
+                           finetune_lr=None, method="sft", extra=[])
+
+
+@pytest.mark.parametrize("mode", ["container", "direct", "slurm"])
+def test_existing_config_is_passed_as_an_absolute_path(tmp_path, monkeypatch, mode):
+    (tmp_path / "exp.yaml").write_text("modules: {}\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    cmd, _ = launcher.build_command(make_launch_args(tmp_path, mode), "exp.yaml", str(tmp_path / "otel_dataset"))
+    assert cmd[cmd.index("--config") + 1] == str(tmp_path / "exp.yaml")
+
+
+def test_pip_constraints_reach_the_training_environment(tmp_path, monkeypatch):
+    monkeypatch.delenv("PIP_CONSTRAINT", raising=False)
+    pins = open(launcher.PIP_CONSTRAINTS, encoding="utf-8").read()
+    assert "datasets==" in pins and "nvidia-resiliency-ext==" in pins
+
+    _, env = launcher.build_command(make_launch_args(tmp_path, "direct"), "missing.yaml", str(tmp_path))
+    assert env["PIP_CONSTRAINT"] == launcher.PIP_CONSTRAINTS
+
+    cmd, _ = launcher.build_command(make_launch_args(tmp_path, "container"), "missing.yaml", str(tmp_path))
+    assert f"PIP_CONSTRAINT={launcher.PIP_CONSTRAINTS}" in cmd
+
+    monkeypatch.setenv("PIP_CONSTRAINT", "/somewhere/else.txt")
+    _, env = launcher.build_command(make_launch_args(tmp_path, "direct"), "missing.yaml", str(tmp_path))
+    assert env["PIP_CONSTRAINT"] == "/somewhere/else.txt", "an existing constraint file is left in place"
+
+
 def test_container_mode_bind_mounts_the_recipe_folder(tmp_path):
     args = SimpleNamespace(cli="primus-cli", mode="container", image="img", work_dir=str(tmp_path), log_file=None,
                            train_iters=None, global_batch_size=None, micro_batch_size=None, seq_length=None,

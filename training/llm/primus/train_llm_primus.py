@@ -28,6 +28,9 @@ RECIPE_DIR = os.path.dirname(os.path.abspath(__file__))
 # writes the converted base checkpoint under /data.
 CONTAINER_DATA_DIR = "/data"
 DATASET_SUBDIR = "otel_dataset"
+# Primus's install hook upgrades some packages without a version bound on every
+# launch; pip reads these pins through PIP_CONSTRAINT and keeps the image's set.
+PIP_CONSTRAINTS = os.path.join(RECIPE_DIR, "pip_constraints_primus.txt")
 
 
 def parse_args():
@@ -158,6 +161,10 @@ def check_env(args):
 def build_command(args, config, dataset_dir):
     cmd = [args.cli, args.mode]
     env = dict(os.environ)
+    # Primus's checkpoint hook resolves a relative config path against its own folder.
+    if os.path.exists(config):
+        config = os.path.abspath(config)
+    constraints = os.getenv("PIP_CONSTRAINT") or PIP_CONSTRAINTS
 
     if args.mode == "container":
         cmd += ["--image", args.image]
@@ -166,13 +173,13 @@ def build_command(args, config, dataset_dir):
             cmd += ["--env", f"HF_TOKEN={os.environ['HF_TOKEN']}"]
         # This folder holds the recipe module and the configs; mount it at the same path.
         cmd += ["--volume", f"{RECIPE_DIR}:{RECIPE_DIR}", "--env", f"PYTHONPATH={RECIPE_DIR}"]
+        cmd += ["--env", f"PIP_CONSTRAINT={PIP_CONSTRAINTS}"]
         cmd += ["--volume", f"{os.path.abspath(args.work_dir)}:{CONTAINER_DATA_DIR}"]
         dataset_root = f"{CONTAINER_DATA_DIR}/{DATASET_SUBDIR}"
-        if os.path.exists(config):
-            config = os.path.abspath(config)
     else:
         # otel_recipes must be importable by the training process.
         env["PYTHONPATH"] = os.pathsep.join(filter(None, [RECIPE_DIR, env.get("PYTHONPATH")]))
+        env["PIP_CONSTRAINT"] = constraints
         dataset_root = dataset_dir
 
     if args.log_file:
