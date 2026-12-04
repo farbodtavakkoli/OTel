@@ -57,7 +57,7 @@ def parse_args():
     parser.add_argument("--mode", default="container", choices=["container", "direct", "slurm"],
                         help="container = run inside the ROCm image (recommended); "
                              "direct = bare metal or already inside a container")
-    parser.add_argument("--image", default="rocm/primus:v26.5",
+    parser.add_argument("--image", default="rocm/primus:v26.10",
                         help="ROCm training image for --mode container; in every mode its tag "
                              "selects the package pins, so name the image you are running in")
     parser.add_argument("--cli", default="./primus-cli",

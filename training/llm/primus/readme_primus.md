@@ -32,20 +32,22 @@ execs `primus-cli`.
 **Prerequisites:** ROCm drivers >= 7.0, Docker >= 24.0 with ROCm support, and an Instinct GPU.
 Check with `rocm-smi && docker --version`.
 
-Use the container. Image `rocm/primus:v26.5`, digest
-`sha256:3040bf42974d791dd42de2e36b3c919a00869a5754cfc57a06b96d004c55eed1` — **54.8 GB on
-disk**, so check free space before pulling. The whole stack ships pre-built at
+Use the container. Image `rocm/primus:v26.10`, digest
+`sha256:74f3095af3b6c6f0268c16e2d939a692499b00c136cd7dd94eb7847a7427cdcf` — a **17 GB
+compressed pull** and several times that on disk, so check free space before pulling.
+`rocm/primus:v26.5` (digest `sha256:3040bf42974d791dd42de2e36b3c919a00869a5754cfc57a06b96d004c55eed1`, 54.8 GB
+on disk) still works for SFT; pass it with `--image`. The whole stack ships pre-built at
 `/workspace/Primus`; the clone below is only for reading sources on the host.
 
 ```bash
 export OUTPUT_DIR=/path/to/outputs     # training artifacts, mounted at /work
 export HF_HOME=/path/to/hf_cache       # Hugging Face model cache
 
-docker pull rocm/primus:v26.5
+docker pull rocm/primus:v26.10
 
 git clone --recurse-submodules https://github.com/AMD-AGI/Primus.git
 cd Primus
-git checkout release/v26.5
+git checkout release/v26.10
 git submodule update --init --recursive
 ```
 
@@ -70,12 +72,13 @@ docker run -d --name primus_mi355x \
   -v $HF_HOME:/root/.cache/huggingface \
   -v $OUTPUT_DIR:/work \
   -v $OUTPUT_DIR/data_root:/data \
-  rocm/primus:v26.5 sleep infinity
+  rocm/primus:v26.10 sleep infinity
 
 ```
 
 **Package pins.** Primus's install hook (`00_install_requirements.sh`) runs `pip install -U`
-on `datasets` and `nvidia_resiliency_ext` at every launch, with no upper bound. On this image
+on `datasets` and `nvidia_resiliency_ext` at every launch, with no upper bound (`v26.10`
+bounds `datasets`, but not `nvidia_resiliency_ext`). On `v26.5`
 the current releases break `train posttrain`: `datasets` 5.x needs a `huggingface_hub` that
 `transformers==4.57.6` forbids (`cannot import name 'BucketNotFoundError'`), and
 `nvidia-resiliency-ext` 0.7.x dropped the module Megatron-Bridge imports
@@ -93,7 +96,7 @@ through `PIP_CONSTRAINT`, which the hook's own `pip` calls obey. The file follow
 For a raw `primus-cli` run, export it yourself:
 
 ```bash
-export PIP_CONSTRAINT=$PWD/pip_constraints_primus_v26.5.txt
+export PIP_CONSTRAINT=$PWD/pip_constraints_primus.txt        # v26.5: pip_constraints_primus_v26.5.txt
 ```
 
 If a launch without the pins has already upgraded the packages, restore them once with
@@ -202,8 +205,21 @@ Things to know:
   quality. The 32B run sits close to an MI325X's 256 GB; the config's own `seq_length: 8192`
   was not tried there. For 32B, download and conversion took about six minutes and `/data`
   held 125 GB afterwards. The data path was also checked on CPU for token-for-token agreement
-  with the chat template. Not yet run: MI355X hardware, `--mode container`, LoRA, the MI300X
-  configs (tensor parallelism 2), and a validation split large enough to be used.
+  with the chat template.
+
+  Repeated on the same hardware with `rocm/primus:v26.10`, the default image, and only the
+  `nvidia-resiliency-ext` pin:
+
+  | Run | Result |
+  |---|---|
+  | Qwen3-0.6B SFT, 20 iterations, `--seq-length 4096` | exit code 0, `lm loss` 1.70 to 1.19, as on `v26.5` |
+  | Qwen3-32B SFT, MI355X config as shipped (`seq_length: 8192`) | the image converted the base checkpoint itself (62 GB) and trained 150 iterations at 2.3 s each with 96-97% of VRAM allocated; the run was then stopped by a full disk (see Output), so no exit code |
+  | Qwen3-32B LoRA, MI355X config, 10 iterations, global batch 8, micro batch 1 | exit code 0, `lm loss` 1.32 to 1.13; fails on `v26.5` (see Notes) |
+
+  The LoRA configs set `global_batch_size: 32`, more than the sample's 9 training rows, so
+  with the sample pass `--global-batch-size 8 --micro-batch-size 1`. Not yet run: MI355X
+  hardware, `--mode container`, the MI300X configs (tensor parallelism 2), a check of the
+  LoRA trainable-parameter count, and a validation split large enough to be used.
 
 Primus's `auto_filter_and_call()` silently drops keys the stock recipe does not accept
 (`Retry 20: Removing invalid parameter '...'`) instead of failing. It drops
@@ -247,7 +263,7 @@ Through the launcher:
 ```bash
 nohup python3 train_llm_primus.py \
   --method lora --arch MI355X \
-  --mode container --image rocm/primus:v26.5 \
+  --mode container --image rocm/primus:v26.10 \
   --data-path /path/to/train.jsonl \
   --train-iters 500 --global-batch-size 32 --micro-batch-size 4 \
   --seq-length 8192 --finetune-lr 1e-4 \
@@ -282,7 +298,7 @@ A LoRA run must report a far smaller trainable-parameter count than SFT; the ful
 | `--method` | `sft` | `sft` (full fine-tune) or `lora` (adapters only) |
 | `--arch` | `MI300X` | `MI300X` / `MI325X` / `MI350X` / `MI355X` — selects the tuned reference config |
 | `--mode` | `container` | `container`, `direct` (bare metal or already inside a container), or `slurm` |
-| `--image` | `rocm/primus:v26.5` | ROCm training image for container mode |
+| `--image` | `rocm/primus:v26.10` | ROCm training image for container mode; in every mode its tag selects the package pins |
 | `--cli` | `./primus-cli` | Path to `primus-cli`; a repo clone usually exposes `./runner/primus-cli` |
 | `--data-path` | `data/OTel_LLM_sample_10.jsonl` | Chat JSONL to train on (see Data) |
 | `--work-dir` | `primus_work` | Host folder for the prepared dataset; mounted at `/data` in container mode, so the converted base checkpoint lands here too |
@@ -313,7 +329,15 @@ configs already encode this — do not copy an SFT LR into a LoRA run.
 
 ## Output
 
-Checkpoints and logs go to the output directory configured in the trainer YAML. In container
+Checkpoints and logs go to the `workspace` configured in the trainer YAML. The reference
+configs use `${PRIMUS_WORKSPACE:./output}`, which is relative to the folder you launch from.
+**Set `PRIMUS_WORKSPACE` to a volume with room.** The recipe saves every 50 iterations and
+keeps every checkpoint (`checkpoint.save_interval: 50`, `most_recent_k: -1`), and a full
+fine-tune checkpoint carries optimizer state: the 500-iteration Qwen3-32B SFT config wrote
+about 1.8 TiB before it finished. Launched from a folder on the container's own filesystem,
+that fills the host disk; on Kubernetes the pod is evicted.
+
+In container
 mode pass `--log-file` so the log lands on a mounted volume; otherwise it is written inside the
 container (`site-packages/primus/logs` by default) and lost when the container exits.
 
@@ -329,7 +353,7 @@ tail -f output/local/local/<exp_name>/logs/post_trainer/rank-1/debug.log
 Mount data and output directories explicitly:
 
 ```bash
-primus-cli container --image rocm/primus:v26.5 \
+primus-cli container --image rocm/primus:v26.10 \
   --env HF_TOKEN="hf_xxx" \
   --volume /path/to/your/data:/data \
   -- --log_file /data/run.log \
@@ -340,10 +364,12 @@ Monitoring integrates with MLflow and TraceLens if configured in the experiment 
 
 ## Notes
 
-- **Use `--method sft` on `rocm/primus:v26.5`.** LoRA builds the adapters and then fails to
+- **LoRA needs `rocm/primus:v26.10`.** On `v26.5` it builds the adapters and then fails to
   load the base checkpoint (`KeyError: "...adapter.linear_in.weight from model not in state
-  dict"`).
-- **Keep TP and PP at 1** (so DP = `GPUS_PER_NODE`). `01_convert_checkpoints.sh` passes no
+  dict"`); `v26.10` patches the load to tolerate the missing adapter keys. On `v26.5` use
+  `--method sft`.
+- **Keep TP and PP at 1** (so DP = `GPUS_PER_NODE`). This was seen on `v26.5` and has not been
+  retried on `v26.10`. `01_convert_checkpoints.sh` passes no
   parallelism arguments, so the base checkpoint is always TP1/PP1 and any other layout dies at
   checkpoint load. To use TP/PP, produce the base checkpoint yourself at the target
   parallelism, or save it with `checkpoint_config.fully_parallel_save=True`.
