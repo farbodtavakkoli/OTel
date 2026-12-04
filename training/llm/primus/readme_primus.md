@@ -184,7 +184,8 @@ Things to know:
 - **Status:** run end to end on 8 MI325X (gfx942) with `rocm/primus:v26.5`, Qwen3-0.6B and
   the 10-row sample: `--mode direct`, 20 iterations at global batch 8, exit code 0, with the
   base checkpoint converted by the Primus hook and the rendered `training.jsonl` read by
-  Megatron-Bridge. The data path was also checked on CPU for token-for-token agreement with
+  Megatron-Bridge. `lm loss` fell from 1.70 to 1.19 (the same 8 rows every step, so this
+  shows the loop learns, not model quality) and the iteration-20 checkpoint was written. The data path was also checked on CPU for token-for-token agreement with
   the chat template. Not yet run: the Qwen3-32B configs in this folder, MI355X hardware,
   `--mode container`, LoRA, and a validation split large enough to be used.
 
