@@ -93,7 +93,7 @@ def test_dry_run_writes_nothing(tmp_path):
 
 
 def make_launch_args(tmp_path, mode):
-    return SimpleNamespace(cli="primus-cli", mode=mode, image="img", work_dir=str(tmp_path), log_file=None,
+    return SimpleNamespace(cli="primus-cli", mode=mode, image="rocm/primus:v26.5", work_dir=str(tmp_path), log_file=None,
                            train_iters=None, global_batch_size=None, micro_batch_size=None, seq_length=None,
                            finetune_lr=None, method="sft", extra=[])
 
@@ -108,18 +108,35 @@ def test_existing_config_is_passed_as_an_absolute_path(tmp_path, monkeypatch, mo
 
 def test_pip_constraints_reach_the_training_environment(tmp_path, monkeypatch):
     monkeypatch.delenv("PIP_CONSTRAINT", raising=False)
-    pins = open(launcher.PIP_CONSTRAINTS, encoding="utf-8").read()
-    assert "datasets==" in pins and "nvidia-resiliency-ext==" in pins
+    pins = launcher.constraints_for("rocm/primus:v26.5")
 
     _, env = launcher.build_command(make_launch_args(tmp_path, "direct"), "missing.yaml", str(tmp_path))
-    assert env["PIP_CONSTRAINT"] == launcher.PIP_CONSTRAINTS
+    assert env["PIP_CONSTRAINT"] == pins
 
     cmd, _ = launcher.build_command(make_launch_args(tmp_path, "container"), "missing.yaml", str(tmp_path))
-    assert f"PIP_CONSTRAINT={launcher.PIP_CONSTRAINTS}" in cmd
+    assert f"PIP_CONSTRAINT={pins}" in cmd
 
     monkeypatch.setenv("PIP_CONSTRAINT", "/somewhere/else.txt")
     _, env = launcher.build_command(make_launch_args(tmp_path, "direct"), "missing.yaml", str(tmp_path))
     assert env["PIP_CONSTRAINT"] == "/somewhere/else.txt", "an existing constraint file is left in place"
+
+
+@pytest.mark.parametrize("image,pinned,not_pinned", [
+    ("rocm/primus:v26.5", ["datasets==", "huggingface_hub<", "nvidia-resiliency-ext=="], []),
+    ("rocm/primus:v26.5-pytorch2.12-te2.15", ["datasets=="], []),
+    ("rocm/primus:v26.5.1", ["datasets=="], []),
+    # transformers 5 in later images needs a newer huggingface_hub than the v26.5 pins allow.
+    ("rocm/primus:v26.10", ["nvidia-resiliency-ext=="], ["datasets", "huggingface_hub"]),
+    ("rocm/primus:v26.50", ["nvidia-resiliency-ext=="], ["datasets"]),
+    ("registry.example:5000/primus", ["nvidia-resiliency-ext=="], ["datasets"]),
+])
+def test_pins_follow_the_image_release(image, pinned, not_pinned):
+    lines = [line for line in open(launcher.constraints_for(image), encoding="utf-8").read().splitlines()
+             if line and not line.startswith("#")]
+    for name in pinned:
+        assert any(line.startswith(name) for line in lines), (image, name)
+    for name in not_pinned:
+        assert not any(line.startswith(name) for line in lines), (image, name)
 
 
 def test_container_mode_bind_mounts_the_recipe_folder(tmp_path):

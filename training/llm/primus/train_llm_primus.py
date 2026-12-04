@@ -29,8 +29,21 @@ RECIPE_DIR = os.path.dirname(os.path.abspath(__file__))
 CONTAINER_DATA_DIR = "/data"
 DATASET_SUBDIR = "otel_dataset"
 # Primus's install hook upgrades some packages without a version bound on every
-# launch; pip reads these pins through PIP_CONSTRAINT and keeps the image's set.
+# launch; pip reads these pins through PIP_CONSTRAINT. What has to be pinned
+# depends on the image release, so the file is chosen from the --image tag.
 PIP_CONSTRAINTS = os.path.join(RECIPE_DIR, "pip_constraints_primus.txt")
+PIP_CONSTRAINTS_BY_RELEASE = {
+    "v26.5": os.path.join(RECIPE_DIR, "pip_constraints_primus_v26.5.txt"),
+}
+
+
+def constraints_for(image):
+    """Return the pins file for an image such as rocm/primus:v26.5-pytorch2.12-te2.15."""
+    tag = image.rsplit(":", 1)[-1] if ":" in image else ""
+    for release, path in PIP_CONSTRAINTS_BY_RELEASE.items():
+        if tag == release or tag.startswith(release + "-") or tag.startswith(release + "."):
+            return path
+    return PIP_CONSTRAINTS
 
 
 def parse_args():
@@ -45,7 +58,8 @@ def parse_args():
                         help="container = run inside the ROCm image (recommended); "
                              "direct = bare metal or already inside a container")
     parser.add_argument("--image", default="rocm/primus:v26.5",
-                        help="ROCm training image, used when --mode container")
+                        help="ROCm training image for --mode container; in every mode its tag "
+                             "selects the package pins, so name the image you are running in")
     parser.add_argument("--cli", default="./primus-cli",
                         help="path to primus-cli (a clone often exposes ./runner/primus-cli)")
 
@@ -164,7 +178,8 @@ def build_command(args, config, dataset_dir):
     # Primus's checkpoint hook resolves a relative config path against its own folder.
     if os.path.exists(config):
         config = os.path.abspath(config)
-    constraints = os.getenv("PIP_CONSTRAINT") or PIP_CONSTRAINTS
+    image_constraints = constraints_for(args.image)
+    constraints = os.getenv("PIP_CONSTRAINT") or image_constraints
 
     if args.mode == "container":
         cmd += ["--image", args.image]
@@ -173,7 +188,7 @@ def build_command(args, config, dataset_dir):
             cmd += ["--env", f"HF_TOKEN={os.environ['HF_TOKEN']}"]
         # This folder holds the recipe module and the configs; mount it at the same path.
         cmd += ["--volume", f"{RECIPE_DIR}:{RECIPE_DIR}", "--env", f"PYTHONPATH={RECIPE_DIR}"]
-        cmd += ["--env", f"PIP_CONSTRAINT={PIP_CONSTRAINTS}"]
+        cmd += ["--env", f"PIP_CONSTRAINT={image_constraints}"]
         cmd += ["--volume", f"{os.path.abspath(args.work_dir)}:{CONTAINER_DATA_DIR}"]
         dataset_root = f"{CONTAINER_DATA_DIR}/{DATASET_SUBDIR}"
     else:

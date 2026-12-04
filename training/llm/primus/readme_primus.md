@@ -25,7 +25,7 @@ execs `primus-cli`.
 - `configs/MI355X/qwen3_32b_sft_posttrain.yaml` — full fine-tune, gfx950 (MI350X / MI355X).
 - `configs/MI355X/qwen3_32b_lora_posttrain.yaml` — LoRA, gfx950.
 - `requirements_primus.txt` — install paths (container / wheel / bare metal).
-- `pip_constraints_primus.txt` — package pins the launcher applies inside the training environment (see Setup).
+- `pip_constraints_primus_v26.5.txt`, `pip_constraints_primus.txt` — package pins per image release, applied by the launcher inside the training environment (see Setup).
 
 ## Setup
 
@@ -80,16 +80,24 @@ the current releases break `train posttrain`: `datasets` 5.x needs a `huggingfac
 `transformers==4.57.6` forbids (`cannot import name 'BucketNotFoundError'`), and
 `nvidia-resiliency-ext` 0.7.x dropped the module Megatron-Bridge imports
 (`No module named 'nvidia_resiliency_ext.inprocess'`). A manual `pip install` of an older
-version is undone by the next launch. `train_llm_primus.py` therefore passes
-`pip_constraints_primus.txt` through `PIP_CONSTRAINT`, which the hook's own `pip` calls obey.
+version is undone by the next launch. `train_llm_primus.py` therefore passes a pins file
+through `PIP_CONSTRAINT`, which the hook's own `pip` calls obey. The file follows the
+`--image` tag in every mode, so pass `--image` for the image you are in even with
+`--mode direct`:
+
+| Image | Pins file | Pinned |
+|---|---|---|
+| `rocm/primus:v26.5` | `pip_constraints_primus_v26.5.txt` | `datasets`, `huggingface_hub`, `nvidia-resiliency-ext` |
+| later releases (checked on `v26.10`) | `pip_constraints_primus.txt` | `nvidia-resiliency-ext` only; the hook bounds `datasets` itself, and the `v26.5` pins would break `transformers` 5 |
+
 For a raw `primus-cli` run, export it yourself:
 
 ```bash
-export PIP_CONSTRAINT=$PWD/pip_constraints_primus.txt
+export PIP_CONSTRAINT=$PWD/pip_constraints_primus_v26.5.txt
 ```
 
 If a launch without the pins has already upgraded the packages, restore them once with
-`pip install -c pip_constraints_primus.txt datasets nvidia-resiliency-ext`, and delete any
+`pip install -c "$PIP_CONSTRAINT" datasets nvidia-resiliency-ext`, and delete any
 half-written `megatron_checkpoints/<model>*` before retrying, since the conversion hook
 treats an existing folder as done.
 
