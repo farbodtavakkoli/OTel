@@ -7,9 +7,9 @@
 #
 # PATH A (recommended): container -- the verified route on ROCm.
 #
-#   docker pull rocm/primus:v26.5
-#   # digest sha256:3040bf42974d791dd42de2e36b3c919a00869a5754cfc57a06b96d004c55eed1
-#   # 54.8 GB on disk
+#   docker pull rocm/primus:v26.10
+#   # digest sha256:74f3095af3b6c6f0268c16e2d939a692499b00c136cd7dd94eb7847a7427cdcf
+#   # 17 GB compressed pull
 #
 #   docker run -d --name primus --device /dev/kfd --device /dev/dri \
 #       --group-add video --group-add render --ipc=host \
@@ -17,7 +17,7 @@
 #       --shm-size 64G \
 #       -v /path/to/hf_cache:/root/.cache/huggingface \
 #       -v $PWD:/workspace/folder \
-#       rocm/primus:v26.5 sleep infinity
+#       rocm/primus:v26.10 sleep infinity
 #
 # GPU SCOPING: primus-cli OVERWRITES HIP_VISIBLE_DEVICES in
 # runner/helpers/envs/base_env.sh, so `-e HIP_VISIBLE_DEVICES=2,3` is silently
@@ -26,20 +26,22 @@
 # Never set CUDA_VISIBLE_DEVICES alongside HIP_VISIBLE_DEVICES in this container:
 # it aborts with "Conflicting visibility of agent-N".
 #
-# REQUIRED FIX inside the container: the image ships datasets 3.6.0, too old to
-# parse current Hub dataset cards ("Feature type 'List' not found"):
-#   docker exec <container> pip install "datasets==4.3.0"
+# REQUIRED inside the container: Primus's install hook upgrades packages at every
+# launch to releases that break `train posttrain`. Pin them through PIP_CONSTRAINT;
+# train_llm_primus.py does this itself (see "Package pins" in readme_primus.md):
+#   export PIP_CONSTRAINT=$PWD/pip_constraints_primus.txt          # v26.10
+#   export PIP_CONSTRAINT=$PWD/pip_constraints_primus_v26.5.txt    # v26.5
 #
 # The whole stack ships pre-built at /workspace/Primus -- no pip install needed.
 #
 #   # Megatron-LM and TorchTitan backends:
-#   docker pull rocm/primus:v26.5
+#   docker pull rocm/primus:v26.10
 #   # MaxText (JAX) backend:
-#   docker pull rocm/jax-training:maxtext-v26.5
+#   docker pull rocm/jax-training:maxtext-v26.10
 #
 #   git clone --recurse-submodules https://github.com/AMD-AGI/Primus.git
 #   cd Primus
-#   git checkout release/v26.5
+#   git checkout release/v26.10
 #   git submodule update --init --recursive
 #
 # Check current tags: https://hub.docker.com/r/rocm/primus/tags

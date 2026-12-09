@@ -45,7 +45,7 @@ client with no local training loop.) Launch commands live in each folder's READM
 | `llm/fsdp` | **works, unmodified** | FSDP2 full shard | — |
 | `llm/megatron` | **works, unmodified** | TP + PP + DP, 3 layouts | TP2/PP2/DP2 exercises every process-group type |
 | `llm/torchtitan` | **works, unmodified** | FSDP2 + TP, 2 layouts | — |
-| `llm/primus` | **works (DP8 only)** | DP 8 | TP/PP **blocked** — the image's checkpoint converter only ever emits TP1/PP1, so re-sharding is rejected at resume. LoRA still broken |
+| `llm/primus` | **works (DP8 only)** | DP 8 | TP/PP **blocked** — the image's checkpoint converter only ever emits TP1/PP1, so re-sharding is rejected at resume. LoRA still broken. Measured on the stock SQuAD recipe; the OTel chat-data recipe has run full SFT of Qwen3-32B on 8x MI325X (DP 8), not yet on MI355X |
 | `llm/verl` | **works, unmodified** | FSDP2 world 8 **colocated** with 4 vLLM engines × TP2 | the default topology already targets 8 GPUs; trainer and rollout share the same cards rather than splitting them |
 | `classification/deepspeed` | **works, unmodified** | ZeRO-2 | use ZeRO-2, not ZeRO-3 — see the silent no-op save below |
 | `llm/ray` | **works, unmodified** | 8 Ray workers on 8 distinct GPUs | `RAY_EXPERIMENTAL_NOSET_HIP_VISIBLE_DEVICES=1` **still required** at 8 workers |
@@ -134,5 +134,6 @@ Per-folder detail is in each folder's README. The short version:
 - **Override the torch pin afterwards** for composer, llmfoundry, and rapidfire — restore the
   ROCm wheel with the `--force-reinstall --no-deps` command above.
 - **Needs ROCm nightly torch:** torchtitan.
-- **Container route:** verl and openrlhf's RL tiers (`rocm/verl`), and primus (SFT works;
-  LoRA is broken in the image).
+- **Container route:** verl and openrlhf's RL tiers (`rocm/verl`), and primus (SFT works on
+  the stock SQuAD recipe; the OTel chat-data recipe has run Qwen3-32B SFT on MI325X; LoRA is
+  broken in the image).

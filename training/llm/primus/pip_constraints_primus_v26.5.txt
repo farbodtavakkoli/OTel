@@ -1,0 +1,8 @@
+# Pins for rocm/primus:v26.5 (digest sha256:3040bf42...), applied through PIP_CONSTRAINT.
+# Primus's 00_install_requirements.sh hook runs `pip install -U` on these at every
+# launch without an upper bound, and current releases break `train posttrain`:
+#   datasets 5.x needs huggingface_hub >= 1.31, but transformers 4.57.6 pins it below 1.0
+#   nvidia-resiliency-ext 0.7.x no longer ships the `inprocess` module Megatron-Bridge imports
+datasets==4.3.0
+huggingface_hub<1.0
+nvidia-resiliency-ext==0.6.0
