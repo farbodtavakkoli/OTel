@@ -16,6 +16,7 @@ not verified it.
 | [`llm/`](llm/) | `google/gemma-4-31B-it` on Blackhole Galaxy | 8000 |
 | [`reranker/`](reranker/) | `nvidia/llama-nemotron-rerank-1b-v2` on Blackhole Galaxy, 1 to 32 chips | 8000 |
 | [`embedding/`](embedding/) | `google/embeddinggemma-2` on Blackhole Galaxy, 32 chips (DP=32) | 8132 |
+| [`decider/`](decider/) | `StrandsAgents/strands-decider-2B-qwen3.5-v1-2610` on Blackhole Galaxy, 32 chips (DP=32) | 8000 |
 
 The `llm/` clients work with any chat model the server runs; pass its name with `--model`.
 
@@ -29,9 +30,10 @@ similarity to the Hugging Face embeddings was 0.938 and 0.949 on a 100 sample MT
 ## What you install
 
 There is no pip wheel for this engine. One prebuilt Docker image holds the whole engine
-(TT-Metalium, vllm-tt-plugin and vLLM) and serves the model on port 8000. The reranker and the
-embedding server each have their own image and setup, in [`reranker/`](reranker/) and
-[`embedding/`](embedding/); the host setup below applies to them too. On the host you
+(TT-Metalium, vllm-tt-plugin and vLLM) and serves the model on port 8000. The reranker, the
+embedding server and the decider server each have their own image and setup, in
+[`reranker/`](reranker/), [`embedding/`](embedding/) and [`decider/`](decider/); the host setup
+below applies to them too. On the host you
 install only the Tenstorrent system software, Docker, and the small client venv below.
 
 Pinned stack, as deployed on our test system:
