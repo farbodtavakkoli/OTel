@@ -15,21 +15,23 @@ not verified it.
 |---|---|---|
 | [`llm/`](llm/) | `google/gemma-4-31B-it` on Blackhole Galaxy | 8000 |
 | [`reranker/`](reranker/) | `nvidia/llama-nemotron-rerank-1b-v2` on Blackhole Galaxy, 1 to 32 chips | 8000 |
+| [`embedding/`](embedding/) | `google/embeddinggemma-2` on Blackhole Galaxy, 32 chips (DP=32) | 8132 |
 
 The `llm/` clients work with any chat model the server runs; pass its name with `--model`.
 
 On Blackhole Galaxy, v0.25.0 serves Gemma 4 31B and 12B, Qwen3 32B and gpt-oss 120B. 
 
-Tenstorrent ships embedding models as tt-metal demos, not servers: `bge-m3` on tt-metal
-`main`, and Qwen3-Embedding 0.6B and 4B on branch `arg/embed-4b-pplx-qwen3`. On one
+Besides the served EmbeddingGemma-2 in [`embedding/`](embedding/), Tenstorrent ships embedding models as
+tt-metal demos: `bge-m3` on tt-metal `main`, and Qwen3-Embedding 0.6B and 4B on branch `arg/embed-4b-pplx-qwen3`. On one
 Blackhole chip at 512 tokens we measured 360 embeddings/s for bge-m3, 164 for Qwen3-Embedding-0.6B and 98 for Qwen3-Embedding-4B. Their mean cosine
 similarity to the Hugging Face embeddings was 0.938 and 0.949 on a 100 sample MTEB subset.
 
 ## What you install
 
 There is no pip wheel for this engine. One prebuilt Docker image holds the whole engine
-(TT-Metalium, vllm-tt-plugin and vLLM) and serves the model on port 8000. The reranker has its
-own image and setup, in [`reranker/`](reranker/); the host setup below applies to it too. On the host you
+(TT-Metalium, vllm-tt-plugin and vLLM) and serves the model on port 8000. The reranker and the
+embedding server each have their own image and setup, in [`reranker/`](reranker/) and
+[`embedding/`](embedding/); the host setup below applies to them too. On the host you
 install only the Tenstorrent system software, Docker, and the small client venv below.
 
 Pinned stack, as deployed on our test system:
