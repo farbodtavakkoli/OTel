@@ -17,7 +17,7 @@ LoRA, tokenformer or full parameter training on FSDP or DDP.
 
 **Hardware:** the client is pure Python and runs anywhere. The server image is built for
 AMD MI355X (gfx950 / ROCm 7.2.4, RCCL) or NVIDIA H100 (sm_90 / CUDA 12.9, NCCL).
-A separate Trainium2 recipe is build-, serving-, LoRA-training- (including concurrent serving+training) and checkpoint resume/export-validated on public SDK 2.34 bases; GRPO validation is still pending. See [Trainium2](#trainium2).
+A separate Trainium2 recipe is build-, serving-, LoRA-training- (including concurrent serving+training), checkpoint resume/export- and exported-adapter-serving-validated on public SDK 2.34 bases, with a 2-cycle TinyLlama-1.1B GRPO smoke using the local stub judge; Muse-Glimmer-30B GRPO remains pending. See [Trainium2](#trainium2).
 
 ## Files
 
@@ -168,7 +168,7 @@ not independently verified architecture mappings or current release claims.
 |---|---|---|
 | AMD MI355X, gfx950 / ROCm 7.2.4 | `farbodatdocker/scalarlm:mi355-v1.8` | Documented in AMD runbook; not installed locally; registry availability not checked |
 | NVIDIA H100, sm_90 / CUDA 12.9 | `farbodatdocker/scalarlm:h100-v2.5` | Local only, not pushed; revision `f5fb130`. Seven GPU SFT completed 20 updates at 1024 context; checkpoints, full export and serving mechanics verified. GRPO has zero updates; endurance not run |
-| AWS Trainium2, Neuron | `farbodatdocker/scalarlm:trainium2-v1.0` | Build, base-serving runtime, LoRA training (standalone/Slurm/API and concurrent with vLLM), checkpoint resume and adapter/merged export validated on public SDK 2.34 bases (2026-12-18/21); not a published image; GRPO validation and serving an exported adapter through vLLM pending |
+| AWS Trainium2, Neuron | `farbodatdocker/scalarlm:trainium2-v1.0` | Build, base-serving runtime, LoRA training (standalone/Slurm/API and concurrent with vLLM), checkpoint resume, adapter/merged export, exported-adapter serving and a 2-cycle TinyLlama-1.1B GRPO smoke (local stub judge) validated on public SDK 2.34 bases (2026-12-18/21); not a published image; Muse-Glimmer-30B GRPO pending |
 | NVIDIA BLACKWELL | `gdiamos/scalarlm-nvidia-12.0:v1.0` | Upstream reference `gdiamos/scalarlm-nvidia-12.0:latest`; availability and hardware validation not checked here |
 | NVIDIA HOPPER | `gdiamos/scalarlm-nvidia-8.0:v1.0` | Upstream reference `gdiamos/scalarlm-nvidia-8.0:latest`; availability and hardware validation not checked here |
 | NVIDIA HOPPER | `gdiamos/scalarlm-nvidia-8.6:v1.0` | Upstream reference `gdiamos/scalarlm-nvidia-8.6:latest`; availability and hardware validation not checked here |
@@ -236,9 +236,9 @@ Run flags that matter on both vendors:
 ## Trainium2
 
 The [Trainium2 guide](docs/DOCKER_IMAGE_TRAINIUM2.md) preserves the build, launch,
-training and inference workflow from this README. It describes the current recipe,
-not a validated deployment. Base image digests, device allocation, model compilation,
-checkpoint export and serving remain gated on the Trainium agent's hardware results.
+training and inference workflow from this README. Build, serving, training, resume/export,
+exported-adapter serving and a TinyLlama-1.1B GRPO smoke (local stub judge) are validated on
+public SDK 2.34 bases; Muse-Glimmer-30B GRPO and publishing the image remain pending.
 
 ## Notes
 

@@ -1,12 +1,14 @@
 # ScalarLM server image: AWS Trainium2
 
 Status: **build, environment, base-serving runtime, LoRA training (including concurrent
-serving + training) and checkpoint resume/export validated on 2026-12-18/21** from public SDK
-2.34 Neuron DLC images (see [Build validation](#build-validation-2026-12-18),
+serving + training), checkpoint resume/export, serving an exported adapter through vLLM and
+a 2-cycle TinyLlama-1.1B GRPO smoke validated on 2026-12-18/21** from public SDK 2.34 Neuron
+DLC images (see [Build validation](#build-validation-2026-12-18),
 [Training smoke](#training-smoke-2026-12-18) and
-[Runtime validation](#runtime-validation-2026-12-18)); the GRPO gate and serving an exported
-adapter through vLLM remain pending. The earlier README's Gemma4 test claim is not acceptance
-evidence.
+[Runtime validation](#runtime-validation-2026-12-18)); GRPO with Muse-Glimmer-30B or a real
+external judge remains pending (Qwen3-0.6B LoRA is blocked by the vLLM Neuron qk_norm kernel;
+the smoke uses TinyLlama-1.1B and the local stub judge). The earlier README's Gemma4 test
+claim is not acceptance evidence.
 Client setup and GPU workflows remain in [the client README](../readme_scalarlm.md).
 See the [canonical hardware image table](../readme_scalarlm.md#server-image).
 
@@ -166,9 +168,10 @@ above with the adapted `Dockerfile.trainium` (commit `523e955bbfad1a023009a7740b
 
 Container launch, API/vLLM health, generation and the LoRA training smoke (standalone,
 Slurm-only, end-to-end through the ScalarLM API, and concurrent with vLLM serving) are
-validated below, along with checkpoint resume and adapter/merged export; still pending:
-GRPO loop validation and serving the exported adapter through vLLM (see
-[Training smoke](#training-smoke-2026-12-18)).
+validated below, along with checkpoint resume, adapter/merged export, serving an exported
+adapter through vLLM and a 2-cycle TinyLlama-1.1B GRPO smoke via the #10 launcher (see
+[Training smoke](#training-smoke-2026-12-18)). Muse-Glimmer-30B GRPO with a real judge remains
+pending.
 
 ## Training smoke (2026-12-18)
 
@@ -250,7 +253,16 @@ Result:
   the baked default encrypted HF token can return `401 Unauthorized`; vLLM Neuron rejects
   automatic prefix caching when `max_num_batched_tokens >= max_model_len` unless
   `--no-enable-prefix-caching` is set (or chunked prefill is configured)
-- still pending: GRPO loop; serving the exported adapter through vLLM
+- **Exported-adapter serving and GRPO smoke (2026-12-21):** the PR #10 launcher exported a
+  TinyLlama-1.1B LoRA checkpoint to PEFT files (`adapter_config.json` +
+  `adapter_model.safetensors`) and vLLM loaded it live through
+  `/v1/load_lora_adapter`; two GRPO cycles completed with a deterministic local stub judge
+  (`GRPO_RC=0`, 0 rollout/judge failures, train jobs `21a7a108…`/`5a877da5…` `COMPLETED`,
+  loss 1.49e-07/3.13e-07, cycle 2 initialized from cycle 1 with 308/308 tensors and optimizer
+  state). Qwen3-0.6B could not be used as the GRPO policy on vLLM Neuron 0.32 because
+  `Qwen3ForCausalLM` lacks `SupportsLoRA` and the NKI `qkv_cte` kernel does not support
+  `qk_norm`; old log-probabilities are unavailable on `/v1/completions`, so the smoke used the
+  on-policy `ratio == 1` path. Muse-Glimmer-30B GRPO remains pending.
 
 ## Acceptance gates
 
@@ -264,6 +276,7 @@ Result:
 | Resume and export | Checkpoint continuation, merged weights and generation from the merged model |
 | Model and compilation | Model revision, dtype, sequence and batch settings, peak memory and cache reuse |
 
-Build, environment, base-serving, training (including concurrent serving + training) and
-resume/export gates are validated (2026-12-18/21); the end-to-end GRPO gate remains pending.
-Do not publish a verified support claim until those results are recorded here.
+Build, environment, base-serving, training (including concurrent serving + training),
+resume/export, exported-adapter serving and a TinyLlama-1.1B GRPO smoke (local stub judge) are
+validated (2026-12-18/21). GRPO with Muse-Glimmer-30B or a real external judge remains
+pending; do not publish a verified support claim until those results are recorded here.
