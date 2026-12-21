@@ -482,10 +482,20 @@ def _export_adapter_repo(
     cfg_dict = lora_config.to_dict()
     cfg_dict["base_model_name_or_path"] = base_model_name
     cfg_dict.setdefault("peft_type", "LORA")
-    cfg_dict.setdefault("task_type", "CAUSAL_LM")
+    if not cfg_dict.get("task_type"):
+        cfg_dict["task_type"] = "CAUSAL_LM"
+
+    def _json_default(value):
+        # PEFT may normalize target_modules to a set in to_dict(); make it JSON-safe.
+        if isinstance(value, (set, frozenset)):
+            return sorted(value)
+        raise TypeError(
+            f"Object of type {type(value).__name__} is not JSON serializable"
+        )
+
     config_path = output_dir / "adapter_config.json"
     with config_path.open("w") as f:
-        json.dump(cfg_dict, f, indent=2)
+        json.dump(cfg_dict, f, indent=2, default=_json_default)
     logger.info("Wrote adapter config to %s", config_path)
 
 
