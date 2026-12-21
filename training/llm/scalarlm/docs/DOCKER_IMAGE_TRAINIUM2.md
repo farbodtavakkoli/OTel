@@ -1,10 +1,11 @@
 # ScalarLM server image: AWS Trainium2
 
-Status: **build, environment and base-serving runtime validated on 2026-12-18** from public
-SDK 2.34 Neuron DLC images (see [Build validation](#build-validation-2026-12-18) and
-[Runtime validation](#runtime-validation-2026-12-18)); real LoRA training smoke,
-checkpoint/export and GRPO gates remain pending. The earlier README's Gemma4 test claim is
-not acceptance evidence.
+Status: **build, environment, base-serving runtime and LoRA training smoke validated on
+2026-12-18** from public SDK 2.34 Neuron DLC images (see
+[Build validation](#build-validation-2026-12-18), [Training smoke](#training-smoke-2026-12-18)
+and [Runtime validation](#runtime-validation-2026-12-18)); checkpoint/export and GRPO gates
+remain pending, and concurrent vLLM serving + training on the same visible Neuron device is
+not yet validated. The earlier README's Gemma4 test claim is not acceptance evidence.
 Client setup and GPU workflows remain in [the client README](../readme_scalarlm.md).
 See the [canonical hardware image table](../readme_scalarlm.md#server-image).
 
@@ -162,13 +163,40 @@ above with the adapted `Dockerfile.trainium` (commit `8fe14248428d63ecf60571e0c5
 - Generated `/app/cray/scripts/train_job_entrypoint_neuron.sh` (sources
   `neuron_train_env.sh`) and `/app/cray/ml` are present.
 
-Container launch, API/vLLM health and generation are validated below; still pending: a real
-LoRA training smoke, checkpoint/export and GRPO loop validation. A first 2-step
-`Qwen/Qwen3-0.6B` LoRA attempt (2026-12-18) exercised model load, LoRA injection, Slurm job
-launch and checkpoint writing, but logged a `torch-neuronx` compile-only host-read warning
-at `torch.embedding` and produced non-finite/placeholder loss and checkpoint weights. It is
-**not** training validation; numerical correctness on Neuron must be resolved before
-enabling the training gate.
+Container launch, API/vLLM health, generation and the LoRA training smoke (standalone,
+Slurm-only and end-to-end through the ScalarLM API) are validated below; still pending:
+checkpoint/export, GRPO loop validation, and concurrent vLLM serving + training (see
+[Training smoke](#training-smoke-2026-12-18)).
+
+## Training smoke (2026-12-18)
+
+Small 2-step `Qwen/Qwen3-0.6B` LoRA smoke on `trn2.48xlarge` Spot using the container
+training Python (`/opt/venv/bin/python`), OTel `data/llm_training_sample.json` (5 rows),
+LoRA `r=8` / `alpha=16` on `q_proj,k_proj,v_proj,o_proj`, AdamW, `bfloat16` storage/compute,
+batch 1, sequence block 1024. Job config and dataset were produced by ScalarLM `train.py`
+(job `1190d6ee…`).
+
+- **Standalone `torchrun` (no API/vLLM server):** PASS. Losses step 0 **2.98937**, step 1
+  **5.49091**; `checkpoint_1.pt` loads with `torch.load(..., map_location="cpu")`:
+  `step=1`, 224 LoRA tensors, 0 non-finite, max |weight| 0.03125; optimizer state has 224
+  entries, all finite.
+- **Slurm-only container (`start_slurm.sh` + `sbatch`, no API/vLLM server):** PASS. Same
+  job reached `RUNNING` and `COMPLETED` with losses **2.98937** / **5.53086**.
+- **Root cause of earlier placeholder loss:** when the job is submitted through the ScalarLM
+  API server, Slurm exports the submitter environment. Importing vLLM Neuron sets
+  `TORCH_NEURONX_COMPILE_ONLY=1` in that server process, so the training job ran
+  `torch-neuronx` in compile-only mode: losses were placeholder negatives (`-1.79e-19` in
+  the first run, `-8.48e6` in a second run), `torch-neuronx` logged `Neuron compile-only:
+  device-to-host read returns placeholder data...` at `torch.embedding`, and checkpoint
+  weights were non-finite. `scripts/neuron_train_env.sh` now unsets
+  `TORCH_NEURONX_COMPILE_ONLY` when the training job starts. Verified directly:
+  `torch.ones(4, device="neuron")` with that variable set returns placeholder
+  `8.4e-08` and logs the warning, while the same container without it returns `8.0`.
+- **End-to-end via ScalarLM `train.py` → API server → Slurm (`start_one_server.sh` and one
+  `/dev/neuron0`):** PASS after the unset. Job reached `COMPLETED` with losses **2.98937** /
+  **5.47550**; `checkpoint_1.pt` has 224 LoRA tensors, 0 non-finite, max |weight| 0.03125,
+  optimizer state 224 entries, 0 non-finite. This run used the container's default `ml/`
+  (no changes to `training_loop.py`).
 
 ## Runtime validation (2026-12-18)
 
@@ -194,7 +222,7 @@ Result:
   the baked default encrypted HF token can return `401 Unauthorized`; vLLM Neuron rejects
   automatic prefix caching when `max_num_batched_tokens >= max_model_len` unless
   `--no-enable-prefix-caching` is set (or chunked prefill is configured)
-- still pending: real LoRA training smoke, checkpoint/export, GRPO loop
+- still pending: checkpoint/export, GRPO loop
 
 ## Acceptance gates
 
@@ -208,6 +236,6 @@ Result:
 | Resume and export | Checkpoint continuation, merged weights and generation from the merged model |
 | Model and compilation | Model revision, dtype, sequence and batch settings, peak memory and cache reuse |
 
-Build, environment and base-serving gates are validated (2026-12-18); training,
-resume/export and end-to-end GRPO gates remain pending. Do not publish a verified support
-claim until those results are recorded here.
+Build, environment, base-serving and training gates are validated (2026-12-18); concurrent
+serving + training, resume/export and end-to-end GRPO gates remain pending. Do not publish a
+verified support claim until those results are recorded here.
