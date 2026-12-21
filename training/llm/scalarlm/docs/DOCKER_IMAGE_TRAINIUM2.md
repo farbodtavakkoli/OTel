@@ -132,14 +132,14 @@ that this workflow did not start.
 ## Build validation (2026-12-18)
 
 Built on a `trn2.48xlarge` Spot host (Ubuntu 26.04, SDK 2.34.0) from the exact public bases
-above with the adapted `Dockerfile.trainium` (commit `8fe14248428d63ecf60571e0c535581e0ebdde22`):
+above with the adapted `Dockerfile.trainium` (commit `523e955bbfad1a023009a7740b49746595f22dd3`):
 
-- `docker build` completed (`local/scalarlm:trainium2-test`, **19.3 GB** / 19,312,126,376
-  bytes / image ID `sha256:b1f25e804c966e97f44205927fd1d8b951d5c888d8a22c86c957a52e09d3790f`);
+- `docker build` completed (`local/scalarlm:trainium2-test`, **19.4 GB** / 19,375,449,305
+  bytes / image ID `sha256:ac2fb7686406a6894cce01d2fd34b4c8966f432cfea60e64e97dfd4631b96b3c`);
   final image copies train `/usr/local` and
   `/workspace/{torch_neuronx,torchao_neuron,torchtitan_neuron}`, links
   `/opt/venv -> /usr/local`, and runs `ldconfig`. Labels carry
-  `org.opencontainers.image.revision=8fe14248428d63ecf60571e0c535581e0ebdde22`, author
+  `org.opencontainers.image.revision=523e955bbfad1a023009a7740b49746595f22dd3`, author
   `Farbod Tavakkoli <farbodtavakoli@gmail.com>`, and
   `Config.Cmd=["/app/cray/scripts/start_one_server.sh"]`.
 - Slurm 25.11 fixes validated on hardware: `slurmd` starts with the Docker cgroup plugin
@@ -193,10 +193,10 @@ batch 1, sequence block 1024. Job config and dataset were produced by ScalarLM `
   `torch.ones(4, device="neuron")` with that variable set returns placeholder
   `8.4e-08` and logs the warning, while the same container without it returns `8.0`.
 - **End-to-end via ScalarLM `train.py` → API server → Slurm (`start_one_server.sh` and one
-  `/dev/neuron0`):** PASS after the unset. Job reached `COMPLETED` with losses **2.98937** /
-  **5.47550**; `checkpoint_1.pt` has 224 LoRA tensors, 0 non-finite, max |weight| 0.03125,
-  optimizer state 224 entries, 0 non-finite. This run used the container's default `ml/`
-  (no changes to `training_loop.py`).
+  `/dev/neuron0`, rebuilt image `sha256:ac2fb768…`):** PASS with the committed unset. Job
+  reached `COMPLETED` with losses **2.98937** / **5.46628**; `checkpoint_1.pt` has 224 LoRA
+  tensors, 0 non-finite, max |weight| 0.03125, optimizer state 224 entries, 0 non-finite.
+  This run used the container's default `ml/` (no changes to `training_loop.py`).
 
 ## Runtime validation (2026-12-18)
 
