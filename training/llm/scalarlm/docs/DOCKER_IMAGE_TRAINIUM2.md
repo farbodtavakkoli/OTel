@@ -218,6 +218,9 @@ Result:
   without a training worker; `all: mixed`)
 - all 5 live smoke tests passed: health, model listing, synchronous completion, queued SDK
   generation and streaming completion
+- re-run on 2026-12-21 against the rebuilt image at commit `523e955` (harness `ce375f7`):
+  server ready after **338 s**; `/v1/health` reported `api`, `vllm`, `megatron` and `all`
+  `up`; all 5 live smoke tests passed
 - practical notes: pass `SCALARLM_MODEL` as a local path (or set a valid `HF_TOKEN`) because
   the baked default encrypted HF token can return `401 Unauthorized`; vLLM Neuron rejects
   automatic prefix caching when `max_num_batched_tokens >= max_model_len` unless
