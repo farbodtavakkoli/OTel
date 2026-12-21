@@ -5,6 +5,7 @@ import torch
 
 from adapters.merge_lora_and_push import (
     PEFT_OUTER_PREFIX,
+    _export_adapter_repo,
     _prefix_for_peft_load,
     classify_state_dict,
     find_latest_checkpoint,
@@ -265,3 +266,25 @@ def test_prefix_preserves_tensor_identity():
     raw = {"model.foo.lora_A.default.weight": t}
     out = _prefix_for_peft_load(raw)
     assert next(iter(out.values())) is t
+
+
+def test_export_adapter_repo_writes_config_when_target_modules_is_set(tmp_path):
+    import json
+
+    class FakeLoraConfig:
+        def to_dict(self):
+            return {"r": 8, "lora_alpha": 16, "target_modules": {"q_proj", "k_proj"}}
+
+    _export_adapter_repo(
+        output_dir=tmp_path,
+        lora_tensors={
+            "base_model.model.q_proj.lora_A.default.weight": torch.zeros(2, 2),
+        },
+        lora_config=FakeLoraConfig(),
+        base_model_name="Qwen/Qwen3-0.6B",
+    )
+
+    config = json.loads((tmp_path / "adapter_config.json").read_text())
+    assert config["target_modules"] == ["k_proj", "q_proj"]
+    assert config["base_model_name_or_path"] == "Qwen/Qwen3-0.6B"
+    assert (tmp_path / "adapter_model.safetensors").is_file()
