@@ -4,9 +4,9 @@ Status: **build, environment, base-serving runtime, LoRA training (including con
 serving + training) and checkpoint resume/export validated on 2026-12-18/21** from public SDK
 2.34 Neuron DLC images (see [Build validation](#build-validation-2026-12-18),
 [Training smoke](#training-smoke-2026-12-18) and
-[Runtime validation](#runtime-validation-2026-12-18)); the GRPO gate and serving exported
-weights through vLLM remain pending. The earlier README's Gemma4 test claim is not
-acceptance evidence.
+[Runtime validation](#runtime-validation-2026-12-18)); the GRPO gate and serving an exported
+adapter through vLLM remain pending. The earlier README's Gemma4 test claim is not acceptance
+evidence.
 Client setup and GPU workflows remain in [the client README](../readme_scalarlm.md).
 See the [canonical hardware image table](../readme_scalarlm.md#server-image).
 
@@ -167,7 +167,7 @@ above with the adapted `Dockerfile.trainium` (commit `523e955bbfad1a023009a7740b
 Container launch, API/vLLM health, generation and the LoRA training smoke (standalone,
 Slurm-only, end-to-end through the ScalarLM API, and concurrent with vLLM serving) are
 validated below, along with checkpoint resume and adapter/merged export; still pending:
-GRPO loop validation and serving the exported weights through vLLM (see
+GRPO loop validation and serving the exported adapter through vLLM (see
 [Training smoke](#training-smoke-2026-12-18)).
 
 ## Training smoke (2026-12-18)
@@ -218,6 +218,10 @@ batch 1, sequence block 1024. Job config and dataset were produced by ScalarLM `
   (`task_type: CAUSAL_LM`, `target_modules: ["k_proj","o_proj","q_proj","v_proj"]`).
   Offline mode logs a skipped missing-weight backfill warning during merged export; the
   merged model still loads all weights and generates.
+- **Serving the merged model through ScalarLM vLLM (2026-12-21, `SCALARLM_MODEL=/models/merged`,
+  `SCALARLM_SERVER_LIST=all`, one `/dev/neuron0`):** PASS. vLLM became ready after **328 s**;
+  `/v1/models` listed `/models/merged`; `/v1/completions` returned `4` for the test prompt and
+  `/v1/chat/completions` returned 200.
 
 ## Runtime validation (2026-12-18)
 
@@ -246,7 +250,7 @@ Result:
   the baked default encrypted HF token can return `401 Unauthorized`; vLLM Neuron rejects
   automatic prefix caching when `max_num_batched_tokens >= max_model_len` unless
   `--no-enable-prefix-caching` is set (or chunked prefill is configured)
-- still pending: GRPO loop; serving exported weights through vLLM
+- still pending: GRPO loop; serving the exported adapter through vLLM
 
 ## Acceptance gates
 
