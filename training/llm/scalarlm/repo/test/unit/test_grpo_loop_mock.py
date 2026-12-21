@@ -93,8 +93,12 @@ class _Handler(BaseHTTPRequestHandler):
             self.state.completion_calls += 1
             payload = json.loads(raw or b"{}")
             self.state.completion_models.append(payload.get("model"))
-            seed = int(payload.get("seed", 0))
-            answer = "A" if seed % 2 == 0 else "B"
+            seed = payload.get("seed")
+            if seed is not None:
+                answer = "A" if int(seed) % 2 == 0 else "B"
+            else:
+                # vLLM Neuron omits per-request seeds at temperature > 0.
+                answer = "A" if self.state.completion_calls % 2 == 0 else "B"
             self._send({
                 "choices": [{
                     "text": f"ANSWER: {answer}",

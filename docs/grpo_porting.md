@@ -27,25 +27,55 @@ Three consequences worth knowing before the first run:
 `GRPO_PLATFORM=neuron` is accepted by the ScalarLM outer launcher. Pass `--render-nodes` as
 neuron indices or device names (`0`, `neuron0`, `/dev/neuron0`); the launcher binds them with
 `--device=/dev/neuronN`, skips GPU-only environment variables and the GPU-pinned entrypoint
-mount, and forwards `--tensor-parallel-size <n>` as `SCALARLM_TENSOR_PARALLEL_SIZE=<n>`.
-The PEFT verification check is skipped on neuron until it is ported.
+mount, sets `NEURON_SKIP_EFA_AFFINITY=1`, `NEURON_LOGICAL_NC_CONFIG=2` and
+`VLLM_USE_V2_MODEL_RUNNER=0` for the serving container, and forwards `--tensor-parallel-size <n>`
+as `SCALARLM_TENSOR_PARALLEL_SIZE=<n>`. It omits the per-request `seed` when `temperature > 0`
+because vLLM Neuron's on-device sampler rejects it. The PEFT verification check is still
+skipped on neuron until it is ported.
 
-This wires device/container selection only. On a vLLM Neuron build with multi-LoRA support,
-the launcher also sets `SCALARLM_ENABLE_LORA=true` and the server keeps `--enable-lora`, so
-adapter reloads use vLLM's standard `/v1/load_lora_adapter` flow. Native Muse-Glimmer adapter
-serving was hardware-validated on Trainium2 (`trn2.48xlarge`, TP=4 BF16, vLLM 0.32.0 +
-vllm-neuron 0.32.0.1.3.0, `covex-neuron#35`): startup with `--enable-lora`, runtime
-`/v1/load_lora_adapter` and unload, `load_inplace` reload, and concurrent mixed base + adapter
-requests. The separate container PR (`farbodtavakkoli/OTel#14`) validates the Trainium2
+On a vLLM Neuron build with multi-LoRA support, the launcher also sets
+`SCALARLM_ENABLE_LORA=true` and the server keeps `--enable-lora`, so adapter reloads use vLLM's
+standard `/v1/load_lora_adapter` flow. After a training job completes, the launcher exports the
+job checkpoint (`checkpoint_*.pt`) to PEFT files in the job directory
+(`adapter_config.json` + `adapter_model.safetensors`) before calling `/v1/generate` to sync the
+adapter; vLLM resolves `lora_path` to that directory and does not read the checkpoint. The
+export runs CPU-only inside the image with `/opt/venv/bin/python` and
+`TORCH_DEVICE_BACKEND_AUTOLOAD=0`.
+
+Native Muse-Glimmer adapter serving was hardware-validated on Trainium2 (`trn2.48xlarge`, TP=4
+BF16, vLLM 0.32.0 + vllm-neuron 0.32.0.1.3.0, `covex-neuron#35`): startup with `--enable-lora`,
+runtime `/v1/load_lora_adapter` and unload, `load_inplace` reload, and concurrent mixed base +
+adapter requests. The separate container PR (`farbodtavakkoli/OTel#14`) validates the Trainium2
 container build, base-serving runtime, a Qwen3-0.6B LoRA training smoke (standalone,
 Slurm-only, via the ScalarLM API and concurrent with vLLM), checkpoint resume and
-adapter/merged export; merged weights were also served through the container's vLLM. The
-generate-worker live adapter sync and end-to-end GRPO loop still need hardware validation:
-the Neuron launcher dry-run renders the expected container command and GRPO train args, but a
-real cycle needs a judge endpoint/model (`GRPO_JUDGE_URL`, judge choice) and trained-adapter
-serving (see
-[DOCKER_IMAGE_TRAINIUM2.md](../training/llm/scalarlm/docs/DOCKER_IMAGE_TRAINIUM2.md)); do not
-treat the flag as proof of end-to-end GRPO support on Trainium2.
+adapter/merged export; merged weights were also served through the container's vLLM.
+
+End-to-end GRPO on Trainium2 was smoke-tested on a `trn2.48xlarge` Spot instance with
+TinyLlama-1.1B-Chat-v1.0 LoRA, a deterministic local stub judge implementing the
+`grpo_judge_local` contract, and the launcher above (`--steps 2 --warmup-steps 0`,
+`--prompt-batch-size 2 --group-size 4 --max-tokens 64`; vLLM Neuron args
+`--max-num-batched-tokens=128 --no-enable-prefix-caching --max-loras=2 --max-lora-rank=16
+--max-cpu-loras=4 --lora-dtype=bfloat16`). Both cycles completed (`GRPO_RC=0`) with 0 rollout
+errors, 0 judge failures, 8/8 train rows, training jobs `21a7a108…` and `5a877da5…` `COMPLETED`
+(loss 1.49e-07 / 3.13e-07, `mean_ratio=1.0`) and live vLLM adapter loads for each job. Cycle 2
+rolled out the cycle-1 adapter and trained from it (`init_adapter_from` loaded 308/308 tensors
+and optimizer state 308; continuation check `b_is_continuation_of_a=true`).
+
+Limitations of this smoke:
+
+- vLLM Neuron 0.32 `/v1/completions` returns HTTP 500 for `logprobs`/`return_token_ids`
+  (`IndexError` in `_create_completion_logprobs`), so the launcher runs the on-policy
+  `ratio == 1` path (`old_logprobs_available=false`) and warns. The smoke proves
+  orchestration, adapter sync and training plumbing, not GRPO learning dynamics.
+- Qwen3-0.6B cannot be the GRPO policy on this vLLM Neuron build: stock `Qwen3ForCausalLM`
+  does not declare `SupportsLoRA`, and after adding the LoRA wiring in a local derived image
+  the NKI QKV prefill kernel fails with `qkv_cte LoRA does not support qk_norm`.
+  SmolLM2-360M-Instruct fails the QKV kernel's `hidden_size % 128 == 0` requirement.
+  TinyLlama-1.1B was used because it passes both the NKI QKV and TKG (with
+  `--max-num-batched-tokens=128`) LoRA kernels.
+- Muse-Glimmer live multi-LoRA serving is validated separately, but an end-to-end GRPO cycle
+  with Muse-Glimmer as policy (or a real external judge) remains pending; do not treat this as
+  full Muse-Glimmer GRPO support.
 
 ## Selected Trainium workstreams (2026-12-18)
 

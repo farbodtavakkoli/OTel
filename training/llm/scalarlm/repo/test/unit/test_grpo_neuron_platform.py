@@ -62,9 +62,79 @@ def test_neuron_server_command_uses_neuron_devices_and_image_entrypoint(modules)
     assert "SCALARLM_TENSOR_PARALLEL_SIZE=16" in cmd
     assert "GRPO_PLATFORM=neuron" in cmd
     assert "SCALARLM_ENABLE_LORA=true" in cmd
+    assert "NEURON_SKIP_EFA_AFFINITY=1" in cmd
+    assert "NEURON_LOGICAL_NC_CONFIG=2" in cmd
+    assert "VLLM_USE_V2_MODEL_RUNNER=0" in cmd
     assert "SCALARLM_LOOP_TRAIN_ROCR_DEVICES=None" not in cmd
     assert all("train_job_entrypoint_gpu_pinned.sh" not in arg for arg in cmd)
     assert cmd[-1] == "farbodatdocker/scalarlm:trainium2-v1.0"
+
+
+def test_neuron_completion_request_omits_per_request_seed_for_sampling(modules, monkeypatch):
+    utils, _ = modules
+    utils.PLATFORM = "neuron"
+    bodies = []
+
+    def fake_http_json(url, payload=None, **kwargs):
+        bodies.append(payload)
+        return {
+            "choices": [{
+                "text": "x", "finish_reason": "stop",
+                "prompt_token_ids": [1], "token_ids": [2],
+                "logprobs": {"token_logprobs": [-0.1]},
+            }],
+            "usage": {"completion_tokens": 1},
+        }
+
+    monkeypatch.setattr(utils, "http_json", fake_http_json)
+    utils.completion_request("http://x", "m", "p", 4, 7, False, temperature=1.0)
+    utils.completion_request("http://x", "m", "p", 4, 7, False, temperature=0.0)
+    utils.PLATFORM = "cuda"
+    utils.completion_request("http://x", "m", "p", 4, 7, False, temperature=1.0)
+    assert "seed" not in bodies[0]
+    assert bodies[1]["seed"] == 7
+    assert bodies[2]["seed"] == 7
+
+
+def test_ensure_servable_adapter_exports_peft_files_once(modules, monkeypatch, tmp_path):
+    import argparse
+
+    utils, _ = modules
+    args = argparse.Namespace(adapter_type="lora", jobs_dir=str(tmp_path), image="img")
+    calls = []
+
+    def fake_run_in_image(image, script_args, mounts, **kwargs):
+        calls.append((image, script_args, mounts))
+        return 0
+
+    monkeypatch.setattr(utils, "run_in_image", fake_run_in_image)
+    assert utils.ensure_servable_adapter(args, "missing") == 0.0
+    job = tmp_path / "job1"
+    job.mkdir()
+    assert utils.ensure_servable_adapter(args, "job1") >= 0.0
+    assert len(calls) == 1
+    assert calls[0][1][:3] == ["export", "--job-dir", "/jobs/job1"]
+    (job / "adapter_config.json").write_text("{}")
+    (job / "adapter_model.safetensors").write_bytes(b"")
+    assert utils.ensure_servable_adapter(args, "job1") == 0.0
+    assert len(calls) == 1
+
+
+def test_neuron_run_in_image_uses_training_venv_and_disables_backend_autoload(modules, monkeypatch, tmp_path):
+    utils, _ = modules
+    utils.PLATFORM = "neuron"
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        return type("Result", (), {"returncode": 0})()
+
+    monkeypatch.setattr(utils.subprocess, "run", fake_run)
+    rc = utils.run_in_image("img", ["export"], [(str(tmp_path), "/jobs", "rw")])
+    assert rc == 0
+    cmd = calls[0]
+    assert "TORCH_DEVICE_BACKEND_AUTOLOAD=0" in cmd
+    assert cmd[cmd.index("--entrypoint") + 1] == "/opt/venv/bin/python"
 
 
 def test_neuron_device_normalization_rejects_gpu_paths(modules):

@@ -147,7 +147,11 @@ def wait_health(api_url: str, timeout_s: float, poll_s: float = 5.0) -> dict:
 
 def completion_request(api_url, model, prompt, max_tokens, seed, want_logprobs, temperature=1.0):
     body = {"model": model, "prompt": prompt, "max_tokens": max_tokens,
-            "temperature": temperature, "top_p": 1.0, "seed": seed}
+            "temperature": temperature, "top_p": 1.0}
+    # vLLM Neuron's on-device sampler rejects a per-request seed for random
+    # sampling (temperature > 0); keep it only where the server allows it.
+    if not _is_neuron() or float(temperature) == 0.0:
+        body["seed"] = seed
     if want_logprobs:
         body.update(logprobs=0, return_token_ids=True)
     out = http_json(f"{api_url}/v1/completions", body)
@@ -427,6 +431,10 @@ def server_command(name, image, model_name, model_dir, mount, hf_cache, jobs_dir
     if not _is_neuron():
         cmd += ["-e", f"SCALARLM_GPU_MEMORY_UTILIZATION={gpu_mem_util}",
                 "-e", 'SCALARLM_LIMIT_MM_PER_PROMPT={"image":0,"audio":0}']
+    if _is_neuron():
+        cmd += ["-e", "NEURON_SKIP_EFA_AFFINITY=1",
+                "-e", "NEURON_LOGICAL_NC_CONFIG=2",
+                "-e", "VLLM_USE_V2_MODEL_RUNNER=0"]
     if tensor_parallel_size is not None:
         cmd += ["-e", f"SCALARLM_TENSOR_PARALLEL_SIZE={tensor_parallel_size}"]
     cmd += ["-e", f"SCALARLM_VLLM_ARGS={vllm_args}"]
@@ -460,13 +468,18 @@ def stop_server(name: str, log_path: str | None = None):
 def run_in_image(image, script_args, mounts, render_node=None, env=None) -> int:
     cmd = ["docker", "run", "--rm", "-e", "HF_HUB_OFFLINE=1", "-e", "TRANSFORMERS_OFFLINE=1",
            "-e", "PYTHONDONTWRITEBYTECODE=1"]
+    if _is_neuron():
+        # CPU-only helper work (checkpoint/adapter export) runs without a Neuron
+        # device; stop torch from auto-loading the neuronx backend.
+        cmd += ["-e", "TORCH_DEVICE_BACKEND_AUTOLOAD=0"]
     for k, v in (env or {}).items():
         cmd += ["-e", f"{k}={v}"]
     if render_node:
         cmd += _gpu_args([render_node]) + ["--security-opt", "seccomp=unconfined"]
     for host, cont, mode in mounts:
         cmd += ["-v", f"{os.path.abspath(host)}:{cont}:{mode}"]
-    cmd += ["-v", f"{HERE}/utils.py:/work/utils.py:ro", "--entrypoint", "python", image, "/work/utils.py", *script_args]
+    entrypoint = "/opt/venv/bin/python" if _is_neuron() else "python"
+    cmd += ["-v", f"{HERE}/utils.py:/work/utils.py:ro", "--entrypoint", entrypoint, image, "/work/utils.py", *script_args]
     print("[verify] " + " ".join(cmd), flush=True)
     return subprocess.run(cmd).returncode
 
@@ -529,22 +542,50 @@ def export_peft_adapter(job_dir: str, out_dir: str) -> dict:
         cfg = yaml.safe_load(f)
     lc = cfg["lora_config"]
     sd = {}
+    target_leaves = set()
     for k, v in ckpt["model_state_dict"].items():
         if ".lora_A." not in k and ".lora_B." not in k:
             continue
         k = k.replace(".default.", ".")
+        m = re.search(r"\.([^.]+)\.lora_[AB]\.", k)
+        if m:
+            target_leaves.add(m.group(1))
         if not k.startswith("base_model.model."):
             k = "base_model.model." + k
         sd[k] = v.contiguous()
     os.makedirs(out_dir, exist_ok=True)
     save_file(sd, os.path.join(out_dir, "adapter_model.safetensors"))
+    # Training keeps the target-module regex in config.yaml; vLLM's PEFT loader
+    # expects explicit module names, so derive them from the saved tensors.
+    target_modules = sorted(target_leaves) if target_leaves else lc["target_modules"]
     LoraConfig(r=lc["r"], lora_alpha=lc["lora_alpha"], lora_dropout=lc.get("lora_dropout", 0.0),
-               target_modules=lc["target_modules"], use_rslora=lc.get("use_rslora", False),
-               base_model_name_or_path=cfg["llm_name"], task_type=None).save_pretrained(out_dir)
+               target_modules=target_modules, use_rslora=lc.get("use_rslora", False),
+               base_model_name_or_path=cfg["llm_name"], task_type="CAUSAL_LM").save_pretrained(out_dir)
     n_modules = len({re.sub(r"\.lora_[AB]\.weight$", "", k) for k in sd})
     print(f"[export] {ckpt_path} (step {ckpt.get('step')}) -> {out_dir}: {len(sd)} tensors, {n_modules} LoRA modules, "
           f"{sum(v.numel() for v in sd.values()):,} params", flush=True)
     return sd
+
+
+def ensure_servable_adapter(args, model_name: str) -> float:
+    """Write PEFT adapter files into the job dir so vLLM can load it live."""
+    if args.adapter_type != "lora":
+        return 0.0
+    job_dir = os.path.join(args.jobs_dir, model_name)
+    if not os.path.isdir(job_dir):
+        return 0.0
+    if (os.path.exists(os.path.join(job_dir, "adapter_config.json"))
+            and os.path.exists(os.path.join(job_dir, "adapter_model.safetensors"))):
+        return 0.0
+    t0 = time.time()
+    rc = run_in_image(
+        args.image,
+        ["export", "--job-dir", f"/jobs/{model_name}", "--out-dir", f"/jobs/{model_name}"],
+        [(args.jobs_dir, "/jobs", "rw")],
+    )
+    if rc != 0:
+        raise RuntimeError(f"adapter export failed for {model_name} (rc={rc})")
+    return time.time() - t0
 
 
 def peft_check(job_dir: str, out_dir: str, base: str, prompts: list, max_new_tokens: int = 96) -> dict:
@@ -608,6 +649,9 @@ def _cli():
     p.add_argument("--base", required=True, help="base model directory")
     p.add_argument("--prompt", action="append", default=None)
     p.add_argument("--max-new-tokens", type=int, default=96)
+    e = sub.add_parser("export", help="write PEFT adapter files into --out-dir (CPU only)")
+    e.add_argument("--job-dir", required=True)
+    e.add_argument("--out-dir", required=True)
     args = ap.parse_args()
     if args.cmd == "continuation":
         out = continuation_check(args.job_a, args.job_b, args.steps_per_job)
@@ -616,6 +660,9 @@ def _cli():
             with open(args.out, "w") as f:
                 json.dump(out, f, indent=1)
         sys.exit(0 if out["b_is_continuation_of_a"] else 1)
+    if args.cmd == "export":
+        sd = export_peft_adapter(args.job_dir, args.out_dir)
+        sys.exit(0 if sd else 1)
     prompts = args.prompt or ["In 5G NR, what is the difference between SSB and CSI-RS, and what is each used for?"]
     res = peft_check(args.job_dir, args.out_dir, args.base, prompts, args.max_new_tokens)
     sys.exit(0 if res["passed"] else 1)
