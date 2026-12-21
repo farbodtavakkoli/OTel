@@ -1,11 +1,12 @@
 # ScalarLM server image: AWS Trainium2
 
-Status: **build, environment, base-serving runtime and LoRA training smoke validated on
-2026-12-18** from public SDK 2.34 Neuron DLC images (see
-[Build validation](#build-validation-2026-12-18), [Training smoke](#training-smoke-2026-12-18)
-and [Runtime validation](#runtime-validation-2026-12-18)); checkpoint/export and GRPO gates
-remain pending, and concurrent vLLM serving + training on the same visible Neuron device is
-not yet validated. The earlier README's Gemma4 test claim is not acceptance evidence.
+Status: **build, environment, base-serving runtime, LoRA training (including concurrent
+serving + training) and checkpoint resume/export validated on 2026-12-18/21** from public SDK
+2.34 Neuron DLC images (see [Build validation](#build-validation-2026-12-18),
+[Training smoke](#training-smoke-2026-12-18) and
+[Runtime validation](#runtime-validation-2026-12-18)); the GRPO gate and serving exported
+weights through vLLM remain pending. The earlier README's Gemma4 test claim is not
+acceptance evidence.
 Client setup and GPU workflows remain in [the client README](../readme_scalarlm.md).
 See the [canonical hardware image table](../readme_scalarlm.md#server-image).
 
@@ -164,8 +165,9 @@ above with the adapted `Dockerfile.trainium` (commit `523e955bbfad1a023009a7740b
   `neuron_train_env.sh`) and `/app/cray/ml` are present.
 
 Container launch, API/vLLM health, generation and the LoRA training smoke (standalone,
-Slurm-only and end-to-end through the ScalarLM API) are validated below; still pending:
-checkpoint/export, GRPO loop validation, and concurrent vLLM serving + training (see
+Slurm-only, end-to-end through the ScalarLM API, and concurrent with vLLM serving) are
+validated below, along with checkpoint resume and adapter/merged export; still pending:
+GRPO loop validation and serving the exported weights through vLLM (see
 [Training smoke](#training-smoke-2026-12-18)).
 
 ## Training smoke (2026-12-18)
@@ -197,6 +199,25 @@ batch 1, sequence block 1024. Job config and dataset were produced by ScalarLM `
   reached `COMPLETED` with losses **2.98937** / **5.46628**; `checkpoint_1.pt` has 224 LoRA
   tensors, 0 non-finite, max |weight| 0.03125, optimizer state 224 entries, 0 non-finite.
   This run used the container's default `ml/` (no changes to `training_loop.py`).
+- **Concurrent vLLM serving + training (2026-12-21, image built at commit `b3cdc4d` /
+  `sha256:e9e0bb20…`, `SCALARLM_SERVER_LIST=all`, one `/dev/neuron0`):** PASS. vLLM became
+  ready after **326 s** (`api/vllm/megatron/all: up`); `train.py` was then submitted while
+  vLLM served the same device and the job reached `COMPLETED` with losses **2.98937** /
+  **5.48762**; `checkpoint_1.pt` has 224 LoRA tensors, 0 non-finite, max |weight| 0.03125,
+  optimizer state 224 entries, 0 non-finite.
+- **Checkpoint resume:** PASS. Copying the job directory, keeping `checkpoint_1.pt` and
+  raising `max_steps` to 4 resumed at step 2 (history retained steps 0–1) and completed steps
+  2–3 with losses **3.79864** / **3.10077**, writing `checkpoint_2.pt` and `checkpoint_3.pt`;
+  all three checkpoints load with 224 tensors, 0 non-finite, max |weight| 0.03125.
+- **LoRA export:** `merge_lora_and_push --mode merged --dry-run` matched 224/224 LoRA tensors
+  and wrote a 1.19 GB merged `model.safetensors` plus tokenizer/config; the merged model
+  loads with Transformers on CPU and generates (`What is 2+2? Answer: 4`). `--mode adapter
+  --dry-run` initially hit `TypeError: Object of type set is not JSON serializable` in
+  `adapter_config.json`; fixed in PR #16 (both `ml/` and `repo/ml/` copies), after which it
+  wrote `adapter_model.safetensors` (224 tensors, 4.6 MB) and `adapter_config.json`
+  (`task_type: CAUSAL_LM`, `target_modules: ["k_proj","o_proj","q_proj","v_proj"]`).
+  Offline mode logs a skipped missing-weight backfill warning during merged export; the
+  merged model still loads all weights and generates.
 
 ## Runtime validation (2026-12-18)
 
@@ -225,7 +246,7 @@ Result:
   the baked default encrypted HF token can return `401 Unauthorized`; vLLM Neuron rejects
   automatic prefix caching when `max_num_batched_tokens >= max_model_len` unless
   `--no-enable-prefix-caching` is set (or chunked prefill is configured)
-- still pending: checkpoint/export, GRPO loop
+- still pending: GRPO loop; serving exported weights through vLLM
 
 ## Acceptance gates
 
@@ -239,6 +260,6 @@ Result:
 | Resume and export | Checkpoint continuation, merged weights and generation from the merged model |
 | Model and compilation | Model revision, dtype, sequence and batch settings, peak memory and cache reuse |
 
-Build, environment, base-serving and training gates are validated (2026-12-18); concurrent
-serving + training, resume/export and end-to-end GRPO gates remain pending. Do not publish a
-verified support claim until those results are recorded here.
+Build, environment, base-serving, training (including concurrent serving + training) and
+resume/export gates are validated (2026-12-18/21); the end-to-end GRPO gate remains pending.
+Do not publish a verified support claim until those results are recorded here.
