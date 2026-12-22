@@ -48,6 +48,12 @@ COPY ./sdk ${INSTALL_ROOT}/sdk
 COPY ./ml ${INSTALL_ROOT}/ml
 COPY ./scripts ${INSTALL_ROOT}/scripts
 
+# vLLM Neuron 0.32 MRv1 computes sampled-token logprobs by resampling on CPU,
+# which drops the actual on-device sampled token and rejects logprobs=0.
+# Gather logprobs against the actual sampled token IDs instead (needed by GRPO
+# old_logprobs on Trainium2).
+RUN python3 ${INSTALL_ROOT}/scripts/patch_vllm_neuron_mrv1_logprobs.py
+
 WORKDIR ${INSTALL_ROOT}
 
 RUN mkdir -p ${INSTALL_ROOT}/jobs ${INSTALL_ROOT}/nfs && \
