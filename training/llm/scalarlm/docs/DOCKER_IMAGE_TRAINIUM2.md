@@ -259,10 +259,23 @@ Result:
   `/v1/load_lora_adapter`; two GRPO cycles completed with a deterministic local stub judge
   (`GRPO_RC=0`, 0 rollout/judge failures, train jobs `21a7a108…`/`5a877da5…` `COMPLETED`,
   loss 1.49e-07/3.13e-07, cycle 2 initialized from cycle 1 with 308/308 tensors and optimizer
-  state). Qwen3-0.6B could not be used as the GRPO policy on vLLM Neuron 0.32 because
-  `Qwen3ForCausalLM` lacks `SupportsLoRA` and the NKI `qkv_cte` kernel does not support
-  `qk_norm`; old log-probabilities are unavailable on `/v1/completions`, so the smoke used the
-  on-policy `ratio == 1` path. Muse-Glimmer-30B GRPO remains pending.
+  state). That initial smoke ran on-policy (`old_logprobs_available=false`) because MRv1
+  logprobs were unavailable; Qwen3-0.6B could not be used as the GRPO policy on vLLM Neuron
+  0.32 because `Qwen3ForCausalLM` lacks `SupportsLoRA` and the NKI `qkv_cte` kernel does not
+  support `qk_norm`.
+- **MRv1 sampled-token logprobs + GRPO validation (2026-12-22):** the Dockerfile runs
+  `repo/scripts/patch_vllm_neuron_mrv1_logprobs.py`, which gathers logprobs from gathered
+  logits using the actual on-device sampled token IDs. On `trn2.48xlarge` Spot (image revision
+  `7eab995…`, build log `patched: .../vllm_neuron/vllm/worker/neuron_model_runner.py`, host
+  tests 10 passed) a 2-cycle TinyLlama-1.1B GRPO run with `old_logprobs` enabled reported
+  `old_logprobs_available=true`, 8/8 completions with old logprobs in both cycles, 0 rollout/
+  judge errors, `trainer_on_policy_warning=false`, cycle-2 `mean_ratio=1.3920`,
+  `clip_frac=0.1882` (loss 0.2550; rollout 306/332 tok/s; cycles 80.2 s/38.0 s). Direct
+  `/v1/completions` probes returned matching `token_ids`/`token_logprobs` for `logprobs=0` and
+  `1` at temperature 0 and 1.0 (temperature 1.0 returned distinct random sampled-token
+  logprobs); `logprob_token_ids=[100,200]` succeeded; `logprobs=-1` is rejected by vLLM's
+  default `max_logprobs=20` (full vocab 32000). Muse-Glimmer-30B GRPO with a real judge remains
+  pending.
 
 ## Acceptance gates
 
@@ -277,6 +290,7 @@ Result:
 | Model and compilation | Model revision, dtype, sequence and batch settings, peak memory and cache reuse |
 
 Build, environment, base-serving, training (including concurrent serving + training),
-resume/export, exported-adapter serving and a TinyLlama-1.1B GRPO smoke (local stub judge) are
-validated (2026-12-18/21). GRPO with Muse-Glimmer-30B or a real external judge remains
-pending; do not publish a verified support claim until those results are recorded here.
+resume/export, exported-adapter serving and a TinyLlama-1.1B GRPO smoke (local stub judge,
+including MRv1 old-logprobs validation on 2026-12-22) are validated (2026-12-18/21/22). GRPO
+with Muse-Glimmer-30B or a real external judge remains pending; do not publish a verified
+support claim until those results are recorded here.
