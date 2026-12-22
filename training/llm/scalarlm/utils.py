@@ -153,7 +153,11 @@ def completion_request(api_url, model, prompt, max_tokens, seed, want_logprobs, 
     if not _is_neuron() or float(temperature) == 0.0:
         body["seed"] = seed
     if want_logprobs:
-        body.update(logprobs=0, return_token_ids=True)
+        # vLLM Neuron MRv1 skips sampling logprobs when max_num_logprobs == 0
+        # (logprobs=0), leaving /v1/completions with an empty top_logprobs list.
+        # Request one top logprob to take the supported path; token_logprobs[0]
+        # is still the sampled-token logprob.
+        body.update(logprobs=1 if _is_neuron() else 0, return_token_ids=True)
     out = http_json(f"{api_url}/v1/completions", body)
     if "choices" not in out:
         raise RuntimeError(f"completion failed: {str(out)[:500]}")
@@ -435,6 +439,10 @@ def server_command(name, image, model_name, model_dir, mount, hf_cache, jobs_dir
         cmd += ["-e", "NEURON_SKIP_EFA_AFFINITY=1",
                 "-e", "NEURON_LOGICAL_NC_CONFIG=2",
                 "-e", "VLLM_USE_V2_MODEL_RUNNER=0"]
+        # MRv1 async scheduling returns no sampled-token logprobs; GRPO needs
+        # them to compute old_logprobs for the policy ratio.
+        if "--no-async-scheduling" not in vllm_args.split():
+            vllm_args = (vllm_args + " --no-async-scheduling").strip()
     if tensor_parallel_size is not None:
         cmd += ["-e", f"SCALARLM_TENSOR_PARALLEL_SIZE={tensor_parallel_size}"]
     cmd += ["-e", f"SCALARLM_VLLM_ARGS={vllm_args}"]

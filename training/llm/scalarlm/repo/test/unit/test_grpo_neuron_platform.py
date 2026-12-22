@@ -65,6 +65,7 @@ def test_neuron_server_command_uses_neuron_devices_and_image_entrypoint(modules)
     assert "NEURON_SKIP_EFA_AFFINITY=1" in cmd
     assert "NEURON_LOGICAL_NC_CONFIG=2" in cmd
     assert "VLLM_USE_V2_MODEL_RUNNER=0" in cmd
+    assert "SCALARLM_VLLM_ARGS=--max-model-len=2048 --no-async-scheduling" in cmd
     assert "SCALARLM_LOOP_TRAIN_ROCR_DEVICES=None" not in cmd
     assert all("train_job_entrypoint_gpu_pinned.sh" not in arg for arg in cmd)
     assert cmd[-1] == "farbodatdocker/scalarlm:trainium2-v1.0"
@@ -89,11 +90,18 @@ def test_neuron_completion_request_omits_per_request_seed_for_sampling(modules, 
     monkeypatch.setattr(utils, "http_json", fake_http_json)
     utils.completion_request("http://x", "m", "p", 4, 7, False, temperature=1.0)
     utils.completion_request("http://x", "m", "p", 4, 7, False, temperature=0.0)
+    utils.completion_request("http://x", "m", "p", 4, 7, True, temperature=1.0)
     utils.PLATFORM = "cuda"
     utils.completion_request("http://x", "m", "p", 4, 7, False, temperature=1.0)
+    utils.completion_request("http://x", "m", "p", 4, 7, True, temperature=1.0)
     assert "seed" not in bodies[0]
     assert bodies[1]["seed"] == 7
-    assert bodies[2]["seed"] == 7
+    assert "seed" not in bodies[2]
+    assert bodies[2]["logprobs"] == 1
+    assert bodies[2]["return_token_ids"] is True
+    assert bodies[3]["seed"] == 7
+    assert bodies[4]["logprobs"] == 0
+    assert bodies[4]["return_token_ids"] is True
 
 
 def test_ensure_servable_adapter_exports_peft_files_once(modules, monkeypatch, tmp_path):
