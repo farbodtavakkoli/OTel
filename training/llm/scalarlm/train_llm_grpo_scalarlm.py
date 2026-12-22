@@ -223,6 +223,11 @@ def run_loop(args, rows: list, turn_end: str, train_args_base: dict, want_lp: bo
                   f"{cyc['train_loss_last']}, mean_ratio {cyc['grpo_mean_ratio']} clip_frac {cyc['grpo_clip_frac']}, "
                   f"init_adapter {log['init_adapter']})", flush=True)
 
+        export_s = utils.ensure_servable_adapter(args, model_name)
+        if export_s:
+            cyc["adapter_export_s"] = export_s
+            print(f"  exported PEFT adapter ({export_s:.1f}s)", flush=True)
+
         sync_s, probe = utils.sync_adapter(args.api_url, model_name, batch[0]["rendered"])
         cyc.update(sync_s=sync_s, sync_probe=probe[:80], cycle_s=rollout_s + scored["timing_s"] + train_step_s + sync_s,
                    cycle_wall_s=time.time() - t_submit + rollout_s + scored["timing_s"])
@@ -311,7 +316,11 @@ def main():
 
         want_lp = args.objective == "grpo" and not args.no_old_logprobs
         if want_lp:
-            ok, probe = utils.probe_logprobs(args.api_url, args.model_name, rows[0]["rendered"])
+            try:
+                ok, probe = utils.probe_logprobs(args.api_url, args.model_name, rows[0]["rendered"])
+            except Exception as e:
+                print(f"WARNING: logprobs probe failed ({e!r}) -> on-policy ratio==1 path", flush=True)
+                ok, probe = False, {"completion_token_ids": None}
             if not ok:
                 print("WARNING: /v1/completions does not return logprobs/token ids (pre-v1.7 proxy) -> on-policy ratio==1 path", flush=True)
             want_lp = ok

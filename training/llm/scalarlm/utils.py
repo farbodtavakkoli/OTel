@@ -28,6 +28,25 @@ def _is_cuda():
     return PLATFORM == "cuda"
 
 
+def _is_neuron():
+    return PLATFORM == "neuron"
+
+
+def _neuron_device(node):
+    raw = str(node)
+    if raw.startswith("/dev/neuron"):
+        suffix = raw[len("/dev/neuron"):]
+    elif raw.startswith("neuron"):
+        suffix = raw[len("neuron"):]
+    else:
+        suffix = raw
+    if not suffix.isdigit():
+        raise ValueError(
+            f"invalid Neuron device {node!r}; expected index, neuron<N>, or /dev/neuron<N>"
+        )
+    return f"/dev/neuron{int(suffix)}"
+
+
 def _gpus_flag(gpus):
     return f'"device={gpus}"'
 
@@ -35,6 +54,8 @@ def _gpus_flag(gpus):
 def _gpu_args(nodes):
     if _is_cuda():
         return ["--gpus", _gpus_flag(",".join(str(n).replace("/dev/dri/renderD", "") for n in nodes))]
+    if _is_neuron():
+        return [f"--device={_neuron_device(n)}" for n in nodes]
     args = ["--device=/dev/kfd"]
     for node in nodes:
         args.append(f"--device={node}")
@@ -126,9 +147,17 @@ def wait_health(api_url: str, timeout_s: float, poll_s: float = 5.0) -> dict:
 
 def completion_request(api_url, model, prompt, max_tokens, seed, want_logprobs, temperature=1.0):
     body = {"model": model, "prompt": prompt, "max_tokens": max_tokens,
-            "temperature": temperature, "top_p": 1.0, "seed": seed}
+            "temperature": temperature, "top_p": 1.0}
+    # vLLM Neuron's on-device sampler rejects a per-request seed for random
+    # sampling (temperature > 0); keep it only where the server allows it.
+    if not _is_neuron() or float(temperature) == 0.0:
+        body["seed"] = seed
     if want_logprobs:
-        body.update(logprobs=0, return_token_ids=True)
+        # vLLM Neuron MRv1 skips sampling logprobs when max_num_logprobs == 0
+        # (logprobs=0), leaving /v1/completions with an empty top_logprobs list.
+        # Request one top logprob to take the supported path; token_logprobs[0]
+        # is still the sampled-token logprob.
+        body.update(logprobs=1 if _is_neuron() else 0, return_token_ids=True)
     out = http_json(f"{api_url}/v1/completions", body)
     if "choices" not in out:
         raise RuntimeError(f"completion failed: {str(out)[:500]}")
@@ -393,26 +422,40 @@ def ensure_hf_cache_entry(repo_id: str, model_dir: str, mount: str, hf_cache: st
 
 
 def server_command(name, image, model_name, model_dir, mount, hf_cache, jobs_dir, render_nodes,
-                   max_gpus, train_rocr, gpu_mem_util, vllm_args) -> list:
+                   max_gpus, train_rocr, gpu_mem_util, vllm_args, tensor_parallel_size=None) -> list:
     cmd = ["docker", "run", "-d", "--name", name, "--init", "--network", "host",
            "--shm-size=64g", "--ulimit", "memlock=-1"]
-    cmd += _gpu_args(render_nodes)
+    if render_nodes:
+        cmd += _gpu_args(render_nodes)
     cmd += ["--security-opt", "seccomp=unconfined",
             "--cap-add", "SYS_PTRACE", "--cap-add", "IPC_LOCK",
             "-e", f"SCALARLM_MODEL={model_name}",
-            "-e", f"SCALARLM_MAX_GPUS_PER_NODE={max_gpus}",
-            "-e", "SCALARLM_ENABLE_LORA=true",
-            "-e", f"SCALARLM_GPU_MEMORY_UTILIZATION={gpu_mem_util}",
-            "-e", 'SCALARLM_LIMIT_MM_PER_PROMPT={"image":0,"audio":0}',
-            "-e", f"SCALARLM_VLLM_ARGS={vllm_args}",
-            "-e", f"SCALARLM_LOOP_TRAIN_ROCR_DEVICES={train_rocr}",
-            "-e", f"GRPO_PLATFORM={PLATFORM}",
+            "-e", f"SCALARLM_MAX_GPUS_PER_NODE={max_gpus}"]
+    cmd += ["-e", "SCALARLM_ENABLE_LORA=true"]
+    if not _is_neuron():
+        cmd += ["-e", f"SCALARLM_GPU_MEMORY_UTILIZATION={gpu_mem_util}",
+                "-e", 'SCALARLM_LIMIT_MM_PER_PROMPT={"image":0,"audio":0}']
+    if _is_neuron():
+        cmd += ["-e", "NEURON_SKIP_EFA_AFFINITY=1",
+                "-e", "NEURON_LOGICAL_NC_CONFIG=2",
+                "-e", "VLLM_USE_V2_MODEL_RUNNER=0"]
+        # MRv1 async scheduling returns no sampled-token logprobs; GRPO needs
+        # them to compute old_logprobs for the policy ratio.
+        if "--no-async-scheduling" not in vllm_args.split():
+            vllm_args = (vllm_args + " --no-async-scheduling").strip()
+    if tensor_parallel_size is not None:
+        cmd += ["-e", f"SCALARLM_TENSOR_PARALLEL_SIZE={tensor_parallel_size}"]
+    cmd += ["-e", f"SCALARLM_VLLM_ARGS={vllm_args}"]
+    if not _is_neuron():
+        cmd += ["-e", f"SCALARLM_LOOP_TRAIN_ROCR_DEVICES={train_rocr}"]
+    cmd += ["-e", f"GRPO_PLATFORM={PLATFORM}",
             "-e", "HF_HUB_OFFLINE=1", "-e", "TRANSFORMERS_OFFLINE=1", "-e", "HF_DATASETS_CACHE=/tmp/hf_datasets",
             "-v", f"{os.path.abspath(model_dir)}:{mount}:ro",
             "-v", f"{os.path.abspath(hf_cache)}:/root/.cache/huggingface",
-            "-v", f"{os.path.abspath(jobs_dir)}:/app/cray/jobs",
-            "-v", f"{os.path.join(HERE, 'train_job_entrypoint_gpu_pinned.sh')}:/app/cray/scripts/train_job_entrypoint.sh:ro",
-            image]
+            "-v", f"{os.path.abspath(jobs_dir)}:/app/cray/jobs"]
+    if not _is_neuron():
+        cmd += ["-v", f"{os.path.join(HERE, 'train_job_entrypoint_gpu_pinned.sh')}:/app/cray/scripts/train_job_entrypoint.sh:ro"]
+    cmd += [image]
     return cmd
 
 
@@ -433,13 +476,18 @@ def stop_server(name: str, log_path: str | None = None):
 def run_in_image(image, script_args, mounts, render_node=None, env=None) -> int:
     cmd = ["docker", "run", "--rm", "-e", "HF_HUB_OFFLINE=1", "-e", "TRANSFORMERS_OFFLINE=1",
            "-e", "PYTHONDONTWRITEBYTECODE=1"]
+    if _is_neuron():
+        # CPU-only helper work (checkpoint/adapter export) runs without a Neuron
+        # device; stop torch from auto-loading the neuronx backend.
+        cmd += ["-e", "TORCH_DEVICE_BACKEND_AUTOLOAD=0"]
     for k, v in (env or {}).items():
         cmd += ["-e", f"{k}={v}"]
     if render_node:
         cmd += _gpu_args([render_node]) + ["--security-opt", "seccomp=unconfined"]
     for host, cont, mode in mounts:
         cmd += ["-v", f"{os.path.abspath(host)}:{cont}:{mode}"]
-    cmd += ["-v", f"{HERE}/utils.py:/work/utils.py:ro", "--entrypoint", "python", image, "/work/utils.py", *script_args]
+    entrypoint = "/opt/venv/bin/python" if _is_neuron() else "python"
+    cmd += ["-v", f"{HERE}/utils.py:/work/utils.py:ro", "--entrypoint", entrypoint, image, "/work/utils.py", *script_args]
     print("[verify] " + " ".join(cmd), flush=True)
     return subprocess.run(cmd).returncode
 
@@ -502,22 +550,50 @@ def export_peft_adapter(job_dir: str, out_dir: str) -> dict:
         cfg = yaml.safe_load(f)
     lc = cfg["lora_config"]
     sd = {}
+    target_leaves = set()
     for k, v in ckpt["model_state_dict"].items():
         if ".lora_A." not in k and ".lora_B." not in k:
             continue
         k = k.replace(".default.", ".")
+        m = re.search(r"\.([^.]+)\.lora_[AB]\.", k)
+        if m:
+            target_leaves.add(m.group(1))
         if not k.startswith("base_model.model."):
             k = "base_model.model." + k
         sd[k] = v.contiguous()
     os.makedirs(out_dir, exist_ok=True)
     save_file(sd, os.path.join(out_dir, "adapter_model.safetensors"))
+    # Training keeps the target-module regex in config.yaml; vLLM's PEFT loader
+    # expects explicit module names, so derive them from the saved tensors.
+    target_modules = sorted(target_leaves) if target_leaves else lc["target_modules"]
     LoraConfig(r=lc["r"], lora_alpha=lc["lora_alpha"], lora_dropout=lc.get("lora_dropout", 0.0),
-               target_modules=lc["target_modules"], use_rslora=lc.get("use_rslora", False),
-               base_model_name_or_path=cfg["llm_name"], task_type=None).save_pretrained(out_dir)
+               target_modules=target_modules, use_rslora=lc.get("use_rslora", False),
+               base_model_name_or_path=cfg["llm_name"], task_type="CAUSAL_LM").save_pretrained(out_dir)
     n_modules = len({re.sub(r"\.lora_[AB]\.weight$", "", k) for k in sd})
     print(f"[export] {ckpt_path} (step {ckpt.get('step')}) -> {out_dir}: {len(sd)} tensors, {n_modules} LoRA modules, "
           f"{sum(v.numel() for v in sd.values()):,} params", flush=True)
     return sd
+
+
+def ensure_servable_adapter(args, model_name: str) -> float:
+    """Write PEFT adapter files into the job dir so vLLM can load it live."""
+    if args.adapter_type != "lora":
+        return 0.0
+    job_dir = os.path.join(args.jobs_dir, model_name)
+    if not os.path.isdir(job_dir):
+        return 0.0
+    if (os.path.exists(os.path.join(job_dir, "adapter_config.json"))
+            and os.path.exists(os.path.join(job_dir, "adapter_model.safetensors"))):
+        return 0.0
+    t0 = time.time()
+    rc = run_in_image(
+        args.image,
+        ["export", "--job-dir", f"/jobs/{model_name}", "--out-dir", f"/jobs/{model_name}"],
+        [(args.jobs_dir, "/jobs", "rw")],
+    )
+    if rc != 0:
+        raise RuntimeError(f"adapter export failed for {model_name} (rc={rc})")
+    return time.time() - t0
 
 
 def peft_check(job_dir: str, out_dir: str, base: str, prompts: list, max_new_tokens: int = 96) -> dict:
@@ -581,6 +657,9 @@ def _cli():
     p.add_argument("--base", required=True, help="base model directory")
     p.add_argument("--prompt", action="append", default=None)
     p.add_argument("--max-new-tokens", type=int, default=96)
+    e = sub.add_parser("export", help="write PEFT adapter files into --out-dir (CPU only)")
+    e.add_argument("--job-dir", required=True)
+    e.add_argument("--out-dir", required=True)
     args = ap.parse_args()
     if args.cmd == "continuation":
         out = continuation_check(args.job_a, args.job_b, args.steps_per_job)
@@ -589,6 +668,9 @@ def _cli():
             with open(args.out, "w") as f:
                 json.dump(out, f, indent=1)
         sys.exit(0 if out["b_is_continuation_of_a"] else 1)
+    if args.cmd == "export":
+        sd = export_peft_adapter(args.job_dir, args.out_dir)
+        sys.exit(0 if sd else 1)
     prompts = args.prompt or ["In 5G NR, what is the difference between SSB and CSI-RS, and what is each used for?"]
     res = peft_check(args.job_dir, args.out_dir, args.base, prompts, args.max_new_tokens)
     sys.exit(0 if res["passed"] else 1)
@@ -641,8 +723,11 @@ def parse_args():
     s.add_argument("--image", default=os.environ.get("SCALARLM_IMAGE", "farbodatdocker/scalarlm:mi355-v1.8"))
     s.add_argument("--container-name", default="scalarlm-grpo")
     s.add_argument("--render-nodes", nargs="+", default=None,
-                   help="/dev/dri/renderD* of the GPUs to pass in: vLLM first, training GPU(s) after (see README)")
+                   help="devices to pass in: vLLM first, training device(s) after. ROCm: /dev/dri/renderD*; "
+                        "CUDA: GPU indices; Neuron: indices, neuron<N>, or /dev/neuron<N>")
     s.add_argument("--max-gpus", type=int, default=None, help="SCALARLM_MAX_GPUS_PER_NODE (default: number of render nodes)")
+    s.add_argument("--tensor-parallel-size", type=int, default=None,
+                   help="SCALARLM_TENSOR_PARALLEL_SIZE for the serving server (needed for multi-core Neuron serving)")
     s.add_argument("--train-rocr", default=None, help="ROCr index list for training jobs (default: 1.. ; 0 with one render node)")
     s.add_argument("--gpu-mem-util", type=float, default=0.85, help="vLLM gpu_memory_utilization (0.35 when it shares the training GPU)")
     s.add_argument("--vllm-args", default="--max-model-len=8192 --max-num-seqs=256 --seed=42 --max-lora-rank=16 --max-loras=2 --max-cpu-loras=4")
@@ -677,7 +762,7 @@ def mount_path(args) -> str:
 def server_cmd(args) -> list:
     return server_command(args.container_name, args.image, args.model_name, args.model, mount_path(args),
                                 args.hf_cache, args.jobs_dir, args.render_nodes, args.max_gpus, args.train_rocr,
-                                args.gpu_mem_util, args.vllm_args)
+                                args.gpu_mem_util, args.vllm_args, args.tensor_parallel_size)
 
 
 def append_jsonl(path: str, rec: dict):
@@ -706,7 +791,9 @@ def verify(args, summary: dict, run_dir: str) -> dict:
               f"{'OK' if proof['continuation'].get('b_is_continuation_of_a') else 'FAILED'}", flush=True)
 
     device = args.verify_device or (args.render_nodes[-1] if args.render_nodes else None)
-    if device:
+    if _is_neuron():
+        proof["peft"] = {"skipped": "PEFT check is not yet ported to Neuron"}
+    elif device:
         mount = mount_path(args)
         rc = run_in_image(args.image, ["peft", "--job-dir", f"/jobs/{jobs[-1]}", "--out-dir", f"/jobs/{jobs[-1]}/peft_adapter",
                                              "--base", mount, *sum((["--prompt", p] for p in prompts), [])],
