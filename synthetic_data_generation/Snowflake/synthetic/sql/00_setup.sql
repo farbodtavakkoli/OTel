@@ -1,9 +1,9 @@
 -- =============================================================================
 -- SnowTelco synthetic data: generation infrastructure
 --   SID_GEN_WH   X-Large warehouse used only for data generation
---   SID_GEN_RM   one-off cap on SID_GEN_WH (never resets): 750 credits since 2026-11-28
---                (created at 120 and raised since; 500 before the Phase 3.5 network
---                extras). IF NOT EXISTS keeps the live quota on re-runs.
+--   SID_GEN_RM   one-off cap on SID_GEN_WH (never resets): 750 credits, where a full run
+--                uses about 25. IF NOT EXISTS keeps an existing monitor's quota on re-runs:
+--                raise it with ALTER RESOURCE MONITOR when it runs low.
 --   SID_RAW.SYNTH  generator state: reference data and the hidden "world"
 --                  tables that every SID insert is derived from. Not SID data;
 --                  safe to drop once generation is complete.

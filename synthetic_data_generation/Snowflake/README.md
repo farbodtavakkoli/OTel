@@ -1,8 +1,11 @@
 # SnowTelco: a SID-compliant telecom data model and its synthetic data, compatible with Snowflake
 
+> [!IMPORTANT]
+> **An independent, personal project.** This is not a Snowflake product, solution, service or reference architecture. Snowflake does not endorse or support it, so please do not open Snowflake Support cases about it, and nothing in it is a commitment or an offer by Snowflake. It is compatible with Snowflake, which you need to run it. It is not affiliated with, endorsed by or certified by TM Forum. It is shared "as is", without warranty of any kind: see [Licence and disclaimer](#licence-and-disclaimer).
+
 This folder builds a telecom data model that complies with the TM Forum Information Framework (SID), as a data platform compatible with Snowflake, and fills it with SnowTelco, a fictional converged operator in Portugal: mobile, fixed broadband, TV and fixed voice, for homes and businesses. The data is synthetic but calibrated to public Portuguese sources, and it carries the real events of its period, such as storms, the Iberian blackout of April 2025 and a new operator's launch.
 
-SID-compliant here means the model is generated from TM Forum's own SID model: 2,726 tables, one per SID class it implements, with SID's attributes and 4,518 of its relationships as foreign keys. TM Forum has not certified it.
+SID-compliant here means the model is generated from TM Forum's own SID model: 2,726 tables, one per SID class it implements, with SID's attributes and 4,518 of its relationships as foreign keys. It is a description, not a TM Forum certification.
 
 At full scale, the data holds:
 - 2.97 million customers from 1 October 2024 to 23 November 2026;
@@ -11,6 +14,20 @@ At full scale, the data holds:
 - thirteen semantic views for Cortex Analyst, with 160 verified queries.
 
 [`synthetic/DATA_GUIDE.md`](synthetic/DATA_GUIDE.md) describes the data for the people who use it: what is in it, how realistic it is, the semantic views and the defects.
+
+## Contents
+
+- [What it builds](#what-it-builds)
+- [Before you start](#before-you-start)
+- [Install, step by step](#install-step-by-step)
+- [Use the data](#use-the-data)
+- [If a run stops](#if-a-run-stops)
+- [Regenerate the generated SQL](#regenerate-the-generated-sql)
+- [Costs, pausing and removal](#costs-pausing-and-removal)
+- [Synthetic personal data](#synthetic-personal-data)
+- [What is not here](#what-is-not-here)
+- [Layout](#layout)
+- [Licence and disclaimer](#licence-and-disclaimer)
 
 ## What it builds
 
@@ -29,16 +46,34 @@ It also creates:
 ## Before you start
 
 **A Snowflake account:**
-- **Non-production, with these names free.** The scripts use fixed names with no prefix, such as `SID_CORE` and `SID_ADMIN`.
+- **Non-production, with these names free.** The scripts use fixed names with no prefix, such as `SID_CORE` and `SID_ADMIN`, and a second install in the same account would overwrite the first.
 - **Enterprise Edition or higher.** The platform applies object tags, an Enterprise Edition feature.
 - **Features available in your account's region:** semantic views, the ML functions (forecasting, anomaly detection and classification) and the Model Registry.
 - **Anaconda's packages enabled.** An ORGADMIN accepts the External Offerings Terms once, under Admin » Terms. The churn and collections models are trained in Python stored procedures with `xgboost` and `snowflake-ml-python` from Snowflake's Anaconda channel, so the semantic phase needs them.
 - **A user who can use `ACCOUNTADMIN`.** The scripts switch to `SYSADMIN` and `USERADMIN` as they need them.
-- **Tested region:** it was built and tested on one AWS account in eu-west-3 (Paris).
+- **A budget:** about 30 credits and 90 GB of storage for the data. See [Costs, pausing and removal](#costs-pausing-and-removal).
 
-**On your machine:** Python 3.11 or 3.12.
+**On your machine:** Python 3.11 or 3.12, and Git.
 
-**A connection with a programmatic access token.** The scripts connect by connection name, from `~/.snowflake/connections.toml`, the file the Snowflake CLI uses. Use a [programmatic access token](https://docs.snowflake.com/en/user-guide/programmatic-access-tokens): a connection that signs in through the browser makes an unattended run wait for an approval, then fail after 120 seconds.
+It was built and tested on one AWS account in eu-west-3 (Paris).
+
+## Install, step by step
+
+**1. Get the code.** Clone the repository that holds this folder, then work from this folder: every command below runs from here.
+
+```bash
+git clone <URL of this repository>
+cd <your clone>/synthetic_data_generation/Snowflake
+```
+
+**2. Set up Python.** The scripts need only the Snowflake connector.
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+```
+
+**3. Add a Snowflake connection.** The scripts connect by connection name, from `~/.snowflake/connections.toml`, the file the Snowflake CLI uses. Use a [programmatic access token](https://docs.snowflake.com/en/user-guide/programmatic-access-tokens): a connection that signs in through the browser makes an unattended run wait for an approval, then fail after 120 seconds. Replace every value in angle brackets with your own:
 
 ```toml
 # ~/.snowflake/connections.toml: keep this file private (chmod 600) and never commit it
@@ -50,49 +85,99 @@ token = "<your programmatic access token>"
 role = "ACCOUNTADMIN"
 ```
 
-## Install
-
-Run everything from this folder:
+Then name the connection for the commands below:
 
 ```bash
-cd synthetic_data_generation/Snowflake
-python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
 export SF_CONN=my_snowtelco
-
-python deploy/deploy.py --connection "$SF_CONN" --phases setup,core,views    # the data platform, about 10 minutes
-python synthetic/synth.py run --connection "$SF_CONN" --scale 1              # the data, about 1.5 hours and 28 credits
 ```
 
-**The platform.** `deploy/deploy.py` creates:
-- the roles, the warehouses other than `SID_GEN_WH`, and `SID_MONTHLY_RM`, whose 100 credits a month are a placeholder: set your budget in `setup/01_account_objects.sql`;
+Without `--connection`, the scripts use `$SNOWFLAKE_DEFAULT_CONNECTION_NAME`, or else the connection named `default`.
+
+**4. Check everything without connecting (optional, free).** A dry run reads and parses every SQL statement, and connects to nothing:
+
+```bash
+python deploy/deploy.py --dry-run --phases setup,core,views
+python synthetic/synth.py run --dry-run --scale 1
+```
+
+**5. Deploy the data platform** (about 10 minutes):
+
+```bash
+python deploy/deploy.py --connection "$SF_CONN" --phases setup,core,views
+```
+
+It creates:
+- the roles, the warehouses other than `SID_GEN_WH`, and `SID_MONTHLY_RM`, whose 100 credits a month are a placeholder: set your budget in `setup/01_account_objects.sql` before this step;
 - the databases, with their schemas, reader and writer database roles and governance tags;
-- the SID tables with their foreign keys, the `META` catalog, and the flattened views.
+- the 2,726 tables with their foreign keys, the `META` catalog, and the flattened views.
 
 Each statement is logged to `deploy/logs/`, and the script exits with an error if any statement failed.
 
-**The data.** `synthetic/synth.py run` runs nine phases in order: setup, reference, world, sid, quality, validate, governance, semantic and reconcile.
-- **Phases:**
-  - load the reference data and build SnowTelco's world;
-  - write the world into the SID tables;
-  - add the documented defects with their answer key, then check the result;
-  - tag the personal data and add the data metric functions;
-  - build the semantic layer and its models, and check them against the realism scorecard.
+**6. Generate the data** (about 1.5 hours and 28 credits):
+
+```bash
+python synthetic/synth.py run --connection "$SF_CONN" --scale 1
+```
+
+- **What it does:** it runs nine phases in order: setup, reference, world, sid, quality, validate, governance, semantic and reconcile.
+  - It loads the reference data and builds SnowTelco's world, then writes the world into the tables.
+  - It adds the documented defects with their answer key, and checks the result.
+  - It tags the personal data and adds the data metric functions.
+  - It builds the semantic layer and its models, and checks them against the realism scorecard.
 - **What it creates:** the X-Large warehouse `SID_GEN_WH` and its resource monitor `SID_GEN_RM`, whose 750-credit quota never resets.
 - **How long and how much:** the recorded full runs took 73 to 90 minutes. They used about 25 credits on `SID_GEN_WH` and about 3 more on `SID_TRANSFORM_WH` for the semantic layer, and the models about 1 more. The result is about 90 GB: 37 GB in `SID_CORE`, 28 GB in `SID_RAW` and 24 GB in `SID_ANALYTICS`.
 - **Always pass `--scale 1`:** the default is a 1% world (`0.01`), and the realism checks are calibrated for the full scale, so a smaller world is not a tested path.
-- **When it stops:** it stops at the first phase with errors. Fix the cause, then run that phase and the ones after it, for example `--phases semantic,reconcile`. A stopped `sid` phase leaves SID half-loaded until the next full `sid` phase, and two runs at once wipe each other's load, so run one at a time.
 - **Reproducible:** every value is derived from IDs and a fixed seed, so another run at the same scale gives the same data.
 
-**Check the result:**
+**7. Check the result:**
 
 ```sql
 SELECT * FROM SID_ANALYTICS.SEMANTIC.BUILD_INFO;          -- the load the semantic layer was built from
 SHOW SEMANTIC VIEWS IN SCHEMA SID_ANALYTICS.SEMANTIC;     -- 13 semantic views
-SELECT * FROM SID_RAW.SYNTH.V_SCORECARD;                  -- the realism scorecard against public benchmarks
+SELECT * FROM SID_RAW.SYNTH.V_SCORECARD;                  -- 212 public benchmarks and how the data compares
 ```
 
-`python semantic/check_verified_queries.py --connection "$SF_CONN"` runs the 160 verified queries and reports any that fail or return no rows.
+Then run the 160 verified queries of the semantic views. The script reports any that fail or return no rows:
+
+```bash
+python semantic/check_verified_queries.py --connection "$SF_CONN"
+```
+
+## Use the data
+
+**Give people access.** `SID_ANALYST` reads the flattened views and the semantic layer in `SID_ANALYTICS`, the data product in `SID_PRODUCTS` and the model's catalog, on the warehouse `SID_BI_WH`. As `ACCOUNTADMIN`:
+
+```sql
+GRANT ROLE SID_ANALYST TO USER <user>;
+```
+
+Masking is off, so everyone with access sees the synthetic personal data in clear (see [Synthetic personal data](#synthetic-personal-data)).
+
+**Ask questions in plain language.** The semantic views in `SID_ANALYTICS.SEMANTIC` are made for Cortex Analyst: point it at a view, such as `SV_REVENUE` or `SV_NETWORK`, and ask. Each view's verified queries show the kind of question it answers. [`synthetic/DATA_GUIDE.md`](synthetic/DATA_GUIDE.md) lists the thirteen views with examples.
+
+**Query them in SQL.** For example, the ARPU of each bundle type in 2025:
+
+```sql
+SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_REVENUE
+  METRICS arpu_eur DIMENSIONS offerings.bundle_class
+  WHERE months.year = 2025 AND offerings.bundle_class IS NOT NULL);
+```
+
+**Work with the model itself.** `SID_ANALYTICS` has one flattened view per SID entity, with its inherited attributes in one place. `SID_CORE` has the tables themselves, and `SID_CORE.META` describes the model: its entities, attributes and relationships.
+
+**Test data-quality tools.** `SID_ANALYTICS.SEMANTIC.KNOWN_DEFECT` lists every defect the generator put in the data, with its true and recorded value, so a tool's findings can be scored against it. The data guide's "Documented imperfections" describes them.
+
+## If a run stops
+
+`synthetic/synth.py` stops at the first phase with errors. Fix the cause, then run that phase and the ones after it, for example:
+
+```bash
+python synthetic/synth.py run --connection "$SF_CONN" --scale 1 --phases semantic,reconcile
+```
+
+- A stopped `sid` phase leaves the tables half-loaded until the next full `sid` phase.
+- Two runs at once wipe each other's load, so run one at a time.
+- `deploy/deploy.py` can be run again too: tables are created only if missing, views are replaced, and foreign keys that exist are skipped.
 
 ## Regenerate the generated SQL
 
@@ -158,7 +243,7 @@ DROP ROLE SID_ADMIN;
 
 </details>
 
-## Personal data
+## Synthetic personal data
 
 Every person, customer and company in the data is fictional, but the identifiers are realistic:
 - tax numbers (NIF and NIPC) and IBANs pass their check digits, apart from the documented defects, and the IBANs use real Portuguese bank codes;
@@ -184,10 +269,10 @@ This folder holds the data platform and the generator only. These are not includ
 Snowflake DLL.sql   TM Forum's SID model, as exported from Enterprise Architect: the model's source
 generator/          generate_sid.py: the export and overrides/*.csv -> build/*.sql
 overrides/          reviewable renames, domain assignments, nullability fixes
-build/              generated SID SQL; build/synth/ holds the rendered synthetic data loads
+build/              generated SQL; build/synth/ holds the rendered synthetic data loads
 setup/              account objects, databases, and the governance of personal data and data quality
 deploy/             deploy.py: deploys the data platform phase by phase
-synthetic/          synth.py and its world model (sql/), SID loads (loads/), reference/ and catalog/ data,
+synthetic/          synth.py and its world model (sql/), table loads (loads/), reference/ and catalog/ data,
                     fetch_geography.py (rebuilds the map files), and DATA_GUIDE.md
 semantic/           SID_ANALYTICS.SEMANTIC: dimensions, facts, the semantic views, their checks and
                     check_verified_queries.py
@@ -195,6 +280,10 @@ semantic/           SID_ANALYTICS.SEMANTIC: dimensions, facts, the semantic view
 
 ## Licence and disclaimer
 
-The code in this folder is licensed under the Apache License 2.0, copyright 2026 Snowflake Inc. TM Forum's SID model and the third-party reference data keep their own terms, which the licence does not cover: [`NOTICE`](NOTICE) lists them, file by file.
-
-It is provided "as is", without warranty of any kind. It is a showcase, not a Snowflake product, and Snowflake does not support it. It is not affiliated with, endorsed by or certified by TM Forum. Review the code, the grants and the costs before you install it, and install it only in an account where you are allowed to.
+- **A personal project.** This is an independent, personal project, shared in the hope it is useful. It is not a Snowflake product, solution, service or reference architecture. Snowflake does not endorse or support it, so please do not open Snowflake Support cases about it, and nothing in it is a commitment or an offer by Snowflake. Its choices and opinions are its author's own.
+- **Compatible with Snowflake.** It runs on Snowflake and uses features some accounts or regions may not have, and Snowflake's features can change after it was built: check Snowflake's documentation for your account.
+- **Not TM Forum.** It is not affiliated with, endorsed by or certified by TM Forum. "SID-compliant" describes how the model was built; it is not a TM Forum conformance certification.
+- **As is.** It is provided "as is", without warranty of any kind, and its authors accept no liability for its use, including the Snowflake credits and storage it consumes. Sections 7 and 8 of the licence say this in legal terms.
+- **Your responsibility.** Review the code, the grants and the costs before you install it, and install it only in an account where you are allowed to. You are responsible for its use and for complying with the terms of the third-party content it includes.
+- **Licence.** The code in this folder is licensed under the Apache License 2.0, copyright 2026 Snowflake Inc. TM Forum's SID model and the third-party reference data keep their own terms, which the licence does not cover: [`NOTICE`](NOTICE) lists them, file by file.
+- **Trademarks.** Snowflake is a trademark of Snowflake Inc. TM Forum, SID and the names of TM Forum's standards belong to TM Forum. Other names may be trademarks of their owners.
