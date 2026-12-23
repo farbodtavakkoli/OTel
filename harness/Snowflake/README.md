@@ -20,6 +20,7 @@ No one needs access to anyone else's account. The training data, the reference a
 - [Score a model](#score-a-model)
 - [Compare models](#compare-models)
 - [Train on the data](#train-on-the-data)
+- [Fine-tune and evaluate](#fine-tune-and-evaluate)
 - [Rebuild the benchmark](#rebuild-the-benchmark)
 - [Baselines](#baselines)
 - [How the scoring works](#how-the-scoring-works)
@@ -65,7 +66,7 @@ python score.py runs/openai_my-model_eval/predictions.jsonl --connection <name>
 python compare.py results/cortex_gemma-4-31b_eval/score_structural.json runs/openai_my-model_eval/score_structural.json
 ```
 
-The structural score is a lower bound on the execution score. On 2,964 baseline answers it never credited a wrong one, but it missed 15% of the right ones (see [The structural score](#the-structural-score)). So compare structural scores with structural scores and execution scores with execution scores. `compare.py` refuses to mix them.
+The structural score is a lower bound on the execution score. On 2,964 baseline answers it never credited a wrong one, but it missed 15% of the right ones (see [The structural score](#the-structural-score)). So compare structural scores with structural scores and execution scores with execution scores. `compare.py` refuses to mix them. To measure a fine-tuned model, compare it with the model it started from: see [Fine-tune and evaluate](#fine-tune-and-evaluate).
 
 ## What is in the data
 
@@ -352,7 +353,60 @@ There are two ways to use it:
   The tests check the interface the recipe calls: `score_batch`, `question_text` and `RUBRIC_VERSION`. A GRPO run itself has not been tried.
 - **Any TRL trainer**: `reward.sql_reward(prompts, completions, ground_truth=...)` is a TRL reward function.
 
-A structural reward has a cost: it does not credit SQL that is right in another form (see [The structural score](#the-structural-score)), so it can steer a model toward the reference's style. Keep the evaluation splits out of training, and score them by execution when you can.
+A structural reward has a cost: it does not credit SQL that is right in another form (see [The structural score](#the-structural-score)), so it can steer a model toward the reference's style. Keep the evaluation splits out of training, and score them by execution when you can: see [Fine-tune and evaluate](#fine-tune-and-evaluate).
+
+## Fine-tune and evaluate
+
+A fine-tuned model is measured against the model it started from, on questions it did not train on. Only scoring by execution needs Snowflake.
+
+**1. Score the base model first**, untuned, on the four evaluation splits. The baselines in [`results/`](results) were served by Cortex. OTel's GRPO recipes start from Gemma 4 31B and Llama 3.1 8B, which have Cortex baselines, but the same model served another way may not score the same, and its SFT recipes' Qwen3-8B has none. So serve the checkpoint you will train, the way you will serve the tuned one:
+
+```bash
+vllm serve <checkpoint> --max-model-len 8192 --served-model-name base
+```
+
+```bash
+cd harness/Snowflake
+for split in eval unseen synthetic_eval synthetic_unseen; do
+  python run_model.py --backend openai --base-url http://localhost:8000/v1 --model base --split $split --concurrency 8
+  python score.py runs/openai_base_$split/predictions.jsonl --structural
+done
+```
+
+Add the `--extra-body` a reasoning model needs (see [Test your own model](#test-your-own-model)), and keep every option the same for the tuned model.
+
+**2. Train on the training files only**, as in [Train on the data](#train-on-the-data): `text_to_sql_train.jsonl` and `synthetic_train.jsonl` for supervised fine-tuning, or `grpo_train.jsonl`, the same 1,775 questions without their answers, for GRPO.
+- No question or reference query of an evaluation split is in them.
+- Each training prompt holds only its own view, so the three unseen views' schemas are in none. One metric's description in `SV_CARE` names `SV_RISK`.
+- Choose checkpoints and settings on training questions you hold back, not on an evaluation split: a split used to choose is no longer held out.
+- The baselines' answers in `results/` are for comparison, not for training (see [`NOTICE`](NOTICE)).
+
+**3. Ask the tuned model the same questions, the same way**: the same splits, with the same `--prompt`, `--max-tokens` and `--extra-body`. The default prompts are the training files' user turns, so the model sees the format it learned. Serve it under another name, or give its runs a `--name`: a run whose folder exists resumes, and would keep the base model's answers. A LoRA adapter can be served on its base, so one server answers as both `base` and `tuned`:
+
+```bash
+vllm serve <checkpoint> --max-model-len 8192 --served-model-name base \
+    --enable-lora --max-lora-rank 64 --lora-modules tuned=<adapter>
+```
+
+`--max-lora-rank` must be at least the adapter's rank: 64 in OTel's LoRA SFT configs, 16 in its GRPO ones. Or merge the adapter into the checkpoint and serve that. Then run the loop of step 1 with `--model tuned`.
+
+**4. Compare after with before**, split by split, on the same measure. The first file is the baseline, so the difference is the tuned model's gain:
+
+```bash
+python compare.py runs/openai_base_unseen/score_structural.json runs/openai_tuned_unseen/score_structural.json
+```
+
+Read `unseen` and `synthetic_unseen` first. A gain there is a gain at reading a semantic view the model never saw. A gain on `eval` and `synthetic_eval` alone may be the model learning the nine views it trained on, which does not carry over to a new view. The curated splits are small, 27 and 23 questions, so a gain must be about six questions to be significant on them (see [Compare models](#compare-models)). The synthetic splits, 300 and 119, detect smaller gains.
+
+**5. Score by execution when you can**, with `score.py --connection`. The structural score misses right answers written in another form. A model trained on the references, by supervised fine-tuning or the structural reward, learns their form, so the structural score misses fewer of its right answers, and its structural gain can overstate its execution gain.
+
+**Choosing a GRPO reward.** The structural reward, [`reward.py`](reward.py), costs nothing and needs no install. A reward that ran each completion and compared its result would match the headline measure, but each completion would be a query. [`grpo_bench.yaml`](../../training/llm/axolotl/grpo/grpo_bench.yaml) samples 8 completions per prompt, so one pass over the 1,775 prompts runs 14,200 queries, billed as warehouse time, and each step waits for its batch. None ships with this folder. Its parts are here:
+- `snowtelco_sql.check_select` refuses SQL that is not one query;
+- `snowtelco_sql.analyst_session` runs it as the read-only role;
+- `score.judge` compares its result with the reference's;
+- each training row holds its reference result.
+
+**What has not been tried.** No fine-tuning or GRPO run has used these files, so there are no recommended settings and no expected gains. The curated training split is small, 106 questions. The synthetic one adds 1,669, simpler and written by Gemma models; whoever trains on them is responsible for those models' terms (see [Synthetic questions](#synthetic-questions) and [`NOTICE`](NOTICE)).
 
 ## Rebuild the benchmark
 
