@@ -1,6 +1,6 @@
 -- =============================================================================
--- SnowTelco on TM Forum SID: example analytics, straight from SID_CORE classes.
--- Each query shows how a common telco question walks the SID model.
+-- SnowTelco on a SID-compliant data model: example analytics, straight from SID_CORE classes.
+-- Each query shows how a common telco question walks the SID-compliant model.
 -- =============================================================================
 
 -- 1. Monthly churn rate by customer segment (Customer -> PartyRole -> PartyRoleSpecification).

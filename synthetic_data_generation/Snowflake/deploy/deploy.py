@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deploy the TM Forum SID platform to Snowflake, phase by phase.
+"""Deploy the SID-compliant data platform to Snowflake, phase by phase.
 
 Usage:
     python3 deploy/deploy.py --connection <name> [--phases all|setup|core|analytics|<phase,...>]

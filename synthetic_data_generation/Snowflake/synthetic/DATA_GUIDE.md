@@ -1,6 +1,6 @@
 # SnowTelco data guide
 
-SnowTelco is a fictional converged operator in Portugal: mobile, fixed broadband, TV and fixed voice, for homes and businesses. Its data lives in Snowflake in the TM Forum SID information model. It is synthetic but calibrated to public Portuguese sources (ANACOM, INE, Banco de Portugal, CTT, the operators' own reports), and it carries the real events of its period: storms, the Iberian blackout, wildfires, DIGI's launch, price updates.
+SnowTelco is a fictional converged operator in Portugal: mobile, fixed broadband, TV and fixed voice, for homes and businesses. Its data lives in Snowflake, in a data model that complies with the TM Forum Information Framework (SID). It is synthetic but calibrated to public Portuguese sources (ANACOM, INE, Banco de Portugal, CTT, the operators' own reports), and it carries the real events of its period: storms, the Iberian blackout, wildfires, DIGI's launch, price updates.
 
 This guide is for people who use the data. How to build it is in the [`README.md`](../README.md) one folder up. The figures below are those of the full-scale load (`--scale 1`) the guide was written from.
 
@@ -18,7 +18,7 @@ This guide is for people who use the data. How to build it is in the [`README.md
 
 | Database | What it holds |
 |---|---|
-| `SID_CORE` | The SID model as tables, one per SID class, in the schemas `COMMON`, `ENGAGED_PARTY`, `CUSTOMER`, `PRODUCT`, `SERVICE`, `RESOURCE`, `MARKET_SALES` and `ENTERPRISE`. A SID entity spans its class hierarchy: a customer is one row each in `ROOT_ENTITY`, `ENTITY`, `PARTY_ROLE` and `CUSTOMER`, all with the same ID. `META` describes the model. |
+| `SID_CORE` | The SID-compliant model as tables, one per SID class, in the schemas `COMMON`, `ENGAGED_PARTY`, `CUSTOMER`, `PRODUCT`, `SERVICE`, `RESOURCE`, `MARKET_SALES` and `ENTERPRISE`. A SID entity spans its class hierarchy: a customer is one row each in `ROOT_ENTITY`, `ENTITY`, `PARTY_ROLE` and `CUSTOMER`, all with the same ID. `META` describes the model. |
 | `SID_ANALYTICS` | One flattened view per SID entity (2,726), with its inherited attributes in one place. |
 | `SID_ANALYTICS.SEMANTIC` | The business layer: dimensions (`DIM_`), facts (`FCT_`), thirteen semantic views (`SV_`) for Cortex Analyst and BI, and the defect answer key `KNOWN_DEFECT`. `BUILD_INFO` says which SID load it was built from, and `GEO_AREA` holds the outlines and points of the districts, municipalities and countries, for maps. It also holds two models in Snowflake's Model Registry, `CHURN_EXPLAINED_MODEL` and `COLLECTIONS_RISK_MODEL`, each with a model monitor. |
 | `SID_ANALYTICS.FEATURE_STORE` | Snowflake's Feature Store: each customer's payment history at the start of every month (`CUSTOMER_PAYMENT_HISTORY` V1, a dynamic table refreshed daily), which the collections model reads. |

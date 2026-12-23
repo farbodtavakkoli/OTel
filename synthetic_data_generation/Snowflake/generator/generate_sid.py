@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the Snowflake implementation of the TM Forum SID from the EA export.
+"""Generate the SID-compliant data model for Snowflake from TM Forum's SID export (Enterprise Architect).
 
 Usage:
     python3 generator/generate_sid.py [--source "Snowflake DLL.sql"] [--out build]

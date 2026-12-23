@@ -1,4 +1,4 @@
-SnowTelco on Snowflake: the TM Forum SID data model and the SnowTelco synthetic data generators
+SnowTelco: a SID-compliant telecom data model and synthetic data generators, compatible with Snowflake
 Copyright 2026 Snowflake Inc.
 
 This folder's own code is licensed under the Apache License, Version 2.0, like the rest of this repository: see

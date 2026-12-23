@@ -1,5 +1,5 @@
 -- =============================================================================
--- TM Forum SID on Snowflake: semantic layer schema and access
+-- SID-compliant data platform, compatible with Snowflake: semantic layer schema and access
 -- Run as SID_ADMIN (deploy.py phase 'semantic'), after every SID data load. Safe to re-run.
 --
 --   SID_ANALYTICS.SEMANTIC  conformed dimensions (DIM_), facts (FCT_) and semantic views
@@ -29,7 +29,7 @@
 -- and descriptive codes. The facts are tables rebuilt from SID_CORE on every run.
 -- =============================================================================
 CREATE SCHEMA IF NOT EXISTS SID_ANALYTICS.SEMANTIC WITH MANAGED ACCESS
-  COMMENT = 'Business-process semantic layer over the SID model: conformed dimensions, facts and semantic views for Cortex Analyst and BI';
+  COMMENT = 'Business-process semantic layer over the SID-compliant model: conformed dimensions, facts and semantic views for Cortex Analyst and BI';
 
 -- Analysts read the tables and query the semantic views; querying a semantic view needs
 -- SELECT on the semantic view only, not on its tables.

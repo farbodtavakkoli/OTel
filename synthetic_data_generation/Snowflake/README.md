@@ -1,10 +1,12 @@
-# SnowTelco on Snowflake: the TM Forum SID model and its synthetic data
+# SnowTelco: a SID-compliant telecom data model and its synthetic data, compatible with Snowflake
 
-This folder builds the TM Forum Information Framework (SID) as a data platform on Snowflake and fills it with SnowTelco, a fictional converged operator in Portugal: mobile, fixed broadband, TV and fixed voice, for homes and businesses. The data is synthetic but calibrated to public Portuguese sources, and it carries the real events of its period, such as storms, the Iberian blackout of April 2025 and a new operator's launch.
+This folder builds a telecom data model that complies with the TM Forum Information Framework (SID), as a data platform compatible with Snowflake, and fills it with SnowTelco, a fictional converged operator in Portugal: mobile, fixed broadband, TV and fixed voice, for homes and businesses. The data is synthetic but calibrated to public Portuguese sources, and it carries the real events of its period, such as storms, the Iberian blackout of April 2025 and a new operator's launch.
+
+SID-compliant here means the model is generated from TM Forum's own SID model: 2,726 tables, one per SID class it implements, with SID's attributes and 4,518 of its relationships as foreign keys. TM Forum has not certified it.
 
 At full scale, the data holds:
 - 2.97 million customers from 1 October 2024 to 23 November 2026;
-- 11.57 billion rows in 647 of SID's tables;
+- 11.57 billion rows in 647 of the model's tables;
 - 1.66 million documented data defects, with their answer key;
 - thirteen semantic views for Cortex Analyst, with 160 verified queries.
 
@@ -14,7 +16,7 @@ At full scale, the data holds:
 
 | Database | What it holds |
 |---|---|
-| `SID_CORE` | 2,726 SID tables in eight domain schemas, with 4,518 foreign keys, governance tags and the `META` catalog of the model |
+| `SID_CORE` | 2,726 tables, one per SID class, in eight domain schemas, with 4,518 foreign keys, governance tags and the `META` catalog of the model |
 | `SID_ANALYTICS` | 2,726 flattened views, one per SID entity, and the `SEMANTIC` schema: dimensions, facts, the semantic views, the defect answer key `KNOWN_DEFECT` and two models in the Model Registry |
 | `SID_RAW` | The generator's world model, its reference data and the realism scorecard, in `SYNTH` |
 | `SID_PRODUCTS` | A tourism and mobility data product, ready to share |
@@ -58,7 +60,7 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 export SF_CONN=my_snowtelco
 
-python deploy/deploy.py --connection "$SF_CONN" --phases setup,core,views    # the SID platform, about 10 minutes
+python deploy/deploy.py --connection "$SF_CONN" --phases setup,core,views    # the data platform, about 10 minutes
 python synthetic/synth.py run --connection "$SF_CONN" --scale 1              # the data, about 1.5 hours and 28 credits
 ```
 
@@ -184,7 +186,7 @@ generator/          generate_sid.py: the export and overrides/*.csv -> build/*.s
 overrides/          reviewable renames, domain assignments, nullability fixes
 build/              generated SID SQL; build/synth/ holds the rendered synthetic data loads
 setup/              account objects, databases, and the governance of personal data and data quality
-deploy/             deploy.py: deploys the SID platform phase by phase
+deploy/             deploy.py: deploys the data platform phase by phase
 synthetic/          synth.py and its world model (sql/), SID loads (loads/), reference/ and catalog/ data,
                     fetch_geography.py (rebuilds the map files), and DATA_GUIDE.md
 semantic/           SID_ANALYTICS.SEMANTIC: dimensions, facts, the semantic views, their checks and

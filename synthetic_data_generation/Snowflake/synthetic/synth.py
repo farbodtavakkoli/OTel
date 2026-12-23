@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate SnowTelco synthetic data into the TM Forum SID tables.
+"""Generate SnowTelco synthetic data into the SID-compliant tables.
 
 Usage:
     python3 synthetic/synth.py build                 # render SID load specs to build/synth/*.sql

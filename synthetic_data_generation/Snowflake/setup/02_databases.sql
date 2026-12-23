@@ -1,9 +1,9 @@
 -- =============================================================================
--- TM Forum SID on Snowflake: databases, schemas, access roles and platform objects
+-- SID-compliant data platform, compatible with Snowflake: databases, schemas, access roles and platform objects
 -- Run after 01_account_objects.sql, as SID_ADMIN. Safe to re-run.
 --
 --   SID_RAW        landing zone for source data (stage + file formats)
---   SID_CORE       the normalized SID model: one schema per SID domain, plus
+--   SID_CORE       the normalized SID-compliant model: one schema per SID domain, plus
 --                  META (model catalog, ID sequence) and GOVERNANCE (tags)
 --   SID_ANALYTICS  one flattened view per SID class, same domain schemas
 --
@@ -20,16 +20,16 @@ USE WAREHOUSE SID_ADMIN_WH;
 -- -----------------------------------------------------------------------------
 CREATE DATABASE IF NOT EXISTS SID_RAW
   DATA_RETENTION_TIME_IN_DAYS = 1
-  COMMENT = 'TM Forum SID platform: raw landing zone for source system extracts and API payloads';
+  COMMENT = 'SID-compliant data platform: raw landing zone for source system extracts and API payloads';
 CREATE DATABASE IF NOT EXISTS SID_CORE
   DATA_RETENTION_TIME_IN_DAYS = 7
-  COMMENT = 'TM Forum SID platform: normalized implementation of the TM Forum Information Framework (SID), one schema per SID domain';
+  COMMENT = 'SID-compliant data platform: normalized data model that complies with the TM Forum Information Framework (SID), one schema per SID domain';
 CREATE DATABASE IF NOT EXISTS SID_ANALYTICS
   DATA_RETENTION_TIME_IN_DAYS = 1
-  COMMENT = 'TM Forum SID platform: consumption layer with one flattened view per SID entity (inherited attributes included)';
+  COMMENT = 'SID-compliant data platform: consumption layer with one flattened view per SID entity (inherited attributes included)';
 CREATE DATABASE IF NOT EXISTS SID_PRODUCTS
   DATA_RETENTION_TIME_IN_DAYS = 1
-  COMMENT = 'TM Forum SID platform: data products built from SID_ANALYTICS to share outside SnowTelco, aggregated and disclosure-controlled';
+  COMMENT = 'SID-compliant data platform: data products built from SID_ANALYTICS to share outside SnowTelco, aggregated and disclosure-controlled';
 
 -- -----------------------------------------------------------------------------
 -- 2. Schemas
@@ -45,7 +45,7 @@ CREATE SCHEMA IF NOT EXISTS SID_CORE.SERVICE       WITH MANAGED ACCESS COMMENT =
 CREATE SCHEMA IF NOT EXISTS SID_CORE.RESOURCE      WITH MANAGED ACCESS COMMENT = 'SID Resource domain: physical and logical resources, specifications, topology, configuration and trouble';
 CREATE SCHEMA IF NOT EXISTS SID_CORE.MARKET_SALES  WITH MANAGED ACCESS COMMENT = 'SID Market/Sales domain: markets, segments, campaigns, competitors, sales leads, quotes and channels';
 CREATE SCHEMA IF NOT EXISTS SID_CORE.ENTERPRISE    WITH MANAGED ACCESS COMMENT = 'SID Enterprise domain: finance, revenue, cost, risk, workforce, goals and enterprise effectiveness';
-CREATE SCHEMA IF NOT EXISTS SID_CORE.META          WITH MANAGED ACCESS COMMENT = 'SID model catalog (entities, attributes, relationships, exclusions) and the shared ID sequence';
+CREATE SCHEMA IF NOT EXISTS SID_CORE.META          WITH MANAGED ACCESS COMMENT = 'SID-compliant model catalog (entities, attributes, relationships, exclusions) and the shared ID sequence';
 CREATE SCHEMA IF NOT EXISTS SID_CORE.GOVERNANCE    WITH MANAGED ACCESS COMMENT = 'Tags and policies applied to SID objects';
 
 CREATE SCHEMA IF NOT EXISTS SID_ANALYTICS.COMMON        WITH MANAGED ACCESS COMMENT = 'Flattened views over SID_CORE.COMMON';
@@ -157,7 +157,7 @@ CREATE DATABASE ROLE IF NOT EXISTS SID_RAW.READER       COMMENT = 'Read SID_RAW'
 CREATE DATABASE ROLE IF NOT EXISTS SID_RAW.WRITER       COMMENT = 'Load and modify SID_RAW';
 CREATE DATABASE ROLE IF NOT EXISTS SID_CORE.READER      COMMENT = 'Read the SID_CORE model and catalog';
 CREATE DATABASE ROLE IF NOT EXISTS SID_CORE.WRITER      COMMENT = 'Load and modify data in the SID_CORE model';
-CREATE DATABASE ROLE IF NOT EXISTS SID_CORE.META_READER COMMENT = 'Read the SID model catalog only';
+CREATE DATABASE ROLE IF NOT EXISTS SID_CORE.META_READER COMMENT = 'Read the SID-compliant model catalog only';
 CREATE DATABASE ROLE IF NOT EXISTS SID_ANALYTICS.READER COMMENT = 'Read the flattened SID views';
 CREATE DATABASE ROLE IF NOT EXISTS SID_ANALYTICS.WRITER COMMENT = 'Create and replace objects in SID_ANALYTICS';
 CREATE DATABASE ROLE IF NOT EXISTS SID_PRODUCTS.READER  COMMENT = 'Read the data products (what a share of them gives)';
