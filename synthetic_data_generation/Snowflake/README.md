@@ -167,7 +167,7 @@ SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_REVENUE
 
 **Test data-quality tools.** `SID_ANALYTICS.SEMANTIC.KNOWN_DEFECT` lists every defect the generator put in the data, with its true and recorded value, so a tool's findings can be scored against it. The data guide's "Documented imperfections" describes them.
 
-**Train and score models.** [`harness/Snowflake`](../../harness/Snowflake) turns the semantic views' verified queries into a text-to-SQL benchmark with training and evaluation data, scores a model's SQL on your install, and checks the data an install holds.
+**Train and score models.** [`harness/Snowflake`](../../harness/Snowflake) is a text-to-SQL benchmark on the semantic views: training data, an evaluation split on the views it trains on and one on views it never sees, a scorer that runs a model's SQL on your install, a structural score that needs no Snowflake, and a check of the data an install holds.
 
 ## If a run stops
 

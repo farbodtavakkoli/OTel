@@ -1,0 +1,303 @@
+{
+  "predictions": "results/cortex_claude-haiku-5-5_unseen/predictions.jsonl",
+  "model": "claude-haiku-5-5",
+  "split": "unseen",
+  "mode": "structural",
+  "questions": 23,
+  "accuracy": {
+    "value": 0.7826,
+    "ci95": [
+      0.581,
+      0.9034
+    ],
+    "k": 18,
+    "n": 23
+  },
+  "exact_match": null,
+  "structural": {
+    "value": 0.7826,
+    "ci95": [
+      0.581,
+      0.9034
+    ],
+    "k": 18,
+    "n": 23
+  },
+  "outcomes": {
+    "match": 18,
+    "mismatch": 5
+  },
+  "by_view": {
+    "SV_DIGITAL": {
+      "questions": 7,
+      "correct": 7,
+      "structural": 7
+    },
+    "SV_PARTNERS": {
+      "questions": 7,
+      "correct": 4,
+      "structural": 4
+    },
+    "SV_RISK": {
+      "questions": 9,
+      "correct": 7,
+      "structural": 7
+    }
+  },
+  "seconds": 0,
+  "results": [
+    {
+      "id": "SV_DIGITAL.vq_account_share_by_age",
+      "source": "SV_DIGITAL",
+      "question": "What share of individual customers (people, not companies) had a digital account in November 2026, by age band?",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_DIGITAL.vq_account_share_by_segment",
+      "source": "SV_DIGITAL",
+      "question": "What share of our active customers had a customer-area or App Snow account in November 2026, by segment?",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_DIGITAL.vq_chat_resolution_by_reason",
+      "source": "SV_DIGITAL",
+      "question": "In 2025, what share of chats did the virtual assistant resolve, by contact reason?",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_DIGITAL.vq_einvoice_share_by_month",
+      "source": "SV_DIGITAL",
+      "question": "What share of our invoices were sent electronically each month in 2025?",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_DIGITAL.vq_failed_sign_ins",
+      "source": "SV_DIGITAL",
+      "question": "How many failed sign-in attempts and account lockouts were there in 2026, by channel?",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_DIGITAL.vq_monthly_active",
+      "source": "SV_DIGITAL",
+      "question": "How many customers used their digital account in each month from September 2026 to the end of the data, in any channel and in the App Snow?",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_DIGITAL.vq_sessions_by_channel",
+      "source": "SV_DIGITAL",
+      "question": "How many sessions were there in October 2026 by channel and sign-in method?",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_PARTNERS.vq_clawbacks_by_offering",
+      "source": "SV_PARTNERS",
+      "question": "List the offerings whose dealer commissions were clawed back in 2025, with the number of clawbacks for each.",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_PARTNERS.vq_commissions_by_dealer_type",
+      "source": "SV_PARTNERS",
+      "question": "How much did each type of dealer earn in commissions in 2025, and how much was clawed back, in euros?",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_PARTNERS.vq_roaming_balance_by_zone",
+      "source": "SV_PARTNERS",
+      "question": "What was our net international roaming settlement in 2025 with the partners in each roaming zone, EU and non-EU?",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_PARTNERS.vq_roaming_traffic_by_quarter",
+      "source": "SV_PARTNERS",
+      "question": "How many GB of inbound and of outbound roaming data traffic were there each quarter?",
+      "correct": false,
+      "exact": null,
+      "structural": false,
+      "structural_reason": "filters: missing [], extra [\"settlement_lines.line_settlement_type = 'Roaming internacional'\"]",
+      "recall": 0.0,
+      "outcome": "mismatch"
+    },
+    {
+      "id": "SV_PARTNERS.vq_top_dealers",
+      "source": "SV_PARTNERS",
+      "question": "Which dealers had the most commissioned sales in 2025, and what share of their commissions were clawed back? Show the first 15.",
+      "correct": false,
+      "exact": null,
+      "structural": false,
+      "structural_reason": "filters: missing [], extra [\"partners.partner_type IN ('Agente autorizado', 'Empresa de venda porta a porta')\"]",
+      "recall": 0.0,
+      "outcome": "mismatch"
+    },
+    {
+      "id": "SV_PARTNERS.vq_unpaid_settlements",
+      "source": "SV_PARTNERS",
+      "question": "How many partner settlements, and for what net amount, were not yet settled at the end of the data, by settlement type and status?",
+      "correct": false,
+      "exact": null,
+      "structural": false,
+      "structural_reason": "missing ['settlement_count']",
+      "recall": 0.0,
+      "outcome": "mismatch"
+    },
+    {
+      "id": "SV_PARTNERS.vq_wholesale_traffic_settled",
+      "source": "SV_PARTNERS",
+      "question": "For each kind of wholesale traffic in 2025, how much did our partners owe us, how much of it was put on a settlement line, and what share was that?",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_RISK.vq_breach_notifications",
+      "source": "SV_RISK",
+      "question": "For personal data breaches, what was the average time to notify CNPD, in hours, each year, and how many people did the breaches affect?",
+      "correct": false,
+      "exact": null,
+      "structural": false,
+      "structural_reason": "missing ['year']",
+      "recall": 0.0,
+      "outcome": "mismatch"
+    },
+    {
+      "id": "SV_RISK.vq_consent_shares",
+      "source": "SV_RISK",
+      "question": "What share of our active customers consented to e-mail, SMS and telephone marketing and to profiling at the end of October 2026?",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_RISK.vq_consent_shares_by_segment",
+      "source": "SV_RISK",
+      "question": "At the end of October 2026, what share of the active customers in each segment had given marketing consent, e-mail consent and SMS consent?",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_RISK.vq_fraud_by_month",
+      "source": "SV_RISK",
+      "question": "How many fraud cases were detected each month, by type of fraud?",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_RISK.vq_fraud_by_type",
+      "source": "SV_RISK",
+      "question": "How many fraud cases did we have of each type, and how many days on average did their investigations take to close?",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_RISK.vq_fraud_detection",
+      "source": "SV_RISK",
+      "question": "How many fraud cases were there for each detection method and target?",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_RISK.vq_network_incidents_by_tier",
+      "source": "SV_RISK",
+      "question": "In 2025, how many security incidents of the network category were there at each impact tier, and how many accesses did they affect?",
+      "correct": false,
+      "exact": null,
+      "structural": false,
+      "structural_reason": "unparsed",
+      "recall": 0.0,
+      "outcome": "mismatch"
+    },
+    {
+      "id": "SV_RISK.vq_security_by_category",
+      "source": "SV_RISK",
+      "question": "How many security incidents of each category did we have in 2025, and how many of them were notified to the authorities?",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    },
+    {
+      "id": "SV_RISK.vq_withdrawals_by_source",
+      "source": "SV_RISK",
+      "question": "How many consents did customers withdraw in 2025, by the source of the change and the purpose of the consent? Count only the changes that withdrew a consent.",
+      "correct": true,
+      "exact": null,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 0.0,
+      "outcome": "match"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "SV_DATA_OFFICE.vq_dq_rules": {
+    "original": "How well do our data-quality rules find the known defects in the customer data?",
+    "question": "For each data-quality rule, what are its precision and recall against the known defects in the customer data?",
+    "required": ["DQ_PRECISION", "DQ_RECALL", "RULE_NAME"]
+  },
+  "SV_DATA_OFFICE.vq_event_footprints": {
+    "original": "Which crowds left the largest footprint on the mobile network?",
+    "question": "Which crowd events added the most extra traffic to the mobile network, in GB?",
+    "required": ["EVENT_EXTRA_TRAFFIC_GB", "EVENT_NAME"]
+  },
+  "SV_DATA_OFFICE.vq_model_health": {
+    "original": "How are our models doing in production, month by month?",
+    "question": "For each model in production and each month, what was its monitored AUC and the PSI of its scores?",
+    "required": ["MODEL_MONITOR_AUC", "MODEL_SCORE_PSI", "MODEL_LABEL", "MONTH_LABEL"]
+  },
+  "SV_DATA_OFFICE.vq_personal_data": {
+    "original": "Where is personal data held, and does Snowflake's classifier agree with our list?",
+    "question": "How many personal-data columns are there in each database, by whether Snowflake's classifier agrees with our list?",
+    "required": ["PII_COLUMN_COUNT", "PII_DATABASE", "PII_AGREEMENT"]
+  },
+  "SV_DATA_OFFICE.vq_visitors_by_country": {
+    "original": "Which countries' visitors were on our network on an average day of August 2025?",
+    "question": "Which home countries had the most visitors on our network on an average day of August 2025, counting only published figures?",
+    "required": ["AVG_DAY_VISITORS", "HOME_COUNTRY"]
+  }
+}

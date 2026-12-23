@@ -1,0 +1,62 @@
+{
+  "SV_ASSURANCE.vq_fibre_cut_customers": {
+    "original": "Which fibre cuts left the most customers without service, and how many of them were business customers with an SLA?",
+    "question": "Which incidents on the fibre network left the most customers without service, and how many of those customers were business customers with an SLA? Identify each incident by its number.",
+    "required": ["TRACED_CUSTOMERS", "TRACED_SLA_CUSTOMERS", "INCIDENT_NUMBER"]
+  },
+  "SV_ASSURANCE.vq_force_majeure": {
+    "original": "Which events were excluded from the SLAs as força maior, and how many hours?",
+    "question": "For each event excluded from the business SLAs as força maior (force majeure), how many hours were excluded?",
+    "required": ["FORCE_MAJEURE_HOURS", "FORCE_MAJEURE_EVENT"]
+  },
+  "SV_ASSURANCE.vq_incidents_by_cause": {
+    "original": "What took the service down in 2026, and how many contacts and credits did each cause cost?",
+    "question": "In 2026, how many incidents were there, and how many customer contacts and how much in credits did they cost, by network and root-cause group?",
+    "required": ["INCIDENT_COUNT", "INCIDENT_CONTACTS", "INCIDENT_CREDITS_EUR", "INCIDENT_NETWORK", "ROOT_CAUSE_GROUP"]
+  },
+  "SV_ASSURANCE.vq_intent_rules": {
+    "original": "What limits do the KPI intents state, and what does a crossing trigger?",
+    "question": "For each KPI and radio technology, what limit does the least severe daily threshold rule of the KPI intents set, and what does crossing it trigger?",
+    "required": ["KPI_NAME", "RULE_TECHNOLOGY", "LIMIT_VALUE", "CONSEQUENCE"]
+  },
+  "SV_ASSURANCE.vq_intents_by_state": {
+    "original": "Which intents are degraded now, by kind and the intent manager that handles them?",
+    "question": "How many active intents are degraded, by intent kind and the intent manager that handles them?",
+    "required": ["DEGRADED_INTENTS", "INTENT_KIND", "INTENT_HANDLER"]
+  },
+  "SV_ASSURANCE.vq_kpi_intent_compliance_2025": {
+    "original": "How often were the KPI intents compliant in 2025, and what share of their members met the condition?",
+    "question": "For each KPI-threshold intent in 2025, what share of its judged reports were compliant, and what share of its members met the condition?",
+    "required": ["INTENT_NAME", "REPORT_COMPLIANCE_RATE", "MEMBER_COMPLIANCE_RATE"]
+  },
+  "SV_ASSURANCE.vq_noc_alerts": {
+    "original": "How many threshold crossings and NOC alerts did each KPI raise per quarter in 2026, by severity?",
+    "question": "How many threshold crossings and NOC alerts did each KPI raise per quarter in 2026, by severity?",
+    "required": ["CROSSING_COUNT", "NOC_ALERTS", "QUARTER", "KPI_NAME", "SEVERITY"]
+  },
+  "SV_ASSURANCE.vq_notice_reach": {
+    "original": "How many outage contacts came 15 minutes or more after detection, when a notice could have reached the customer first?",
+    "question": "In each quarter from 2025 onwards, how many outage contacts came 15 minutes or more after detection, when a notice could have reached the customer first?",
+    "required": ["NOTICE_REACHABLE_CONTACTS", "QUARTER"]
+  },
+  "SV_ASSURANCE.vq_outage_credits_by_event": {
+    "original": "Which storms and fires cost us the most in outage credits, and on which network were the problems behind them?",
+    "question": "Which events cost us the most in outage credits, and on which network were the problems behind them?",
+    "required": ["OUTAGE_CREDITS_EUR", "CREDIT_EVENT", "PROBLEM_NETWORK"]
+  },
+  "SV_ASSURANCE.vq_remediation_outcomes": {
+    "original": "Did the capacity remediations bring the load back under the planning limit, by kind of upgrade?",
+    "question": "For the capacity-remediation intents, by kind of upgrade, what was the average load before and after the upgrade, and how many of the intents are compliant?",
+    "required": ["COMPLIANT_INTENTS", "AVG_LOAD_BEFORE_UPGRADE_PCT", "AVG_LOAD_AFTER_UPGRADE_PCT", "CAPACITY_KIND"]
+  },
+  "SV_ASSURANCE.vq_sla_breaches_by_tier": {
+    "original": "How often did we miss our business SLAs each quarter, by tier, and what was the mean availability?",
+    "question": "How many business SLA breaches were there, and what was the mean availability, each quarter by SLA tier, counting only complete SLA months?",
+    "required": ["SLA_BREACHES", "AVG_AVAILABILITY_PCT", "QUARTER", "SLA_TIER"]
+  },
+  "SV_ASSURANCE.vq_throughput_conditions": {
+    "original": "How many cells broke the downlink throughput intent each month of 2026, by radio layer?",
+    "question": "How many cells broke the downlink throughput intent (INT-KPI-DEBITO) each month of 2026, by radio technology?",
+    "required": ["AFFECTED_MEMBERS", "MONTH_LABEL", "RULE_TECHNOLOGY"]
+  }
+}

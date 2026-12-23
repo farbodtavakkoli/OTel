@@ -1,0 +1,412 @@
+{
+  "predictions": "results/cortex_gemma-4-31b_eval/predictions.jsonl",
+  "model": "gemma-4-31b",
+  "split": "eval",
+  "mode": "live",
+  "questions": 27,
+  "accuracy": {
+    "value": 0.8519,
+    "ci95": [
+      0.6752,
+      0.9408
+    ],
+    "k": 23,
+    "n": 27
+  },
+  "exact_match": {
+    "value": 0.1481,
+    "ci95": [
+      0.0592,
+      0.3248
+    ],
+    "k": 4,
+    "n": 27
+  },
+  "structural": {
+    "value": 0.7407,
+    "ci95": [
+      0.5532,
+      0.8683
+    ],
+    "k": 20,
+    "n": 27
+  },
+  "outcomes": {
+    "match": 23,
+    "mismatch": 4
+  },
+  "by_view": {
+    "SV_ASSURANCE": {
+      "questions": 2,
+      "correct": 2,
+      "structural": 2
+    },
+    "SV_CARE": {
+      "questions": 4,
+      "correct": 3,
+      "structural": 3
+    },
+    "SV_CUSTOMER_BASE": {
+      "questions": 3,
+      "correct": 3,
+      "structural": 2
+    },
+    "SV_DATA_OFFICE": {
+      "questions": 1,
+      "correct": 1,
+      "structural": 1
+    },
+    "SV_DELIVERY": {
+      "questions": 3,
+      "correct": 3,
+      "structural": 3
+    },
+    "SV_NETWORK": {
+      "questions": 6,
+      "correct": 5,
+      "structural": 5
+    },
+    "SV_NEXT_BEST_ACTION": {
+      "questions": 2,
+      "correct": 2,
+      "structural": 1
+    },
+    "SV_REVENUE": {
+      "questions": 3,
+      "correct": 3,
+      "structural": 2
+    },
+    "SV_SALES": {
+      "questions": 3,
+      "correct": 1,
+      "structural": 1
+    }
+  },
+  "seconds": 5,
+  "results": [
+    {
+      "id": "SV_ASSURANCE.vq_intent_rules",
+      "source": "SV_ASSURANCE",
+      "question": "For each KPI and radio technology, what limit does the least severe daily threshold rule of the KPI intents set, and what does crossing it trigger?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "12 rows, reference 12"
+    },
+    {
+      "id": "SV_ASSURANCE.vq_throughput_conditions",
+      "source": "SV_ASSURANCE",
+      "question": "How many cells broke the downlink throughput intent (INT-KPI-DEBITO) each month of 2026, by radio technology?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "30 rows, reference 30"
+    },
+    {
+      "id": "SV_CARE.vq_callbacks_on_time",
+      "source": "SV_CARE",
+      "question": "Each quarter, how many callbacks did we make, and what share of them did we make within the two working days the law requires?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "9 rows, reference 9"
+    },
+    {
+      "id": "SV_CARE.vq_contacts_by_channel",
+      "source": "SV_CARE",
+      "question": "How many customer contacts did we have in each channel per quarter?",
+      "correct": true,
+      "exact": true,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "63 rows, reference 63"
+    },
+    {
+      "id": "SV_CARE.vq_headcount_now",
+      "source": "SV_CARE",
+      "question": "In November 2026, how many agents and supervisors did we have at each employer, and how many agents per supervisor?",
+      "correct": false,
+      "exact": false,
+      "structural": false,
+      "structural_reason": "missing ['agent_headcount', 'supervisor_headcount']",
+      "recall": 0.5,
+      "outcome": "mismatch",
+      "detail": "2 rows, reference 2"
+    },
+    {
+      "id": "SV_CARE.vq_open_tickets_by_age",
+      "source": "SV_CARE",
+      "question": "How many trouble tickets were still open at the end of February 2026, by age band?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "4 rows, reference 4"
+    },
+    {
+      "id": "SV_CUSTOMER_BASE.vq_churn_by_segment",
+      "source": "SV_CUSTOMER_BASE",
+      "question": "What was the customer churn rate in each month of the data, by segment?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "182 rows, reference 182"
+    },
+    {
+      "id": "SV_CUSTOMER_BASE.vq_floco_growth",
+      "source": "SV_CUSTOMER_BASE",
+      "question": "For the Floco brand, how many active customers, newly acquired customers and churned customers were there each month?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "22 rows, reference 22"
+    },
+    {
+      "id": "SV_CUSTOMER_BASE.vq_port_outs_by_operator",
+      "source": "SV_CUSTOMER_BASE",
+      "question": "How many numbers were ported out to each other operator, each month?",
+      "correct": true,
+      "exact": true,
+      "structural": false,
+      "structural_reason": "filters: missing [\"ports.port_direction = 'Saída'\"], extra []",
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "131 rows, reference 131"
+    },
+    {
+      "id": "SV_DATA_OFFICE.vq_visitors_by_country",
+      "source": "SV_DATA_OFFICE",
+      "question": "Which home countries had the most visitors on our network on an average day of August 2025, counting only published figures? Show the first 10.",
+      "correct": true,
+      "exact": true,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "10 rows, reference 10"
+    },
+    {
+      "id": "SV_DELIVERY.vq_pipeline_by_stage",
+      "source": "SV_DELIVERY",
+      "question": "How many orders were in flight at the end of September 2026, by stage?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "3 rows, reference 3"
+    },
+    {
+      "id": "SV_DELIVERY.vq_restock_lead_time",
+      "source": "SV_DELIVERY",
+      "question": "How many restock requests did we raise in 2025 by type of request, and how many days on average did the stock take to arrive?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "3 rows, reference 3"
+    },
+    {
+      "id": "SV_DELIVERY.vq_stockouts_by_location_type",
+      "source": "SV_DELIVERY",
+      "question": "How many stock positions were out of stock at the end of October 2026, by type of location and type of equipment?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "12 rows, reference 12"
+    },
+    {
+      "id": "SV_NETWORK.vq_anomaly_events_found",
+      "source": "SV_NETWORK",
+      "question": "For each crowd and storm event checked by the anomaly radar, did the radar find it, on how many hexagon-days did it find it, and how many hexagon-days does the answer key hold for it?",
+      "correct": false,
+      "exact": false,
+      "structural": false,
+      "structural_reason": "missing ['is_event_found']",
+      "recall": 0.0,
+      "outcome": "mismatch",
+      "detail": "33 rows, reference 27"
+    },
+    {
+      "id": "SV_NETWORK.vq_equipment_in_service",
+      "source": "SV_NETWORK",
+      "question": "How much customer equipment of each type was in service at the end of each quarter of 2026?",
+      "correct": true,
+      "exact": true,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "20 rows, reference 20"
+    },
+    {
+      "id": "SV_NETWORK.vq_ipv6_by_quarter",
+      "source": "SV_NETWORK",
+      "question": "What share of our fixed broadband lines had IPv6 at the end of each quarter?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "9 rows, reference 9"
+    },
+    {
+      "id": "SV_NETWORK.vq_numbers_by_origin",
+      "source": "SV_NETWORK",
+      "question": "How many phone numbers were in use at the end of October 2026, by type and origin?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "13 rows, reference 13"
+    },
+    {
+      "id": "SV_NETWORK.vq_plant_by_owner",
+      "source": "SV_NETWORK",
+      "question": "How many km of cable do we have, by kind of cable, medium and infrastructure owner?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "11 rows, reference 11"
+    },
+    {
+      "id": "SV_NETWORK.vq_resilience_value",
+      "source": "SV_NETWORK",
+      "question": "For each kind of asset and hardening measure, leaving out assets with no hardening, what is the median cost in euros per customer-hour kept in service?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "3 rows, reference 3"
+    },
+    {
+      "id": "SV_NEXT_BEST_ACTION.vq_churn_drivers",
+      "source": "SV_NEXT_BEST_ACTION",
+      "question": "Which features does the churn model weigh most, and what is each one's importance? Show the first 10.",
+      "correct": true,
+      "exact": false,
+      "structural": false,
+      "structural_reason": "filters: missing [], extra [\"months.month_label = '2026-11'\"]",
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "10 rows, reference 10"
+    },
+    {
+      "id": "SV_NEXT_BEST_ACTION.vq_explained_vs_current",
+      "source": "SV_NEXT_BEST_ACTION",
+      "question": "What are the AUCs of the explained churn model, of the current churn model and of the best any model could do?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "1 rows, reference 1"
+    },
+    {
+      "id": "SV_REVENUE.vq_dunning_by_month",
+      "source": "SV_REVENUE",
+      "question": "How many dunning cases opened, services were suspended and debts were written off each month of 2025?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "12 rows, reference 12"
+    },
+    {
+      "id": "SV_REVENUE.vq_kristin_credits",
+      "source": "SV_REVENUE",
+      "question": "How much did we credit customers on bill lines whose description mentions storm Kristin, by month?",
+      "correct": true,
+      "exact": false,
+      "structural": false,
+      "structural_reason": "filters: missing [\"bill_lines.line_description ILIKE '%Kristin%'\"], extra [\"bill_lines.line_description LIKE '%tempestade Kristin%'\"]",
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "9 rows, reference 9"
+    },
+    {
+      "id": "SV_REVENUE.vq_late_roaming",
+      "source": "SV_REVENUE",
+      "question": "How much roaming was billed after its month of use, in each month billed in 2026?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "11 rows, reference 11"
+    },
+    {
+      "id": "SV_SALES.vq_lead_conversion_by_source",
+      "source": "SV_SALES",
+      "question": "What was the lead conversion rate by lead source in 2025?",
+      "correct": true,
+      "exact": false,
+      "structural": true,
+      "structural_reason": null,
+      "recall": 1.0,
+      "outcome": "match",
+      "detail": "9 rows, reference 9"
+    },
+    {
+      "id": "SV_SALES.vq_price_gap",
+      "source": "SV_SALES",
+      "question": "In November 2026, what was each competitor's average advertised price, and our own average price, by offer type and competitor operator?",
+      "correct": false,
+      "exact": false,
+      "structural": false,
+      "structural_reason": "extra grouping by ['competitor_brand']",
+      "recall": 0.0,
+      "outcome": "mismatch",
+      "detail": "32 rows, reference 22"
+    },
+    {
+      "id": "SV_SALES.vq_rewards_2025",
+      "source": "SV_SALES",
+      "question": "In 2025, how many point redemptions were there for each reward, and what were they worth in euros?",
+      "correct": false,
+      "exact": false,
+      "structural": false,
+      "structural_reason": "filters: missing [\"loyalty_movements.movement_type = 'Resgate'\"], extra []",
+      "recall": 0.0,
+      "outcome": "mismatch",
+      "detail": "10 rows, reference 4"
+    }
+  ]
+}

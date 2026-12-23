@@ -2,66 +2,130 @@
   "views": {
     "SV_ASSURANCE": {
       "train": 10,
-      "eval": 2
+      "eval": 2,
+      "unseen": 0
     },
     "SV_CARE": {
       "train": 18,
-      "eval": 4
+      "eval": 4,
+      "unseen": 0
     },
     "SV_CUSTOMER_BASE": {
       "train": 10,
-      "eval": 3
+      "eval": 3,
+      "unseen": 0
     },
     "SV_DATA_OFFICE": {
       "train": 4,
-      "eval": 1
+      "eval": 1,
+      "unseen": 0
     },
     "SV_DELIVERY": {
       "train": 10,
-      "eval": 3
+      "eval": 3,
+      "unseen": 0
     },
     "SV_DIGITAL": {
-      "train": 6,
-      "eval": 1
+      "train": 0,
+      "eval": 0,
+      "unseen": 7
     },
     "SV_NETWORK": {
       "train": 23,
-      "eval": 6
+      "eval": 6,
+      "unseen": 0
     },
     "SV_NEXT_BEST_ACTION": {
       "train": 7,
-      "eval": 2
+      "eval": 2,
+      "unseen": 0
     },
     "SV_PARTNERS": {
-      "train": 6,
-      "eval": 1
+      "train": 0,
+      "eval": 0,
+      "unseen": 7
     },
     "SV_REVENUE": {
       "train": 14,
-      "eval": 3
+      "eval": 3,
+      "unseen": 0
     },
     "SV_RISK": {
-      "train": 7,
-      "eval": 2
+      "train": 0,
+      "eval": 0,
+      "unseen": 9
     },
     "SV_SALES": {
       "train": 10,
-      "eval": 3
+      "eval": 3,
+      "unseen": 0
     }
   },
+  "unseen_views": [
+    "SV_DIGITAL",
+    "SV_PARTNERS",
+    "SV_RISK"
+  ],
   "excluded_views": [
     "SV_AI_COST"
   ],
   "excluded_questions": {
     "SV_NETWORK.vq_backhaul_hot_links": "rows tied at its LIMIT"
   },
+  "always_train": [
+    "SV_ASSURANCE.vq_kpi_intent_compliance_2025",
+    "SV_CARE.vq_absenteeism_turnover",
+    "SV_NETWORK.vq_congested_lte_cells"
+  ],
   "split": {
     "eval_fraction": 0.2,
     "seed": 7
   },
+  "prompt": {
+    "kind": "compact",
+    "budget_tokens": 3300,
+    "estimated_tokens": {
+      "min": 2582,
+      "median": 3280,
+      "max": 3300
+    }
+  },
   "reference_answers": true,
   "examples": {
-    "train": 125,
-    "eval": 31
+    "train": 106,
+    "eval": 27,
+    "unseen": 23
+  },
+  "grpo_rows": 1775,
+  "synthetic": {
+    "examples": {
+      "synthetic_train": 1669,
+      "synthetic_eval": 300,
+      "synthetic_unseen": 119
+    },
+    "writer": "gemma-4-31b",
+    "judge": "gemma-4-26b-a4b",
+    "eval_judge": "gemma-4-31b",
+    "seed": 7,
+    "eval_share_pct": 15,
+    "funnel": {
+      "candidates": 4962,
+      "a grouping with one row": 405,
+      "query failed": 39,
+      "rows out of range, all zero or tied": 565,
+      "accepted": 2475,
+      "rejected by the judge": 438,
+      "same as a curated evaluation question": 1,
+      "writer failed": 7,
+      "judge failed": 3,
+      "a group with no value": 304,
+      "a month-end count added over months": 22
+    },
+    "tokens": {
+      "writer_tokens_in": 1698348,
+      "writer_tokens_out": 102978,
+      "judge_tokens_in": 2212668,
+      "judge_tokens_out": 107754
+    }
   }
 }

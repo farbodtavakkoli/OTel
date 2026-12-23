@@ -24,7 +24,8 @@ QUERY_TAG = "snowtelco-harness"
 FORBIDDEN = re.compile(r"\b(INSERT|UPDATE|DELETE|MERGE|CREATE|ALTER|DROP|UNDROP|TRUNCATE|GRANT|REVOKE|CALL|EXECUTE|"
                        r"COPY|PUT|REMOVE|USE|BEGIN|COMMIT|ROLLBACK)\b|\bSYSTEM\$", re.I)
 QUOTED = re.compile(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"|\$\$.*?\$\$", re.S)
-FENCE = re.compile(r"^\s*```[a-zA-Z]*\s*\n(.*?)\n\s*```\s*$", re.S)
+THINKING = re.compile(r"<think>.*?</think>", re.S | re.I)
+FENCES = re.compile(r"```[a-zA-Z]*[ \t]*\n(.*?)\n?[ \t]*```", re.S)
 
 
 def analyst_session(connection_name: str, timeout_seconds: int = 120):
@@ -53,13 +54,45 @@ def analyst_session(connection_name: str, timeout_seconds: int = 120):
     return conn
 
 
+class Sessions:
+    """A read-only analyst session for each thread that asks for one: a connection does not run queries
+    from several threads at once."""
+
+    def __init__(self, connection_name: str, timeout_seconds: int = 120):
+        import threading
+
+        self.connection_name, self.timeout_seconds = connection_name, timeout_seconds
+        self.local, self.lock, self.opened = threading.local(), threading.Lock(), []
+
+    def cursor(self):
+        if not hasattr(self.local, "cur"):
+            conn = analyst_session(self.connection_name, self.timeout_seconds)
+            with self.lock:
+                self.opened.append(conn)
+            self.local.cur = conn.cursor()
+        return self.local.cur
+
+    def close(self) -> None:
+        for conn in self.opened:
+            conn.close()
+
+
 def extract_sql(text: str) -> str:
-    """The SQL in a model's answer: the content of a code fence if there is one, without a final semicolon."""
-    text = (text or "").strip()
-    m = FENCE.match(text)
-    if m:
-        text = m.group(1).strip()
-    return text.rstrip().rstrip(";").strip()
+    """The SQL in a model's answer, without a final semicolon.
+
+    Reasoning in <think> tags is dropped; an answer cut off inside one has no SQL. Of the code fences
+    holding a query, the last is taken; without one, the answer from its first line that starts a query."""
+    text = THINKING.sub("", text or "")
+    if re.search(r"<think>", text, re.I):
+        return ""
+    fenced = [b for b in FENCES.findall(text) if re.search(r"\b(SELECT|WITH)\b", b, re.I)]
+    if fenced:
+        text = fenced[-1]
+    else:
+        start = re.search(r"^\s*(SELECT|WITH)\b", text, re.I | re.M)
+        if start:
+            text = text[start.start():]
+    return text.strip().rstrip(";").strip()
 
 
 def check_select(sql: str) -> str | None:
@@ -107,13 +140,36 @@ def fingerprint(rows: list) -> str:
     return hashlib.sha256(json.dumps(canonical_rows(rows)).encode()).hexdigest()
 
 
+MONTH_VALUE = re.compile(r'^"(\d{4}-\d{2})(?:-01(?:T00:00:00(?:\.0+)?)?)?"$')
+
+
+def month_columns(rows: list) -> list:
+    """Rows of normalised JSON values in which a column of months reads the same in either form.
+
+    A month can be returned as its label, 2025-03, or as its first day, 2025-03-01: both say which month a
+    row is for, and the questions do not say which to return. A column whose every value is one of these
+    forms (or null) is read as the labels, so either form matches the other."""
+    if not rows:
+        return rows
+    out = [list(r) for r in rows]
+    for j in range(len(out[0])):
+        values = [r[j] for r in out if r[j] != "null"]
+        matches = [MONTH_VALUE.match(v) for v in values]
+        if values and all(matches):
+            for r in out:
+                if r[j] != "null":
+                    r[j] = '"' + MONTH_VALUE.match(r[j]).group(1) + '"'
+    return out
+
+
 def covers(got: list, gold: list) -> bool:
     """True when every column of gold appears among got's columns with the same values, row for row.
 
     Rows are matched as multisets, so the order of rows does not matter, and got may carry extra
     columns. Each gold column is paired with a distinct got column whose values match it, and each
-    partial pairing must keep the rows aligned. The search gives up, without credit, after a bounded
-    number of pairings, which only results with many interchangeable columns could reach."""
+    partial pairing must keep the rows aligned. A month matches in either of its forms (month_columns).
+    The search gives up, without credit, after a bounded number of pairings, which only results with
+    many interchangeable columns could reach."""
     if len(got) != len(gold):
         return False
     if not gold:
@@ -121,8 +177,8 @@ def covers(got: list, gold: list) -> bool:
     n_gold, n_got = len(gold[0]), len(got[0]) if got else 0
     if n_got < n_gold:
         return False
-    g = [[json.dumps(normalise_value(v), default=str) for v in row] for row in gold]
-    p = [[json.dumps(normalise_value(v), default=str) for v in row] for row in got]
+    g = month_columns([[json.dumps(normalise_value(v), default=str) for v in row] for row in gold])
+    p = month_columns([[json.dumps(normalise_value(v), default=str) for v in row] for row in got])
 
     def projection(rows, cols):
         return sorted(json.dumps([r[k] for k in cols]) for r in rows)
@@ -159,15 +215,17 @@ def column_recall(got: list, gold: list) -> float:
         return 0.0
     if not gold:
         return 1.0
-    sig = lambda rows, j: json.dumps(sorted(json.dumps(normalise_value(r[j]), default=str) for r in rows))  # noqa: E731
-    remaining = collections.Counter(sig(got, k) for k in range(len(got[0])))
+    g = month_columns([[json.dumps(normalise_value(v), default=str) for v in row] for row in gold])
+    p = month_columns([[json.dumps(normalise_value(v), default=str) for v in row] for row in got])
+    sig = lambda rows, j: json.dumps(sorted(r[j] for r in rows))  # noqa: E731
+    remaining = collections.Counter(sig(p, k) for k in range(len(p[0])))
     found = 0
-    for j in range(len(gold[0])):
-        s = sig(gold, j)
+    for j in range(len(g[0])):
+        s = sig(g, j)
         if remaining[s]:
             remaining[s] -= 1
             found += 1
-    return found / len(gold[0])
+    return found / len(g[0])
 
 
 def normalise_result(columns: list[str], rows: list, max_rows: int) -> dict:

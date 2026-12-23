@@ -21,6 +21,17 @@ results of the views' verified queries on that data. synthetic_data_generation/S
 third-party content that folder draws on, such as the TM Forum SID model and the reference data the synthetic
 data is calibrated to, with the owners' terms, and those terms apply here as they apply there.
 
+Synthetic questions (data/synthetic_*.jsonl)
+    Their questions were written by gemma-4-31b and checked by gemma-4-26b-a4b and gemma-4-31b, Google's
+    Gemma models, through Snowflake Cortex AI Functions: each example records its writer and judges. Text a
+    model writes may be subject to that model's licence or terms of use, and to the terms of the service it
+    was used through; whoever uses or redistributes these files, or trains a model on them, is responsible
+    for complying with them. Their queries and answers are this folder's own, as for the curated benchmark.
+
+Model results (results/)
+    The baselines' predictions were written by the models named in each file, through Snowflake Cortex AI
+    Functions, and are shared to compare models against, not as training data.
+
 Trademarks
     TM Forum and SID belong to TM Forum and may be its trademarks; they are used only to describe what this
     folder tests. Snowflake, Cortex and the Snowflake logo are trademarks of Snowflake Inc. Other names may be

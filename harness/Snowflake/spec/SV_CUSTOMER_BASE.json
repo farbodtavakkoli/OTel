@@ -1,0 +1,67 @@
+{
+  "SV_CUSTOMER_BASE.vq_bundle_mix_by_quarter": {
+    "original": "How many 2P, 3P and 4P/5P bundle subscriptions did we have at the end of each quarter?",
+    "question": "How many active 2P, 3P and 4P/5P bundle subscriptions did we have at the end of each quarter, by bundle class? Leave out subscriptions that are not bundles.",
+    "required": ["ACTIVE_BUNDLE_SUBSCRIPTIONS", "QUARTER", "BUNDLE_CLASS"]
+  },
+  "SV_CUSTOMER_BASE.vq_churn_by_segment": {
+    "original": "What is the monthly customer churn rate by segment?",
+    "question": "What was the customer churn rate in each month of the data, by segment?",
+    "required": ["CUSTOMER_CHURN_RATE", "MONTH_LABEL", "SEGMENT"]
+  },
+  "SV_CUSTOMER_BASE.vq_contracts_in_commitment_by_segment": {
+    "original": "How many contracts were in commitment at the end of each quarter, by segment, and how many ended early?",
+    "question": "How many contracts were in commitment at the end of each quarter, by segment, and how many contracts were terminated early in each quarter?",
+    "required": ["CONTRACTS_IN_COMMITMENT", "EARLY_TERMINATIONS", "QUARTER", "SEGMENT"]
+  },
+  "SV_CUSTOMER_BASE.vq_customers_by_district": {
+    "original": "How many customers do we have in each district today?",
+    "question": "How many active customers did we have in each district at the end of the data?",
+    "required": ["ACTIVE_CUSTOMERS", "DISTRICT"]
+  },
+  "SV_CUSTOMER_BASE.vq_digi_match": {
+    "original": "Would matching DIGI's prices pay for itself?",
+    "question": "For each scenario of matching DIGI's prices, how much would the match cost a year, how much revenue is at risk, and what break-even share would it need?",
+    "required": ["MATCH_COST_YEAR", "MATCH_REVENUE_AT_RISK", "MATCH_BREAK_EVEN_SHARE", "MATCH_SCENARIO"]
+  },
+  "SV_CUSTOMER_BASE.vq_floco_growth": {
+    "original": "How is the Floco brand growing month by month?",
+    "question": "For the Floco brand, how many active customers, newly acquired customers and churned customers were there each month?",
+    "required": ["ACTIVE_CUSTOMERS", "CUSTOMERS_ACQUIRED", "CUSTOMERS_CHURNED", "MONTH_LABEL"]
+  },
+  "SV_CUSTOMER_BASE.vq_golden_record": {
+    "original": "What share of our active customers has a data-quality problem on their record, by segment?",
+    "question": "What share of our active customers has a data-quality problem on their record, by segment?",
+    "required": ["SHARE_WITH_FINDINGS", "SEGMENT"]
+  },
+  "SV_CUSTOMER_BASE.vq_mobile_base_by_quarter": {
+    "original": "How many mobile, prepaid and M2M SIMs did we have at the end of each quarter, and what was the prepaid share?",
+    "question": "How many active mobile SIMs, prepaid SIMs and M2M SIMs did we have at the end of each quarter, and what was the prepaid share of SIMs?",
+    "required": ["ACTIVE_MOBILE_SIMS", "ACTIVE_PREPAID_SIMS", "ACTIVE_M2M_SIMS", "PREPAID_SHARE_OF_SIMS", "QUARTER"]
+  },
+  "SV_CUSTOMER_BASE.vq_port_outs_by_operator": {
+    "original": "Which operators do our ported-out numbers go to, month by month?",
+    "question": "How many numbers were ported out to each other operator, each month?",
+    "required": ["PORT_OUTS", "MONTH_LABEL", "OTHER_OPERATOR"]
+  },
+  "SV_CUSTOMER_BASE.vq_products_per_customer": {
+    "original": "How many subscriptions and services does a customer hold on average, by segment, at the end of October 2026?",
+    "question": "At the end of October 2026, how many subscriptions and how many accesses (mobile SIMs, broadband, TV and fixed voice) did a customer hold on average, by segment?",
+    "required": ["SUBSCRIPTIONS_PER_CUSTOMER", "ACCESSES_PER_CUSTOMER", "SEGMENT"]
+  },
+  "SV_CUSTOMER_BASE.vq_reachable_audience": {
+    "original": "How many customers can each marketing channel reach today, and how many more once the data is fixed?",
+    "question": "For each marketing channel, how many customers can we reach today, and how many could we reach once their contact data is fixed?",
+    "required": ["AUDIENCE_REACHED", "AUDIENCE_REACHED_AFTER_FIX", "AUDIENCE_CHANNEL"]
+  },
+  "SV_CUSTOMER_BASE.vq_renewals_coming_up": {
+    "original": "How many contracts come out of commitment in each of the twelve months after October 2026?",
+    "question": "Of the contracts in commitment at the end of October 2026, how many come out of commitment in each month from November 2026 to October 2027, by kind of commitment?",
+    "required": ["CONTRACTS_IN_COMMITMENT", "COMMITMENT_END_MONTH", "COMMITMENT_KIND"]
+  },
+  "SV_CUSTOMER_BASE.vq_rival_capture": {
+    "original": "Which rivals take our mobile leavers since DIGI launched?",
+    "question": "How many mobile numbers were ported out to each rival operator from November 2024, when DIGI launched, to the end of the data?",
+    "required": ["PORTS_OUT", "RIVAL"]
+  }
+}
