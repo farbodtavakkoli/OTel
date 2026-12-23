@@ -167,6 +167,8 @@ SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_REVENUE
 
 **Test data-quality tools.** `SID_ANALYTICS.SEMANTIC.KNOWN_DEFECT` lists every defect the generator put in the data, with its true and recorded value, so a tool's findings can be scored against it. The data guide's "Documented imperfections" describes them.
 
+**Train and score models.** [`harness/Snowflake`](../../harness/Snowflake) turns the semantic views' verified queries into a text-to-SQL benchmark with training and evaluation data, scores a model's SQL on your install, and checks the data an install holds.
+
 ## If a run stops
 
 `synthetic/synth.py` stops at the first phase with errors. Fix the cause, then run that phase and the ones after it, for example:

@@ -1,0 +1,67 @@
+{
+  "views": {
+    "SV_ASSURANCE": {
+      "train": 10,
+      "eval": 2
+    },
+    "SV_CARE": {
+      "train": 18,
+      "eval": 4
+    },
+    "SV_CUSTOMER_BASE": {
+      "train": 10,
+      "eval": 3
+    },
+    "SV_DATA_OFFICE": {
+      "train": 4,
+      "eval": 1
+    },
+    "SV_DELIVERY": {
+      "train": 10,
+      "eval": 3
+    },
+    "SV_DIGITAL": {
+      "train": 6,
+      "eval": 1
+    },
+    "SV_NETWORK": {
+      "train": 23,
+      "eval": 6
+    },
+    "SV_NEXT_BEST_ACTION": {
+      "train": 7,
+      "eval": 2
+    },
+    "SV_PARTNERS": {
+      "train": 6,
+      "eval": 1
+    },
+    "SV_REVENUE": {
+      "train": 14,
+      "eval": 3
+    },
+    "SV_RISK": {
+      "train": 7,
+      "eval": 2
+    },
+    "SV_SALES": {
+      "train": 10,
+      "eval": 3
+    }
+  },
+  "excluded_views": [
+    "SV_AI_COST"
+  ],
+  "excluded_questions": {
+    "SV_NETWORK.vq_backhaul_hot_links": "rows tied at its LIMIT"
+  },
+  "split": {
+    "eval_fraction": 0.2,
+    "seed": 7
+  },
+  "reference_answers": true,
+  "examples": {
+    "train": 125,
+    "eval": 31
+  }
+}

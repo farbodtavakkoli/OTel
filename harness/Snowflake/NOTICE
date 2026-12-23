@@ -1,0 +1,27 @@
+SnowTelco harness: a text-to-SQL benchmark and data checks, compatible with Snowflake
+Copyright 2026 the SnowTelco authors
+
+This folder's own code is licensed under the Apache License, Version 2.0, like the rest of this repository: see
+LICENSE at the repository's root, or http://www.apache.org/licenses/LICENSE-2.0. Unless required by applicable
+law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language
+governing permissions and limitations under the License.
+
+This is a personal project, not a Snowflake project: it is made and shared in a personal capacity. It is not a
+Snowflake product, solution or service, and Snowflake does not endorse or support it. It is not affiliated with,
+endorsed by or certified by TM Forum. Every customer, person, company and figure in its data is synthetic.
+
+
+Third-party content
+-------------------
+
+The benchmark (data/) is built from the semantic views and the synthetic data of
+synthetic_data_generation/Snowflake: its prompts carry the views' descriptions, and its reference answers are
+results of the views' verified queries on that data. synthetic_data_generation/Snowflake/NOTICE lists the
+third-party content that folder draws on, such as the TM Forum SID model and the reference data the synthetic
+data is calibrated to, with the owners' terms, and those terms apply here as they apply there.
+
+Trademarks
+    TM Forum and SID belong to TM Forum and may be its trademarks; they are used only to describe what this
+    folder tests. Snowflake, Cortex and the Snowflake logo are trademarks of Snowflake Inc. Other names may be
+    trademarks of their owners.
