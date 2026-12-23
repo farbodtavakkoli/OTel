@@ -1,7 +1,7 @@
 # SnowTelco: a SID-compliant telecom data model and its synthetic data, compatible with Snowflake
 
 > [!IMPORTANT]
-> **An independent, personal project.** This is not a Snowflake product, solution, service or reference architecture. Snowflake does not endorse or support it, so please do not open Snowflake Support cases about it, and nothing in it is a commitment or an offer by Snowflake. It is compatible with Snowflake, which you need to run it. It is not affiliated with, endorsed by or certified by TM Forum. It is shared "as is", without warranty of any kind: see [Licence and disclaimer](#licence-and-disclaimer).
+> **A personal project, not a Snowflake project.** It is made and shared in a personal capacity. It is not a Snowflake product, solution, service or reference architecture. Snowflake does not endorse or support it, so please do not open Snowflake Support cases about it, and nothing in it is a commitment or an offer by Snowflake. It is compatible with Snowflake, which you need to run it. It is not affiliated with, endorsed by or certified by TM Forum. It is shared "as is", without warranty of any kind: see [Licence and disclaimer](#licence-and-disclaimer).
 
 This folder builds a telecom data model that complies with the TM Forum Information Framework (SID), as a data platform compatible with Snowflake, and fills it with SnowTelco, a fictional converged operator in Portugal: mobile, fixed broadband, TV and fixed voice, for homes and businesses. The data is synthetic but calibrated to public Portuguese sources, and it carries the real events of its period, such as storms, the Iberian blackout of April 2025 and a new operator's launch.
 
@@ -280,10 +280,10 @@ semantic/           SID_ANALYTICS.SEMANTIC: dimensions, facts, the semantic view
 
 ## Licence and disclaimer
 
-- **A personal project.** This is an independent, personal project, shared in the hope it is useful. It is not a Snowflake product, solution, service or reference architecture. Snowflake does not endorse or support it, so please do not open Snowflake Support cases about it, and nothing in it is a commitment or an offer by Snowflake. Its choices and opinions are its author's own.
+- **A personal project, not a Snowflake project.** It is made and shared in a personal capacity, in the hope it is useful. It is not a Snowflake product, solution, service or reference architecture. Snowflake does not endorse or support it, so please do not open Snowflake Support cases about it, and nothing in it is a commitment or an offer by Snowflake. Its choices and opinions are its author's own.
 - **Compatible with Snowflake.** It runs on Snowflake and uses features some accounts or regions may not have, and Snowflake's features can change after it was built: check Snowflake's documentation for your account.
 - **Not TM Forum.** It is not affiliated with, endorsed by or certified by TM Forum. "SID-compliant" describes how the model was built; it is not a TM Forum conformance certification.
 - **As is.** It is provided "as is", without warranty of any kind, and its authors accept no liability for its use, including the Snowflake credits and storage it consumes. Sections 7 and 8 of the licence say this in legal terms.
 - **Your responsibility.** Review the code, the grants and the costs before you install it, and install it only in an account where you are allowed to. You are responsible for its use and for complying with the terms of the third-party content it includes.
-- **Licence.** The code in this folder is licensed under the Apache License 2.0, copyright 2026 Snowflake Inc. TM Forum's SID model and the third-party reference data keep their own terms, which the licence does not cover: [`NOTICE`](NOTICE) lists them, file by file.
+- **Licence.** The code in this folder is licensed under the Apache License 2.0, copyright 2026 the SnowTelco authors. TM Forum's SID model and the third-party reference data keep their own terms, which the licence does not cover: [`NOTICE`](NOTICE) lists them, file by file.
 - **Trademarks.** Snowflake is a trademark of Snowflake Inc. TM Forum, SID and the names of TM Forum's standards belong to TM Forum. Other names may be trademarks of their owners.

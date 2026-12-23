@@ -1,5 +1,5 @@
 SnowTelco: a SID-compliant telecom data model and synthetic data generators, compatible with Snowflake
-Copyright 2026 Snowflake Inc.
+Copyright 2026 the SnowTelco authors
 
 This folder's own code is licensed under the Apache License, Version 2.0, like the rest of this repository: see
 LICENSE at the repository's root, or http://www.apache.org/licenses/LICENSE-2.0. Unless required by applicable
@@ -7,9 +7,9 @@ law or agreed to in writing, software distributed under the License is distribut
 WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language
 governing permissions and limitations under the License.
 
-This is an independent, personal project. It is not a Snowflake product, solution or service, and Snowflake
-does not endorse or support it. It is not affiliated with, endorsed by or certified by TM Forum. Every customer,
-person, company and figure in its data is synthetic.
+This is a personal project, not a Snowflake project: it is made and shared in a personal capacity. It is not a
+Snowflake product, solution or service, and Snowflake does not endorse or support it. It is not affiliated with,
+endorsed by or certified by TM Forum. Every customer, person, company and figure in its data is synthetic.
 
 
 Third-party content
