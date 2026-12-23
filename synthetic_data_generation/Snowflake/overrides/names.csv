@@ -1,0 +1,15 @@
+ea_name,snowflake_name,reason
+Impactpattterns,IMPACT_PATTERNS,attribute typo in SID source (pattterns)
+Originatingsytem,ORIGINATING_SYSTEM,attribute typo in SID source (sytem)
+Issellablestandalone,IS_SELLABLE_STAND_ALONE,word split
+Hotswappable,HOT_SWAPPABLE,word split
+Ipdrspdata,IPDR_SP_DATA,acronym (IPDR service provider data)
+_iPDRSPData,IPDR_SP_DATA,acronym (IPDR service provider data)
+_iPDRType,IPDR_TYPE,acronym
+Problemid,PROBLEM_IDENTIFIER,business identifier attribute; PROBLEM_ID is the surrogate key
+AiMOdelSpecificationTypeCategorizes,AI_MODEL_SPECIFICATION_TYPE_CATEGORIZES,casing artifact in SID source (MOdel)
+Changerequestspecification,CHANGE_REQUEST_SPECIFICATION,casing artifact in SID source (SPecification)
+Ipsecvpnservicespecification,IPSEC_VPN_SERVICE_SPECIFICATION,acronym (IPsec VPN)
+P2pfilesharing,P2P_FILE_SHARING,acronym (peer-to-peer)
+Ipsecvpnservice,IPSEC_VPN_SERVICE,acronym (IPsec VPN)
+_iPsecVPNServiceSpecification,IPSEC_VPN_SERVICE_SPECIFICATION,acronym (IPsec VPN)

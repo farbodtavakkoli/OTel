@@ -1,0 +1,8 @@
+# Run logs and scratch output, relative to this folder
+deploy/logs/
+build/geography/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
