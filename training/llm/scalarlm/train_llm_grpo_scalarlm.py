@@ -19,7 +19,7 @@ def base_train_args(args, lora_regex: str) -> dict:
         "steps_per_checkpoint": 100000, "adapter_type": args.adapter_type,
         "training_storage_dtype": args.training_storage_dtype,
         "seed": args.seed, "optimizer_type": args.optimizer_type, "gradient_checkpointing": True,
-        "distribution_strategy": "pytorch_fsdp", "attn_implementation": "sdpa",
+        "distribution_strategy": args.distribution_strategy, "attn_implementation": "sdpa",
         "freeze_layer_keywords": utils.FROZEN_TOWERS,
         "cuda_memory_log_interval": 1, "timeout": 3600,
         "upload_to_hf": False, "hf_repo_id": "", "hf_upload_token": "", "custom_data_path": None,

@@ -693,6 +693,9 @@ def parse_args():
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--concurrency", type=int, default=256, help="parallel /v1/completions requests")
     p.add_argument("--adapter-type", choices=("none", "lora"), default="lora")
+    p.add_argument("--distribution-strategy", choices=("pytorch_fsdp", "fsdp", "ddp"),
+                   default="pytorch_fsdp",
+                   help="ScalarLM training distribution strategy (fsdp = SimpleFSDP; needed for multi-rank Neuron)")
     p.add_argument("--training-storage-dtype", choices=("bfloat16", "float32"), default="bfloat16")
     p.add_argument("--optimizer-type", choices=("adamw", "sgd", "rmsprop"), default="adamw",
                    help="default: adamw for all training storage dtypes")

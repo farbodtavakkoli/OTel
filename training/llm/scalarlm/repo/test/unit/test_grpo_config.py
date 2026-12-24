@@ -221,3 +221,12 @@ def test_lora_dry_run_derives_model_specific_targets(modules, cli, monkeypatch, 
     config = json.loads(capsys.readouterr().out)["train_args"]
     assert config["lora_config"]["target_modules"] == (
         (r".*language_model.*" if multimodal else r".*") + utils.LORA_PROJECTIONS)
+
+def test_distribution_strategy_defaults_to_pytorch_fsdp_and_can_be_overridden(modules, cli):
+    utils, driver = modules
+    args = cli(utils)
+    assert args.distribution_strategy == "pytorch_fsdp"
+    assert driver.base_train_args(args, "targets")["distribution_strategy"] == "pytorch_fsdp"
+    args = cli(utils, "--distribution-strategy", "fsdp")
+    assert args.distribution_strategy == "fsdp"
+    assert driver.base_train_args(args, "targets")["distribution_strategy"] == "fsdp"
