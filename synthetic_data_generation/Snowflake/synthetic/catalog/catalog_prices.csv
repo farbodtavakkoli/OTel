@@ -1,0 +1,72 @@
+offer_code,valid_from,valid_to,monthly_net_eur,monthly_gross_mainland_eur,note
+SC_FIB200_VOZ,2010-01-01,2025-01-31,26.1925,32.22,Preço de lista até à atualização de 1 de fevereiro de 2025
+SC_FIB200_VOZ,2025-02-01,2026-01-31,26.8211,32.99,"Atualização de preços de 1 de fevereiro de 2025 (+2,4%, inflação média de 2024)"
+SC_FIB200_VOZ,2026-02-01,,27.4309,33.74,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SC_FIB500,2010-01-01,2025-01-31,27.7805,34.17,Preço de lista até à atualização de 1 de fevereiro de 2025
+SC_FIB500,2025-02-01,2026-01-31,28.4472,34.99,"Atualização de preços de 1 de fevereiro de 2025 (+2,4%, inflação média de 2024)"
+SC_FIB500,2026-02-01,,29.0976,35.79,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SC_CASA500,2010-01-01,2025-01-31,34.1320,41.98,Preço de lista até à atualização de 1 de fevereiro de 2025
+SC_CASA500,2025-02-01,2026-01-31,34.9512,42.99,"Atualização de preços de 1 de fevereiro de 2025 (+2,4%, inflação média de 2024)"
+SC_CASA500,2026-02-01,,35.7642,43.99,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SC_CASA1G,2010-01-01,2025-01-31,38.1019,46.87,Preço de lista até à atualização de 1 de fevereiro de 2025
+SC_CASA1G,2025-02-01,2026-01-31,39.0163,47.99,"Atualização de preços de 1 de fevereiro de 2025 (+2,4%, inflação média de 2024)"
+SC_CASA1G,2026-02-01,,39.9106,49.09,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SC_CASASAT,2010-01-01,2025-01-31,32.5441,40.03,Preço de lista até à atualização de 1 de fevereiro de 2025
+SC_CASASAT,2025-02-01,2026-01-31,33.3252,40.99,"Atualização de preços de 1 de fevereiro de 2025 (+2,4%, inflação média de 2024)"
+SC_CASASAT,2026-02-01,,34.0976,41.94,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SC_4_500,2010-01-01,2025-01-31,46.0413,56.63,Preço de lista até à atualização de 1 de fevereiro de 2025
+SC_4_500,2025-02-01,2026-01-31,47.1463,57.99,"Atualização de preços de 1 de fevereiro de 2025 (+2,4%, inflação média de 2024)"
+SC_4_500,2026-02-01,,48.2276,59.32,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SC_4_1G,2010-01-01,2025-01-31,57.9507,71.28,Preço de lista até à atualização de 1 de fevereiro de 2025
+SC_4_1G,2025-02-01,2026-01-31,59.3415,72.99,"Atualização de preços de 1 de fevereiro de 2025 (+2,4%, inflação média de 2024)"
+SC_4_1G,2026-02-01,,60.7073,74.67,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SC_5_MAX,2010-01-01,2025-01-31,83.3571,102.53,Preço de lista até à atualização de 1 de fevereiro de 2025
+SC_5_MAX,2025-02-01,2026-01-31,85.3577,104.99,"Atualização de preços de 1 de fevereiro de 2025 (+2,4%, inflação média de 2024)"
+SC_5_MAX,2026-02-01,,87.3252,107.41,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SC_MOV10,2010-01-01,2025-01-31,11.1074,13.66,Preço de lista até à atualização de 1 de fevereiro de 2025
+SC_MOV10,2025-02-01,2026-01-31,11.374,13.99,"Atualização de preços de 1 de fevereiro de 2025 (+2,4%, inflação média de 2024)"
+SC_MOV10,2026-02-01,,11.6341,14.31,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SC_MOV30,2010-01-01,2025-01-31,15.0771,18.54,Preço de lista até à atualização de 1 de fevereiro de 2025
+SC_MOV30,2025-02-01,2026-01-31,15.439,18.99,"Atualização de preços de 1 de fevereiro de 2025 (+2,4%, inflação média de 2024)"
+SC_MOV30,2026-02-01,,15.7967,19.43,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SC_MOVUNL,2010-01-01,2025-01-31,25.3985,31.24,Preço de lista até à atualização de 1 de fevereiro de 2025
+SC_MOVUNL,2025-02-01,2026-01-31,26.0081,31.99,"Atualização de preços de 1 de fevereiro de 2025 (+2,4%, inflação média de 2024)"
+SC_MOVUNL,2026-02-01,,26.6098,32.73,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SC_CARTAO,2010-01-01,2025-01-31,12.1951,15.0,Preço de lista até à atualização de 1 de fevereiro de 2025
+SC_CARTAO,2025-02-01,2026-01-31,12.1951,15.0,Preço mantido em 2025 (sem atualização)
+SC_CARTAO,2026-02-01,,12.1951,15.0,Preço mantido em 2026 (sem atualização)
+SC_ADD_MOB,2010-01-01,2025-01-31,6.5041,8.0,Preço de lista até à atualização de 1 de fevereiro de 2025
+SC_ADD_MOB,2025-02-01,2026-01-31,6.5041,8.0,Preço mantido em 2025 (sem atualização)
+SC_ADD_MOB,2026-02-01,,6.6504,8.18,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SC_ADD_DESP,2010-01-01,2025-01-31,22.7561,27.99,Preço de lista até à atualização de 1 de fevereiro de 2025
+SC_ADD_DESP,2025-02-01,2026-01-31,22.7561,27.99,Preço mantido em 2025 (sem atualização)
+SC_ADD_DESP,2026-02-01,,23.2764,28.63,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SC_ADD_CINE,2010-01-01,2025-01-31,8.122,9.99,Preço de lista até à atualização de 1 de fevereiro de 2025
+SC_ADD_CINE,2025-02-01,2026-01-31,8.122,9.99,Preço mantido em 2025 (sem atualização)
+SC_ADD_CINE,2026-02-01,,8.3089,10.22,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+FL_MOV50,2025-02-03,2026-01-31,6.5041,8.0,Preço de lançamento da Floco
+FL_MOV50,2026-02-01,,6.5041,8.0,"Preço mantido em 2026 (marca digital sem atualização anual, como a DIGI)"
+FL_MOVUNL,2025-02-03,2026-01-31,12.1951,15.0,Preço de lançamento da Floco
+FL_MOVUNL,2026-02-01,,12.1951,15.0,"Preço mantido em 2026 (marca digital sem atualização anual, como a DIGI)"
+FL_FIB500,2025-02-03,2026-01-31,17.8862,22.0,Preço de lançamento da Floco
+FL_FIB500,2026-02-01,,17.8862,22.0,"Preço mantido em 2026 (marca digital sem atualização anual, como a DIGI)"
+FL_FIB1G_MOV,2025-02-03,2026-01-31,24.3902,30.0,Preço de lançamento da Floco
+FL_FIB1G_MOV,2026-02-01,,24.3902,30.0,"Preço mantido em 2026 (marca digital sem atualização anual, como a DIGI)"
+SB_MOV20,2010-01-01,2025-01-31,14.1602,17.42,Preço de lista até à atualização de 1 de fevereiro de 2025
+SB_MOV20,2025-02-01,2026-01-31,14.5,17.84,"Atualização de preços de 1 de fevereiro de 2025 (+2,4%, inflação média de 2024)"
+SB_MOV20,2026-02-01,,14.83,18.24,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SB_MOVUNL,2010-01-01,2025-01-31,21.9727,27.03,Preço de lista até à atualização de 1 de fevereiro de 2025
+SB_MOVUNL,2025-02-01,2026-01-31,22.5,27.68,"Atualização de preços de 1 de fevereiro de 2025 (+2,4%, inflação média de 2024)"
+SB_MOVUNL,2026-02-01,,23.02,28.31,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SB_FIB1G_VOZ,2010-01-01,2025-01-31,38.0859,46.85,Preço de lista até à atualização de 1 de fevereiro de 2025
+SB_FIB1G_VOZ,2025-02-01,2026-01-31,39.0,47.97,"Atualização de preços de 1 de fevereiro de 2025 (+2,4%, inflação média de 2024)"
+SB_FIB1G_VOZ,2026-02-01,,39.9,49.08,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SB_ESCRITORIO,2010-01-01,2025-01-31,70.3125,86.48,Preço de lista até à atualização de 1 de fevereiro de 2025
+SB_ESCRITORIO,2025-02-01,2026-01-31,72.0,88.56,"Atualização de preços de 1 de fevereiro de 2025 (+2,4%, inflação média de 2024)"
+SB_ESCRITORIO,2026-02-01,,73.66,90.6,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SB_POOL,2010-01-01,2025-01-31,9.6680,11.89,Preço de lista até à atualização de 1 de fevereiro de 2025
+SB_POOL,2025-02-01,2026-01-31,9.9,12.18,"Atualização de preços de 1 de fevereiro de 2025 (+2,4%, inflação média de 2024)"
+SB_POOL,2026-02-01,,10.13,12.46,"Atualização de preços de 1 de fevereiro de 2026 (+2,3%, inflação média de 2025)"
+SB_M2M,2010-01-01,2025-01-31,1.6,1.97,Preço de lista até à atualização de 1 de fevereiro de 2025
+SB_M2M,2025-02-01,2026-01-31,1.6,1.97,Preço mantido em 2025 (sem atualização)
+SB_M2M,2026-02-01,,1.6,1.97,Preço mantido em 2026 (sem atualização)

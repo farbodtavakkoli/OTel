@@ -1,0 +1,67 @@
+{
+  "SV_SALES.vq_account_whitespace": {
+    "original": "Which business segments have the most whitespace, and what should we propose to them?",
+    "question": "For each business segment in the account plans and each next offering we should propose, how many accounts have that next offer, and what monthly recurring revenue could it bring?",
+    "required": ["ACCOUNTS_WITH_NEXT_OFFER", "NEXT_OFFER_POTENTIAL_MRR", "PLAN_SEGMENT", "NEXT_OFFERING"]
+  },
+  "SV_SALES.vq_campaign_channels_2025": {
+    "original": "Which campaign channel brought the best response rate in 2025?",
+    "question": "What was the response rate of each campaign channel in 2025?",
+    "required": ["CAMPAIGN_RESPONSE_RATE", "CAMPAIGN_CHANNEL"]
+  },
+  "SV_SALES.vq_campaign_results": {
+    "original": "How did each marketing campaign perform: contacts, responses, response rate and leads?",
+    "question": "How did each marketing campaign perform: contacts, responses, response rate and leads?",
+    "required": ["CAMPAIGN_CONTACT_COUNT", "CAMPAIGN_RESPONSES", "CAMPAIGN_RESPONSE_RATE", "CAMPAIGN_LEADS", "CAMPAIGN"]
+  },
+  "SV_SALES.vq_digi_prices": {
+    "original": "How have DIGI's prices changed since its launch?",
+    "question": "What average price did DIGI advertise for each of its offers, by the date from which each price was valid?",
+    "required": ["AVG_COMPETITOR_PRICE_EUR", "COMPETITOR_OFFER", "PRICE_VALID_FROM"]
+  },
+  "SV_SALES.vq_lead_conversion_by_source": {
+    "original": "How did lead conversion vary by source in 2025?",
+    "question": "What was the lead conversion rate by lead source in 2025?",
+    "required": ["LEAD_CONVERSION_RATE", "LEAD_SOURCE"]
+  },
+  "SV_SALES.vq_lost_deals_by_competitor": {
+    "original": "Who won the business deals we lost in 2025, and why did we lose them?",
+    "question": "How many business deals did we lose in 2025 to each competitor?",
+    "required": ["LOST_DEALS", "COMPETITOR"]
+  },
+  "SV_SALES.vq_loyalty_by_tier": {
+    "original": "How many Snow Pontos members did we have in each tier at the end of each quarter, and how many points did they hold?",
+    "question": "How many Snow Pontos members did we have in each tier at the end of each quarter, and how many points did they hold?",
+    "required": ["LOYALTY_MEMBERS", "POINTS_OUTSTANDING", "QUARTER", "LOYALTY_TIER"]
+  },
+  "SV_SALES.vq_pipeline_by_manager": {
+    "original": "What is the open pipeline by account manager?",
+    "question": "How many deals were still under negotiation, and for how much monthly recurring revenue, for each account manager and account book?",
+    "required": ["OPEN_DEALS", "PIPELINE_MRR_EUR", "ACCOUNT_MANAGER", "ACCOUNT_BOOK"]
+  },
+  "SV_SALES.vq_price_gap": {
+    "original": "How do our prices compare with the competition by offer type in November 2026?",
+    "question": "In November 2026, what was each competitor's average advertised price, and our own average price, by offer type and competitor operator?",
+    "required": ["AVG_COMPETITOR_PRICE_EUR", "AVG_SNOWTELCO_PRICE_EUR", "COMPETITOR_OFFER_TYPE", "COMPETITOR_OPERATOR"]
+  },
+  "SV_SALES.vq_public_procedures": {
+    "original": "Through which public procurement procedures did we win public contracts in 2025?",
+    "question": "How many public contracts did we win in 2025 through each public procurement procedure?",
+    "required": ["WON_DEALS", "PUBLIC_PROCEDURE"]
+  },
+  "SV_SALES.vq_renewal_risk": {
+    "original": "How many business accounts renew within six months, and how many of them are at high risk?",
+    "question": "How many business accounts renew within six months, and how many of those renewals are at high risk, by account-plan segment and renewal risk?",
+    "required": ["RENEWALS_WITHIN_6M", "HIGH_RISK_RENEWALS", "PLAN_SEGMENT", "RENEWAL_RISK"]
+  },
+  "SV_SALES.vq_rewards_2025": {
+    "original": "Which rewards did members redeem their points for in 2025, and what were they worth?",
+    "question": "In 2025, how many point redemptions were there for each reward, and what were they worth in euros?",
+    "required": ["REDEMPTIONS", "REDEMPTION_VALUE_EUR", "MOVEMENT_REASON"]
+  },
+  "SV_SALES.vq_win_rate_by_segment": {
+    "original": "What was the new-business win rate by segment in 2025?",
+    "question": "What was the win rate of new-customer deals by deal segment in 2025?",
+    "required": ["WIN_RATE", "DEAL_SEGMENT"]
+  }
+}

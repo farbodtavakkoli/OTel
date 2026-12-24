@@ -1,0 +1,10 @@
+# Model runs: predictions and scores, one folder per run
+runs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# OS
+.DS_Store

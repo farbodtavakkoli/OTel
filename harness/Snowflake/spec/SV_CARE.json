@@ -1,0 +1,112 @@
+{
+  "SV_CARE.vq_absenteeism_turnover": {
+    "original": "What were absenteeism and the turnover of permanent agents in 2025 at SnowTelco and at the outsourcer?",
+    "question": "In 2025, what were the absenteeism rate of the assistant agents and the turnover rate of the permanent assistant agents, at SnowTelco and at the outsourcer?",
+    "required": ["AGENT_EMPLOYER", "ABSENTEEISM_RATE", "TURNOVER_RATE"]
+  },
+  "SV_CARE.vq_agents_next_two_weeks": {
+    "original": "How many calls and agent-hours does each helpline queue need over the next two weeks?",
+    "question": "In the staffing forecast for the next two weeks, how many agent-hours, and how many agents at the peak, does each helpline queue need?",
+    "required": ["AGENT_HOURS_NEEDED", "PEAK_AGENTS_NEEDED", "QUEUE_NAME"]
+  },
+  "SV_CARE.vq_ai_case_by_class": {
+    "original": "Which of our 2025 contact-centre contacts could an AI agent resolve, and what would AI save at 30%, 45% and 60% of them?",
+    "question": "For the contact-centre contacts of 2025, how many were there in each automation class, and what would an AI agent save if it resolved 30%, 45% or 60% of them?",
+    "required": ["AUTOMATION_CONTACTS", "SAVING_30PCT_EUR", "SAVING_45PCT_EUR", "SAVING_60PCT_EUR", "AUTOMATION_CLASS"]
+  },
+  "SV_CARE.vq_blackout_day": {
+    "original": "How did each helpline queue cope on the day of the blackout, 28 April 2025?",
+    "question": "On the day of the blackout, 28 April 2025, how many calls did each helpline queue receive and answer, and what was its abandonment rate?",
+    "required": ["OFFERED_CALLS", "ANSWERED_CALLS", "ABANDONMENT_RATE", "QUEUE_NAME"]
+  },
+  "SV_CARE.vq_callbacks_on_time": {
+    "original": "Do we make callbacks within the two working days the law requires?",
+    "question": "Each quarter, how many callbacks did we make, and what share of them did we make within the two working days the law requires?",
+    "required": ["CALLBACKS_MADE", "CALLBACKS_ON_TIME_RATE", "QUARTER"]
+  },
+  "SV_CARE.vq_care_cost_by_employer": {
+    "original": "What did the contact centre cost each quarter of 2025, by employer, and how much was each contact handled?",
+    "question": "What did the contact centre cost each quarter of 2025, by employer, and what was the cost per handled contact?",
+    "required": ["CARE_COST_EUR", "COST_PER_HANDLED_CONTACT", "QUARTER", "EMPLOYER"]
+  },
+  "SV_CARE.vq_complaints_by_subject": {
+    "original": "How many written complaints did we receive in 2025 by subject, and how many did we answer within 15 working days?",
+    "question": "How many written complaints did we receive in 2025 by subject, and what share of them did we answer within 15 working days?",
+    "required": ["COMPLAINT_COUNT", "ON_TIME_REPLY_RATE", "COMPLAINT_SUBJECT"]
+  },
+  "SV_CARE.vq_contacts_by_channel": {
+    "original": "How many customer contacts did we have in each channel per quarter?",
+    "question": "How many customer contacts did we have in each channel per quarter?",
+    "required": ["CONTACT_COUNT", "QUARTER", "CHANNEL"]
+  },
+  "SV_CARE.vq_contacts_by_journey": {
+    "original": "How many contacts did each customer journey bring in 2025, and what share was resolved at first contact?",
+    "question": "How many contacts did each customer journey bring in 2025, and what share was resolved at first contact?",
+    "required": ["CONTACT_COUNT", "FIRST_CONTACT_RESOLUTION_RATE", "JOURNEY"]
+  },
+  "SV_CARE.vq_fcr_by_queue": {
+    "original": "What was first-contact resolution by queue in 2025?",
+    "question": "What was the first-contact resolution rate of the contacts handled by an agent in 2025, by queue?",
+    "required": ["FIRST_CONTACT_RESOLUTION_RATE", "QUEUE_NAME"]
+  },
+  "SV_CARE.vq_forecast_accuracy": {
+    "original": "How accurate was the helpline call forecast in its test, by queue, against a simple baseline?",
+    "question": "In the test of the helpline call forecast, what were the error rates of the forecast and of a simple baseline, by queue?",
+    "required": ["FORECAST_ERROR_RATE", "BASELINE_ERROR_RATE", "QUEUE_NAME"]
+  },
+  "SV_CARE.vq_headcount_now": {
+    "original": "How many agents and supervisors do we have now at each employer, and how many agents per supervisor?",
+    "question": "In November 2026, how many agents and supervisors did we have at each employer, and how many agents per supervisor?",
+    "required": ["AGENT_HEADCOUNT", "SUPERVISOR_HEADCOUNT", "AGENTS_PER_SUPERVISOR", "AGENT_EMPLOYER"]
+  },
+  "SV_CARE.vq_kristin_tickets": {
+    "original": "How many trouble tickets did storm Kristin cause, and how long did service take to come back?",
+    "question": "How many trouble tickets did storm Kristin cause, by ticket impact, and how many hours on average did service take to come back?",
+    "required": ["TICKET_COUNT", "AVG_HOURS_TO_RESTORE", "TICKET_IMPACT"]
+  },
+  "SV_CARE.vq_open_tickets_by_age": {
+    "original": "How many trouble tickets were still open at the end of February 2026, and how old were they?",
+    "question": "How many trouble tickets were still open at the end of February 2026, by age band?",
+    "required": ["OPEN_TICKETS", "BACKLOG_AGE_BAND"]
+  },
+  "SV_CARE.vq_outsourcer_cost": {
+    "original": "What did Atalaia Contact invoice us each quarter, and at what price per hour?",
+    "question": "How much, net, did Atalaia Contact invoice us each quarter, and at what average price per hour?",
+    "required": ["INVOICED_NET", "AVERAGE_HOURLY_RATE", "QUARTER"]
+  },
+  "SV_CARE.vq_roaming_alerts": {
+    "original": "How many EU fair-use roaming alerts and permanent-roaming warnings did we send each quarter?",
+    "question": "How many EU fair-use roaming alerts and permanent-roaming warnings did we send each quarter?",
+    "required": ["FAIR_USE_ALERTS", "PERMANENT_ROAMING_WARNINGS", "QUARTER"]
+  },
+  "SV_CARE.vq_rule_breakdown": {
+    "original": "What are the conditions and actions of the 60-second waiting rule?",
+    "question": "What are the condition and action statements of the 60-second waiting rule (CC-ESPERA-60S), with each statement's kind, sequence and text?",
+    "required": ["STATEMENT_KIND", "STATEMENT_SEQUENCE", "STATEMENT_TEXT"]
+  },
+  "SV_CARE.vq_service_level_by_queue": {
+    "original": "What share of helpline calls was answered within 60 seconds in 2025, by queue?",
+    "question": "What share of helpline calls was answered within 60 seconds in 2025, by queue?",
+    "required": ["SERVICE_LEVEL_60S", "QUEUE_NAME"]
+  },
+  "SV_CARE.vq_service_level_normal_vs_event_days": {
+    "original": "How did the helpline service level on storm, fire and blackout days compare with normal days in 2025?",
+    "question": "In 2025, what was the helpline's 60-second service level on event days (storms, fires and the blackout) and on normal days?",
+    "required": ["SERVICE_LEVEL_60S", "IS_EVENT_DAY"]
+  },
+  "SV_CARE.vq_staffing_gap": {
+    "original": "Where did the roster fall short of the agents the forecast needed, and how did those half-hours go?",
+    "question": "In the staffing test, by queue, how many half-hours were short-staffed against the forecast, how many agent-hours short were they, and what 60-second service level did the forecast expect?",
+    "required": ["SHORT_STAFFED_HALF_HOURS", "AGENT_HOURS_SHORT", "FORECAST_SERVICE_LEVEL_60S", "QUEUE_NAME"]
+  },
+  "SV_CARE.vq_telemarketing_campaigns": {
+    "original": "Which telemarketing campaigns had the best response rate?",
+    "question": "What was the response rate of each telemarketing campaign?",
+    "required": ["TELEMARKETING_RESPONSE_RATE", "CAMPAIGN_NAME"]
+  },
+  "SV_CARE.vq_tickets_by_reason": {
+    "original": "How many trouble tickets were opened in 2025 by reason, and how fast was service restored?",
+    "question": "How many trouble tickets were opened in 2025 by reason, and how many hours on average did service take to be restored?",
+    "required": ["TICKET_COUNT", "AVG_HOURS_TO_RESTORE", "TICKET_REASON"]
+  }
+}

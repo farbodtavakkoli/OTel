@@ -1,0 +1,87 @@
+{
+  "SV_REVENUE.vq_billing_completeness": {
+    "original": "How much roaming and extra usage did we rate in 2025, how much was billed, and how much leaked?",
+    "question": "In 2025, for each kind of charge rated outside the plan (roaming and extra usage), how much was rated for postpaid customers, how much of it was billed, and how much revenue leaked?",
+    "required": ["POSTPAID_RATED_AMOUNT", "BILLED_RATED_AMOUNT", "REVENUE_LEAKAGE_AMOUNT", "CHARGE_KIND"]
+  },
+  "SV_REVENUE.vq_bills_by_payment_method": {
+    "original": "How were the bills that fell due in 2025 paid, by payment method, and what share was paid on time?",
+    "question": "How many bills fell due in 2025 for each payment method, and what share of them was paid on time?",
+    "required": ["BILLS_DUE", "ON_TIME_PAYMENT_RATE", "PAYMENT_METHOD"]
+  },
+  "SV_REVENUE.vq_bundle_arpu": {
+    "original": "What was the ARPU of 2P, 3P and 4P/5P bundles in 2025?",
+    "question": "What was the ARPU of each bundle class (2P, 3P and 4P/5P) in 2025? Leave out offerings that are not bundles.",
+    "required": ["ARPU_EUR", "BUNDLE_CLASS"]
+  },
+  "SV_REVENUE.vq_collections_early_warning": {
+    "original": "Which open bills are most at risk of dunning, and what do we propose?",
+    "question": "For each treatment we propose for the open bills scored for dunning risk, how many bills are there, how much do they amount to, and how much of that is at risk of dunning?",
+    "required": ["OPEN_BILLS_SCORED", "OPEN_BILLS_AMOUNT", "DUNNING_RISK_AMOUNT", "RISK_TREATMENT"]
+  },
+  "SV_REVENUE.vq_collections_model_quality": {
+    "original": "How much better than the credit rating does the collections model find the bills that go to dunning?",
+    "question": "What are the AUCs of the collections model and of the credit-rating rule at finding the bills that go to dunning?",
+    "required": ["COLLECTIONS_MODEL_AUC", "COLLECTIONS_RULE_AUC"]
+  },
+  "SV_REVENUE.vq_dunning_by_month": {
+    "original": "How many dunning cases opened, services were suspended and debts were written off each month of 2025?",
+    "question": "How many dunning cases opened, services were suspended and debts were written off each month of 2025?",
+    "required": ["DUNNING_CASES_OPENED", "SERVICE_SUSPENSIONS", "WRITE_OFFS", "MONTH_LABEL"]
+  },
+  "SV_REVENUE.vq_kristin_credits": {
+    "original": "How much did we credit customers for the outages of storm Kristin, by month?",
+    "question": "How much did we credit customers on bill lines whose description mentions storm Kristin, by month?",
+    "required": ["CREDITS", "MONTH_LABEL"]
+  },
+  "SV_REVENUE.vq_late_roaming": {
+    "original": "How much roaming was billed after its month of use, by month billed in 2026?",
+    "question": "How much roaming was billed after its month of use, in each month billed in 2026?",
+    "required": ["PRIOR_PERIOD_ROAMING", "MONTH_LABEL"]
+  },
+  "SV_REVENUE.vq_lifetime_value_by_segment": {
+    "original": "What is the revenue lifetime value of a customer in each segment, based on 2025?",
+    "question": "What is the revenue lifetime value of a customer in each segment, based on 2025?",
+    "required": ["REVENUE_LIFETIME_VALUE", "SEGMENT"]
+  },
+  "SV_REVENUE.vq_ra_controls": {
+    "original": "How well do our revenue assurance controls find the known defects, and what did they find?",
+    "question": "For each revenue assurance control, how many findings did it make, and what were its precision and recall against the known defects?",
+    "required": ["RA_FINDINGS_TOTAL", "RA_PRECISION", "RA_RECALL", "RA_CONTROL"]
+  },
+  "SV_REVENUE.vq_rated_by_outcome": {
+    "original": "What happened to the charges we rated outside the plan in 2026, by billing outcome?",
+    "question": "How many charges rated outside the plan in 2026, and for what amount, ended in each billing outcome?",
+    "required": ["RATED_CHARGE_COUNT", "RATED_AMOUNT", "BILLING_OUTCOME"]
+  },
+  "SV_REVENUE.vq_revenue_bridge": {
+    "original": "Break monthly revenue down into fees, activation, roaming, data packs, discounts, credits and prepaid top-ups",
+    "question": "For each month, how much revenue came from recurring fees, activation fees, roaming, data packs and prepaid top-ups, and how much was given back in discounts and in credits?",
+    "required": ["RECURRING_REVENUE", "ACTIVATION_FEE_REVENUE", "ROAMING_REVENUE", "DATA_PACK_REVENUE", "PREPAID_REVENUE", "DISCOUNTS", "CREDITS", "MONTH_LABEL"]
+  },
+  "SV_REVENUE.vq_revenue_by_offering": {
+    "original": "What were net billed revenue and ARPU by offering in December 2025?",
+    "question": "What were net billed revenue and ARPU by offering in December 2025? Leave out revenue with no offering.",
+    "required": ["NET_BILLED_REVENUE", "ARPU_EUR", "OFFERING"]
+  },
+  "SV_REVENUE.vq_roaming_by_country": {
+    "original": "Which countries brought the most roaming revenue in 2025?",
+    "question": "How much roaming revenue did each country bring in 2025? Leave out revenue with no roaming country.",
+    "required": ["ROAMING_REVENUE", "ROAMING_COUNTRY"]
+  },
+  "SV_REVENUE.vq_roaming_gap": {
+    "original": "How many roaming days outside the EU has the network seen that are not rated yet, each month of 2026?",
+    "question": "How many roaming days outside the EU has the network seen that are not rated yet, each month of 2026?",
+    "required": ["ROAMING_GAP_LINES", "MONTH_LABEL"]
+  },
+  "SV_REVENUE.vq_top_business_accounts": {
+    "original": "Which business accounts brought the most revenue in 2025?",
+    "question": "Which named business accounts brought the most revenue in 2025? Give each account's name and customer number.",
+    "required": ["ACCOUNT_REVENUE", "ACCOUNT_NAME", "CUSTOMER_NUMBER"]
+  },
+  "SV_REVENUE.vq_topups_by_channel": {
+    "original": "How much prepaid top-up revenue came through each channel per month?",
+    "question": "How much prepaid top-up revenue came through each top-up channel, each month?",
+    "required": ["PREPAID_REVENUE", "MONTH_LABEL", "TOPUP_CHANNEL"]
+  }
+}

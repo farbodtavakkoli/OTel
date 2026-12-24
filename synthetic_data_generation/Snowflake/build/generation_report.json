@@ -1,0 +1,4249 @@
+{
+  "source": {
+    "statements": 18403,
+    "create_table": 3204,
+    "distinct_tables": 3151,
+    "primary_keys": 2347,
+    "foreign_keys": 5141,
+    "table_comments": 1833,
+    "column_comments": 2645
+  },
+  "target": {
+    "tables": 2726,
+    "tables_by_schema": {
+      "COMMON": 1389,
+      "CUSTOMER": 96,
+      "ENGAGED_PARTY": 386,
+      "ENTERPRISE": 46,
+      "MARKET_SALES": 191,
+      "PRODUCT": 160,
+      "RESOURCE": 309,
+      "SERVICE": 149
+    },
+    "tables_by_kind": {
+      "DERIVED_ASSOCIATION": 13,
+      "ASSOCIATION": 842,
+      "CLASS": 1871
+    },
+    "columns": 16506,
+    "foreign_keys": 4518,
+    "inheritance_foreign_keys": 1281,
+    "hierarchy_roots_with_sequence_default": 598,
+    "views": 2726,
+    "tables_with_definition": 1704,
+    "columns_with_definition": 3052
+  },
+  "domain_assignment_methods": {
+    "abe": 563,
+    "override": 2,
+    "graph": 2055,
+    "default": 92,
+    "keyword": 14
+  },
+  "tables_on_default_domain": [
+    "COMMON.ABSOLUTE_LOCAL_ORIENTATION",
+    "COMMON.ALARM_SEVERITY_ASSIGNMENT",
+    "COMMON.ASSURANCE_CAPABILITY_SPECIFICATION",
+    "COMMON.ATOMIC_COMP_PROD_CORRELATION_CHARACTERISTIC",
+    "COMMON.BILLING_CAPABILITY_SPECIFICATION",
+    "COMMON.CHANGE_REQUEST_SPECIFICATION",
+    "COMMON.CHARGING_CAPABILITY_SPECIFICATION",
+    "COMMON.COMPOSITE_COMP_PROD_CORRELATION_CHARACTERISTIC",
+    "COMMON.COMPOSITE_COMP_PROD_CORRELATION_CHARACTERISTIC_COMPRISED_OF",
+    "COMMON.COMPOUND_INTERNAL_LOCATION",
+    "COMMON.COMP_PROD_CORRELATION_CHARACTERISTIC",
+    "COMMON.COMP_PROD_COR_CHARACTERISTIC_VALUE",
+    "COMMON.CURVE",
+    "COMMON.ENTITY_SPECIFICATION_ACTION",
+    "COMMON.ENTITY_SPECIFICATION_ACTION_WORKFLOW",
+    "COMMON.ENTITY_SPECIFICATION_FURTHER_DESCRIBED_BY_EXTERNAL_SYSTEM_CAPABILITY",
+    "COMMON.ENTITY_SPECIFICATION_FURTHER_DESCRIBERD_BY_ACTION",
+    "COMMON.EVENT_EMIT_DETAILS",
+    "COMMON.EXTERNAL_SYSTEM_CAPABILITY",
+    "COMMON.FULFILMENT_CAPABILITY_SPECIFICATION",
+    "COMMON.GEOMETRY",
+    "COMMON.GEOMETRY_COLLECTION",
+    "COMMON.INTENT_REPORT1",
+    "COMMON.ITU_ARC_STATE_AND_STATUS_LIST",
+    "COMMON.ITU_STATE_AND_STATUS_LIST",
+    "COMMON.LAYER_RATE",
+    "COMMON.LINE",
+    "COMMON.LINEAR_RING",
+    "COMMON.LINE_STRING",
+    "COMMON.LINE_STRING_IS_MADE_UP_OF",
+    "COMMON.LINE_SYMBOLOGY",
+    "COMMON.LOCAL_GEOMETRY",
+    "COMMON.LOCAL_LINE_STRING",
+    "COMMON.LOCAL_POINT",
+    "COMMON.LOCAL_POLYGON",
+    "COMMON.LOW_COST_MOBILE_OFFER",
+    "COMMON.LOW_COST_OFFER_MIGRATION",
+    "COMMON.METRIC_DEFINITION_CATEGORIZED_BY",
+    "COMMON.METRIC_DEFINITION_CATEGORY",
+    "COMMON.METRIC_DEFINITION_DEFINED_FOR",
+    "COMMON.METRIC_DEFINITION_DIMENSION_USE",
+    "COMMON.METRIC_DEFINITION_HIERARCHY",
+    "COMMON.METRIC_DEFINITION_HIERARCHY_MEMBER",
+    "COMMON.METRIC_DEFINITION_RELATIONSHIP",
+    "COMMON.METRIC_DEFINITION_USES_DIMENSION",
+    "COMMON.METRIC_DEF_DIM_VALUE_USE",
+    "COMMON.METRIC_DIMENSION",
+    "COMMON.METRIC_DIMENSION_VALUE",
+    "COMMON.MET_DEF_BUSINESS_VALUE",
+    "COMMON.MET_DEF_DESC_EXTENSION",
+    "COMMON.MTOSI_ALARM_ATTRIBUTES",
+    "COMMON.MULMTI_LINE_STRING_IS_MADE_UP_OF",
+    "COMMON.MULTI_CURVE",
+    "COMMON.MULTI_LINE_STRING",
+    "COMMON.MULTI_POINT",
+    "COMMON.MULTI_POINT_IS_MADE_UP_OF",
+    "COMMON.MULTI_POLYGON",
+    "COMMON.MULTI_POLYGON_IS_MADE_UP_OF",
+    "COMMON.MULTI_ROUTE_MANAGEMENT",
+    "COMMON.MULTI_SURFACE",
+    "COMMON.POINT",
+    "COMMON.POINT_SYMBOLOGY",
+    "COMMON.POLICY_CAPABILITY_SPECIFICATION",
+    "COMMON.POLYGON",
+    "COMMON.POLYGON_IS_MADE_UP_OF",
+    "COMMON.PREMIUM_MOBILE_OFFER",
+    "COMMON.PROD_OFFERING_AVAILABLE_IN",
+    "COMMON.PROD_SPEC_MADE_AVAILABLE_AS",
+    "COMMON.QUADRUPLE_PLAY_MOBILE_INTERNET_FIXED_LINE_TV_OFFER",
+    "COMMON.QUAD_PLAY_OFFER_MERGE",
+    "COMMON.REPORTSOE",
+    "COMMON.ROOT_ENTITY_EXISTS_AS",
+    "COMMON.ROOT_ENTITY_GROUP",
+    "COMMON.ROOT_ENTITY_GROUP_CHOICE",
+    "COMMON.ROOT_ENTITY_GROUP_COMPRISED_OF",
+    "COMMON.ROOT_ENTITY_GROUP_MEMBER",
+    "COMMON.ROOT_ENTITY_GROUP_MEMBER_EXPRESSION",
+    "COMMON.ROOT_ENTITY_GROUP_REFERENCES",
+    "COMMON.ROOT_ENTITY_GROUP_RELATIONSHIP",
+    "COMMON.ROOT_ENTITY_GROUP_RELATIONSHIP_REFERENCED_BY",
+    "COMMON.SPATIAL_REFERENCE_SYSTEM",
+    "COMMON.STANDARD_MOBILE_OFFER",
+    "COMMON.STANDARD_MOBILE_OFFER_MIGRATION",
+    "COMMON.STATISTICAL_ENTITY",
+    "COMMON.SURFACE",
+    "COMMON.SURFACE_SYMBOLOGY",
+    "COMMON.SYMBOLOGY",
+    "COMMON.TRAFFIC_MAPPING_TABLE",
+    "COMMON.TRAFFIC_MAPPING_TABLE_ROW",
+    "COMMON.TRANSMISSION_PARAMETER_LIST",
+    "COMMON.TRIPLE_PLAY_INTERNET_FIXED_LINE_TV_OFFER",
+    "COMMON.Y_ASSURANCE_MANAGEMENT"
+  ],
+  "excluded": {
+    "by_kind": {
+      "NOISE": 132,
+      "ABE": 159,
+      "EMPTY_CLASS": 150
+    },
+    "by_reason": {
+      "EA diagram link": 3,
+      "sample instance or versioned example": 17,
+      "numeric or bracketed diagram id": 9,
+      "SID ABE package, kept as metadata only": 159,
+      "example from a SID figure": 9,
+      "no attributes, no relationships and no ABE membership": 150,
+      "UML instance specification (object : Class)": 14,
+      "code-named diagram object": 42,
+      "SID figure or collaboration artifact": 38
+    },
+    "objects": [
+      {
+        "ea_name": "$diagram://{9bd54888-e693-4eb0-90cc-56e5b8ef02c5}",
+        "kind": "NOISE",
+        "reason": "EA diagram link",
+        "original_name": "$diagram://{9bd54888-e693-4eb0-90cc-56e5b8ef02c5}",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "$diagram://{a74136cf-1ee4-4134-8f05-4f7ab610e097}",
+        "kind": "NOISE",
+        "reason": "EA diagram link",
+        "original_name": "$diagram://{a74136cf-1ee4-4134-8f05-4f7ab610e097}",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "$diagram:marketSalesDomain",
+        "kind": "NOISE",
+        "reason": "EA diagram link",
+        "original_name": "$diagram:marketSalesDomain",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "04.02",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "04.02",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "04.23",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "04.23",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "1",
+        "kind": "NOISE",
+        "reason": "numeric or bracketed diagram id",
+        "original_name": "1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "1qcosvariable",
+        "kind": "NOISE",
+        "reason": "numeric or bracketed diagram id",
+        "original_name": "1qCoSVariable",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "2",
+        "kind": "NOISE",
+        "reason": "numeric or bracketed diagram id",
+        "original_name": "2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "3",
+        "kind": "NOISE",
+        "reason": "numeric or bracketed diagram id",
+        "original_name": "3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "A_metricCapabilityAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "A_metricCapabilityAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "A_unmapped_parkinglotAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "A_unmapped_parkinglotAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "Abc.exe",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "Abc.exe",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Abc.exe1",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "Abc.exe1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Account(example)",
+        "kind": "NOISE",
+        "reason": "example from a SID figure",
+        "original_name": "Account(example)",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "AccountAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "AccountAbe",
+        "abe_domain_members": 6
+      },
+      {
+        "ea_name": "Acme_os_1.0",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "Acme_os_1.0",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Acme_os_2.1",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "Acme_os_2.1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Acme_os_2.1.1",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "Acme_os_2.1.1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Acme_os_2.1Instance",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "Acme_os_2.1Instance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Acme_os_2.3",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "Acme_os_2.3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Actionplanning",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Actionplanning",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "ActivityAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ActivityAbe",
+        "abe_domain_members": 14
+      },
+      {
+        "ea_name": "Advancing",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Advancing",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "AgreementAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "AgreementAbe",
+        "abe_domain_members": 7
+      },
+      {
+        "ea_name": "AnomalyAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "AnomalyAbe",
+        "abe_domain_members": 28
+      },
+      {
+        "ea_name": "AppliedBusinessPartnerBillingRateAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "AppliedBusinessPartnerBillingRateAbe",
+        "abe_domain_members": 14
+      },
+      {
+        "ea_name": "AppliedCustomerBillingRateAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "AppliedCustomerBillingRateAbe",
+        "abe_domain_members": 17
+      },
+      {
+        "ea_name": "Assessment",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Assessment",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Bank(example)",
+        "kind": "NOISE",
+        "reason": "example from a SID figure",
+        "original_name": "Bank(example)",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Bankcustomer(example)",
+        "kind": "NOISE",
+        "reason": "example from a SID figure",
+        "original_name": "Bankcustomer(example)",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "BaseTypesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "BaseTypesAbe",
+        "abe_domain_members": 13
+      },
+      {
+        "ea_name": "BusinessInteractionAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "BusinessInteractionAbe",
+        "abe_domain_members": 20
+      },
+      {
+        "ea_name": "BusinessPartnerAccountAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "BusinessPartnerAccountAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "BusinessPartnerBillAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "BusinessPartnerBillAbe",
+        "abe_domain_members": 9
+      },
+      {
+        "ea_name": "BusinessPartnerDomain:BusinessPartnerDomain",
+        "kind": "NOISE",
+        "reason": "UML instance specification (object : Class)",
+        "original_name": "BusinessPartnerDomain:BusinessPartnerDomain",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "BusinessPartnerPartyRolesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "BusinessPartnerPartyRolesAbe",
+        "abe_domain_members": 3
+      },
+      {
+        "ea_name": "BusinessPartnerProductOrderAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "BusinessPartnerProductOrderAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "C1",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "C1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "C2",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "C2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "C21",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "C21",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "C22",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "C22",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "C23",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "C23",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "C24",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "C24",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "C3",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "C3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "CalendarAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "CalendarAbe",
+        "abe_domain_members": 27
+      },
+      {
+        "ea_name": "Calltype:Usagespeccharacteristic",
+        "kind": "NOISE",
+        "reason": "UML instance specification (object : Class)",
+        "original_name": "Calltype:Usagespeccharacteristic",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "CapacityAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "CapacityAbe",
+        "abe_domain_members": 7
+      },
+      {
+        "ea_name": "CatalogAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "CatalogAbe",
+        "abe_domain_members": 3
+      },
+      {
+        "ea_name": "Cause:Usagespeccharacteristic",
+        "kind": "NOISE",
+        "reason": "UML instance specification (object : Class)",
+        "original_name": "Cause:Usagespeccharacteristic",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "CharacteristicInstancesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "CharacteristicInstancesAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "Characteristicspecificationdescribescharacteristicvalueinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicspecificationdescribescharacteristicvalueinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicspecvalueinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicspecvalueinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicspecvalueinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicspecvalueinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicspecvalueinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicspecvalueinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicspecvalueinstance4",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicspecvalueinstance4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicspecvalueinstance5",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicspecvalueinstance5",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicspecvalueinstantiatedasinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicspecvalueinstantiatedasinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicspecvalueinstantiatedasinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicspecvalueinstantiatedasinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicspecvalueinstantiatedasinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicspecvalueinstantiatedasinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicspecvalueinstantiatedasinstance4",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicspecvalueinstantiatedasinstance4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicspecvalueinstantiatedasinstance5",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicspecvalueinstantiatedasinstance5",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicvalueinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicvalueinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicvalueinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicvalueinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicvalueinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicvalueinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicvalueinstance4",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicvalueinstance4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicvalueinstance5",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicvalueinstance5",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicvalueinstance6",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicvalueinstance6",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Characteristicvalueinstance7",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Characteristicvalueinstance7",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Checklist1",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Checklist1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Cl1",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Cl1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Cl11",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Cl11",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Cl2",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Cl2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Cl21",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Cl21",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Cl22",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Cl22",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Cl23",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Cl23",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "ClosedLoopAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ClosedLoopAbe",
+        "abe_domain_members": 12
+      },
+      {
+        "ea_name": "ClosedLoopGoalLifecycle",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "ClosedLoopGoalLifecycle",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Closure",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Closure",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "CommonDomain:patternsDomainLevel1",
+        "kind": "NOISE",
+        "reason": "UML instance specification (object : Class)",
+        "original_name": "CommonDomain:patternsDomainLevel1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "CommunicationInteractionAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "CommunicationInteractionAbe",
+        "abe_domain_members": 14
+      },
+      {
+        "ea_name": "CompetitorAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "CompetitorAbe",
+        "abe_domain_members": 7
+      },
+      {
+        "ea_name": "Compoundlocaladdress",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Compoundlocaladdress",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configspecconstraintmemberinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configspecconstraintmemberinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configspecconstraintmemberinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configspecconstraintmemberinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configspecconstraintmemberinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configspecconstraintmemberinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "ConfigurationAndProfilingAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ConfigurationAndProfilingAbe",
+        "abe_domain_members": 8
+      },
+      {
+        "ea_name": "Configurationdescribedbyinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationdescribedbyinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationdescribedbyinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationdescribedbyinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationdescribedbyinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationdescribedbyinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationdescribedbyinstance4",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationdescribedbyinstance4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationdescribedbyinstance5",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationdescribedbyinstance5",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationdescribedbyinstance6",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationdescribedbyinstance6",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationdescribedbyinstance7",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationdescribedbyinstance7",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationdescribedbyinstance8",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationdescribedbyinstance8",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationspecconstraintconsistsofinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationspecconstraintconsistsofinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationspecconstraintconsistsofinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationspecconstraintconsistsofinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationspecconstraintconsistsofinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationspecconstraintconsistsofinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationspecconstraintdeterminesinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationspecconstraintdeterminesinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationspecconstraintinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationspecconstraintinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationspecificationdefinedbyinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationspecificationdefinedbyinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationspecificationdefinedbyinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationspecificationdefinedbyinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationspecificationdefinedbyinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationspecificationdefinedbyinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationspecificationdefinedbyinstance4",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationspecificationdefinedbyinstance4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationspecificationdescribesinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationspecificationdescribesinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationspecificationdescribesinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationspecificationdescribesinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationspecificationdescribesinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationspecificationdescribesinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationspecificationdescribesinstance4",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationspecificationdescribesinstance4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Configurationspecificationfurtherdefinedbyinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Configurationspecificationfurtherdefinedbyinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Connectionterminationpointinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Connectionterminationpointinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Continuousimprovement",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Continuousimprovement",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Cr1",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Cr1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Cr2_cpu1:cpu",
+        "kind": "NOISE",
+        "reason": "UML instance specification (object : Class)",
+        "original_name": "Cr2_cpu1:cpu",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "CustomerBillAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "CustomerBillAbe",
+        "abe_domain_members": 1
+      },
+      {
+        "ea_name": "CustomerBillCollectionAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "CustomerBillCollectionAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "CustomerBillingAccountAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "CustomerBillingAccountAbe",
+        "abe_domain_members": 6
+      },
+      {
+        "ea_name": "CustomerBillingInquiryAndDisputeAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "CustomerBillingInquiryAndDisputeAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "CustomerInteractionAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "CustomerInteractionAbe",
+        "abe_domain_members": 4
+      },
+      {
+        "ea_name": "CustomerPartyRolesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "CustomerPartyRolesAbe",
+        "abe_domain_members": 3
+      },
+      {
+        "ea_name": "CustomerProblemAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "CustomerProblemAbe",
+        "abe_domain_members": 5
+      },
+      {
+        "ea_name": "CustomerProductOrderAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "CustomerProductOrderAbe",
+        "abe_domain_members": 8
+      },
+      {
+        "ea_name": "CustomerServiceLevelAgreementAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "CustomerServiceLevelAgreementAbe",
+        "abe_domain_members": 1
+      },
+      {
+        "ea_name": "CustomerStatisticAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "CustomerStatisticAbe",
+        "abe_domain_members": 1
+      },
+      {
+        "ea_name": "Datetimemsec",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Datetimemsec",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Datetimeusec",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Datetimeusec",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Destinationaddress:Usagespeccharacteristic",
+        "kind": "NOISE",
+        "reason": "UML instance specification (object : Class)",
+        "original_name": "Destinationaddress:Usagespeccharacteristic",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "DevelopNow?",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "DevelopNow?",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "DevelopmentStatus",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "DevelopmentStatus",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Device1OfTypeRtr123",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Device1OfTypeRtr123",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "DigitalIdentityAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "DigitalIdentityAbe",
+        "abe_domain_members": 14
+      },
+      {
+        "ea_name": "Draft",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Draft",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Duration:Usagespeccharacteristic",
+        "kind": "NOISE",
+        "reason": "UML instance specification (object : Class)",
+        "original_name": "Duration:Usagespeccharacteristic",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Emerging",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Emerging",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "EnterpriseEffectivenessAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "EnterpriseEffectivenessAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "EnterprisePartyRolesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "EnterprisePartyRolesAbe",
+        "abe_domain_members": 5
+      },
+      {
+        "ea_name": "EnterpriseRiskAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "EnterpriseRiskAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "Entityspeccharuseenumeratedbyinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharuseenumeratedbyinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharuseenumeratedbyinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharuseenumeratedbyinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharuseenumeratedbyinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharuseenumeratedbyinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharuseenumeratedbyinstance4",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharuseenumeratedbyinstance4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharuseenumeratedbyinstance5",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharuseenumeratedbyinstance5",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharuseinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharuseinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharuseinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharuseinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharuseinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharuseinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharuseinstance4",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharuseinstance4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharuseinstance5",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharuseinstance5",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharvaluedefinedbyinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharvaluedefinedbyinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharvaluedefinedbyinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharvaluedefinedbyinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharvaluedefinedbyinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharvaluedefinedbyinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharvaluedefinedbyinstance4",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharvaluedefinedbyinstance4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharvaluedefinedbyinstance5",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharvaluedefinedbyinstance5",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharvalueuseemployedasinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharvalueuseemployedasinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharvalueuseemployedasinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharvalueuseemployedasinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharvalueuseinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharvalueuseinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharvalueuseinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharvalueuseinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharvalueuseinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharvalueuseinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharvalueuseinstance4",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharvalueuseinstance4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Entityspeccharvalueuseinstance5",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Entityspeccharvalueuseinstance5",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Executiveoversight",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Executiveoversight",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureEi.04",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureEi.04",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureEi.12",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureEi.12",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigurePr.02I01",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigurePr.02I01",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.01a-i01.1",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.01a-i01.1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.01a-i01.2",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.01a-i01.2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.01a.i01.1",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.01a.i01.1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.01a.i01.2",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.01a.i01.2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.01b.i01.1",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.01b.i01.1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.01b.i01.2",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.01b.i01.2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.01b.i02.1",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.01b.i02.1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.01b.i02.2",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.01b.i02.2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.01b.i03.1",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.01b.i03.1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.01b.i03.2",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.01b.i03.2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.01b.i04",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.01b.i04",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.01b.i04.1",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.01b.i04.1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.01b.i05.1",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.01b.i05.1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.01b.i05.2",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.01b.i05.2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.01b.i06.2",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.01b.i06.2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.27-CharacteristicSpecInstance-Example1_collaboration",
+        "kind": "NOISE",
+        "reason": "example from a SID figure",
+        "original_name": "FigureR.27-CharacteristicSpecInstance-Example1_collaboration",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.28",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.28",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.28-CharacteristicSpecInstance-Example2_collaboration",
+        "kind": "NOISE",
+        "reason": "example from a SID figure",
+        "original_name": "FigureR.28-CharacteristicSpecInstance-Example2_collaboration",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.29",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.29",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.32",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.32",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.33",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.33",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.34",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.34",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.36",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.36",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureR.37",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureR.37",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureWfm.14-i01",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureWfm.14-i01",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureWfm.14-i02",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureWfm.14-i02",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureWfm.14-i03",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureWfm.14-i03",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureWfm.14-i04",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureWfm.14-i04",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FigureWfm.14-i05",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "FigureWfm.14-i05",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Final",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Final",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FinanceAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "FinanceAbe",
+        "abe_domain_members": 1
+      },
+      {
+        "ea_name": "FlashDisk1",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "FlashDisk1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "FunctionalView",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "FunctionalView",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "GoalAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "GoalAbe",
+        "abe_domain_members": 13
+      },
+      {
+        "ea_name": "Hascompoundresourcesinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Hascompoundresourcesinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Hascompoundresourcesinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Hascompoundresourcesinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Http://www.amazon.com",
+        "kind": "NOISE",
+        "reason": "UML instance specification (object : Class)",
+        "original_name": "Http://www.amazon.com",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "IllustrationPr.42I01",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "IllustrationPr.42I01",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "IllustrationPr.42I02",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "IllustrationPr.42I02",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Imageasset",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Imageasset",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Implementation",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Implementation",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Initiating",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Initiating",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "IntentAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "IntentAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "IntentExample1",
+        "kind": "NOISE",
+        "reason": "example from a SID figure",
+        "original_name": "IntentExample1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Ipaddr",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Ipaddr",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Ipv4addr",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Ipv4addr",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Ipv6addr",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Ipv6addr",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Leading",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Leading",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "ListOfElementsInPackageMarketSalesPartyRolesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ListOfElementsInPackageMarketSalesPartyRolesAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "LocationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "LocationAbe",
+        "abe_domain_members": 3
+      },
+      {
+        "ea_name": "Locations:Usagespeccharacteristic",
+        "kind": "NOISE",
+        "reason": "UML instance specification (object : Class)",
+        "original_name": "Locations:Usagespeccharacteristic",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Logicaldevicerolespec",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Logicaldevicerolespec",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "LoyaltyAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "LoyaltyAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "Macaddress",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Macaddress",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Market&SalesStrategyPlanAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "Market&SalesStrategyPlanAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "MarketSalesForecastAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "MarketSalesForecastAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "MarketSalesPartyRolesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "MarketSalesPartyRolesAbe",
+        "abe_domain_members": 15
+      },
+      {
+        "ea_name": "MarketSalesStatisticsAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "MarketSalesStatisticsAbe",
+        "abe_domain_members": 3
+      },
+      {
+        "ea_name": "MarketSegmentAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "MarketSegmentAbe",
+        "abe_domain_members": 7
+      },
+      {
+        "ea_name": "MarketingCampaignAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "MarketingCampaignAbe",
+        "abe_domain_members": 1
+      },
+      {
+        "ea_name": "MarketingPerformanceAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "MarketingPerformanceAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "MarketingView",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "MarketingView",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "MaturityModelAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "MaturityModelAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "MessageSize",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "MessageSize",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "MetricAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "MetricAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "Monitorandevaluate",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Monitorandevaluate",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Name(eample)",
+        "kind": "NOISE",
+        "reason": "example from a SID figure",
+        "original_name": "Name(eample)",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "NotFullyDeveloped",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "NotFullyDeveloped",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "OpenCypherNeo4jExample.png",
+        "kind": "NOISE",
+        "reason": "example from a SID figure",
+        "original_name": "OpenCypherNeo4jExample.png",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Originationaddress:Usagespeccharacteristic",
+        "kind": "NOISE",
+        "reason": "UML instance specification (object : Class)",
+        "original_name": "Originationaddress:Usagespeccharacteristic",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "PartyAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "PartyAbe",
+        "abe_domain_members": 18
+      },
+      {
+        "ea_name": "PartyBillCollectionAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "PartyBillCollectionAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "PartyInteractionAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "PartyInteractionAbe",
+        "abe_domain_members": 7
+      },
+      {
+        "ea_name": "PartyPaymentAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "PartyPaymentAbe",
+        "abe_domain_members": 4
+      },
+      {
+        "ea_name": "PartyPrivacyAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "PartyPrivacyAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "PartyProblemAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "PartyProblemAbe",
+        "abe_domain_members": 5
+      },
+      {
+        "ea_name": "PartyProductSpecificationAndOfferingAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "PartyProductSpecificationAndOfferingAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "PartyRevenue&SettlementAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "PartyRevenue&SettlementAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "PartyServiceLevelAgreementAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "PartyServiceLevelAgreementAbe",
+        "abe_domain_members": 1
+      },
+      {
+        "ea_name": "PartyStatisticAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "PartyStatisticAbe",
+        "abe_domain_members": 1
+      },
+      {
+        "ea_name": "PartyStrategy&PlanAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "PartyStrategy&PlanAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "Partyrolesoftwarelicensedetailsinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Partyrolesoftwarelicensedetailsinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Partyroleusesprocessesdetailsinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Partyroleusesprocessesdetailsinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "PerformanceAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "PerformanceAbe",
+        "abe_domain_members": 11
+      },
+      {
+        "ea_name": "Performing",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Performing",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "PermissionAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "PermissionAbe",
+        "abe_domain_members": 10
+      },
+      {
+        "ea_name": "PolicyAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "PolicyAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "Postimplementationreview",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Postimplementationreview",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Pr.05c-i01",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "Pr.05c-i01",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Pr1",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Pr1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Preliminary",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Preliminary",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Preparation",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Preparation",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "PriorityValueOf0",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "PriorityValueOf0",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "ProductAndOfferingInstanceAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ProductAndOfferingInstanceAbe",
+        "abe_domain_members": 6
+      },
+      {
+        "ea_name": "ProductCapacityAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ProductCapacityAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "ProductConfigurationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ProductConfigurationAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "ProductDomain:productDomain",
+        "kind": "NOISE",
+        "reason": "UML instance specification (object : Class)",
+        "original_name": "ProductDomain:productDomain",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "ProductOfferingSpecificationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ProductOfferingSpecificationAbe",
+        "abe_domain_members": 7
+      },
+      {
+        "ea_name": "ProductOrderAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ProductOrderAbe",
+        "abe_domain_members": 5
+      },
+      {
+        "ea_name": "ProductPartyRolesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ProductPartyRolesAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "ProductPerformanceAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ProductPerformanceAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "ProductSpecificationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ProductSpecificationAbe",
+        "abe_domain_members": 14
+      },
+      {
+        "ea_name": "ProductTestAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ProductTestAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "ProductUsageAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ProductUsageAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "ProjectAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ProjectAbe",
+        "abe_domain_members": 17
+      },
+      {
+        "ea_name": "R.01b.i06.1",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "R.01b.i06.1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Re1",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Re1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Re2",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Re2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Released",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Released",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Rer1",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Rer1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Rer2",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Rer2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "ResourceAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ResourceAbe",
+        "abe_domain_members": 6
+      },
+      {
+        "ea_name": "ResourceCapacityAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ResourceCapacityAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "ResourceConfigurationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ResourceConfigurationAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "ResourceDomain:resourceDomain",
+        "kind": "NOISE",
+        "reason": "UML instance specification (object : Class)",
+        "original_name": "ResourceDomain:resourceDomain",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "ResourceOrderAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ResourceOrderAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "ResourcePartyRolesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ResourcePartyRolesAbe",
+        "abe_domain_members": 3
+      },
+      {
+        "ea_name": "ResourcePerformanceAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ResourcePerformanceAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "ResourceSpecificationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ResourceSpecificationAbe",
+        "abe_domain_members": 11
+      },
+      {
+        "ea_name": "ResourceStrategy&PlanAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ResourceStrategy&PlanAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "ResourceTestAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ResourceTestAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "ResourceTopologyAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ResourceTopologyAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "ResourceTroubleAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ResourceTroubleAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "ResourceUsageAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ResourceUsageAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "Resourceconfigspecinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceconfigspecinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceconfigspecinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceconfigspecinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceconfigspecinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceconfigspecinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceconfigspecinstance4",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceconfigspecinstance4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceconfigspecinstance5",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceconfigspecinstance5",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceconfigurationdefinedbyinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceconfigurationdefinedbyinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceconfigurationdefinedbyinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceconfigurationdefinedbyinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceconfigurationdefinedbyinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceconfigurationdefinedbyinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceconfigurationdefinedbyinstance4",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceconfigurationdefinedbyinstance4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceconfigurationdefinedbyinstance5",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceconfigurationdefinedbyinstance5",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceconfigurationinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceconfigurationinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceconfigurationinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceconfigurationinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceconfigurationinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceconfigurationinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceconfigurationinstance4",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceconfigurationinstance4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceinstance2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceinstance2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceinstance3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceinstance3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceinstance4",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceinstance4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourceservesasinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourceservesasinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourcespecificationconfigurationdefinedbyinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourcespecificationconfigurationdefinedbyinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Resourcespecificationinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Resourcespecificationinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "RootBusinessEntitiesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "RootBusinessEntitiesAbe",
+        "abe_domain_members": 16
+      },
+      {
+        "ea_name": "Rovides",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Rovides",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Rtr123",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Rtr123",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Rtr123Os1.0",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "Rtr123Os1.0",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Rtr123Os2.1",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "Rtr123Os2.1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Rtr123Os2.1.1",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "Rtr123Os2.1.1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "S1",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "S1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "S2",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "S2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "S21",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "S21",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "S3",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "S3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "S4",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "S4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "S5",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "S5",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "S6",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "S6",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "S7",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "S7",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "S8",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "S8",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Sa1",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Sa1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Sa2",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Sa2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Sa3",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Sa3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Sa4",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Sa4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "SaleAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "SaleAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "SalesChannelAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "SalesChannelAbe",
+        "abe_domain_members": 1
+      },
+      {
+        "ea_name": "SalesCommissionAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "SalesCommissionAbe",
+        "abe_domain_members": 4
+      },
+      {
+        "ea_name": "SalesLeadAndOpportunityAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "SalesLeadAndOpportunityAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "SalesQuoteAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "SalesQuoteAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "Sc1",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Sc1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Sc11",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Sc11",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Sc12",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Sc12",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Sc13",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Sc13",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Sc14",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Sc14",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Sc2",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Sc2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Sc21",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Sc21",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Security_hlpr6.11",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "Security_hlpr6.11",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "SegmentationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "SegmentationAbe",
+        "abe_domain_members": 11
+      },
+      {
+        "ea_name": "ServiceAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ServiceAbe",
+        "abe_domain_members": 7
+      },
+      {
+        "ea_name": "ServiceCapacityAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ServiceCapacityAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "ServiceConfigurationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ServiceConfigurationAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "ServiceDomain:serviceDomain",
+        "kind": "NOISE",
+        "reason": "UML instance specification (object : Class)",
+        "original_name": "ServiceDomain:serviceDomain",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "ServiceOrderAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ServiceOrderAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "ServicePartyRolesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ServicePartyRolesAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "ServicePerformanceAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ServicePerformanceAbe",
+        "abe_domain_members": 1
+      },
+      {
+        "ea_name": "ServiceProblemAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ServiceProblemAbe",
+        "abe_domain_members": 1
+      },
+      {
+        "ea_name": "ServiceSpecificationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ServiceSpecificationAbe",
+        "abe_domain_members": 9
+      },
+      {
+        "ea_name": "ServiceStrategy&PlanAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ServiceStrategy&PlanAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "ServiceTestAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ServiceTestAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "ServiceUsageAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "ServiceUsageAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "Simplelocaladdress",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Simplelocaladdress",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Sliceoptimizationexample",
+        "kind": "NOISE",
+        "reason": "example from a SID figure",
+        "original_name": "Sliceoptimizationexample",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "SpamProtection",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "SpamProtection",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Specifiesresourceinstance",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Specifiesresourceinstance",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Sro1",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "Sro1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Stakeholderreview",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Stakeholderreview",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Start",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Start",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "StockItemAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "StockItemAbe",
+        "abe_domain_members": 13
+      },
+      {
+        "ea_name": "Storage",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Storage",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "StrategicProductPortfolioPlanAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "StrategicProductPortfolioPlanAbe",
+        "abe_domain_members": 1
+      },
+      {
+        "ea_name": "TechnicalView",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "TechnicalView",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "TestAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "TestAbe",
+        "abe_domain_members": 5
+      },
+      {
+        "ea_name": "Text1",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Text1",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Text2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Text2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Text3",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Text3",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Text4",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Text4",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Text5",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Text5",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Text6",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Text6",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Text7",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Text7",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Time:Usagespeccharacteristic",
+        "kind": "NOISE",
+        "reason": "UML instance specification (object : Class)",
+        "original_name": "Time:Usagespeccharacteristic",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "TipServiceManagementAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "TipServiceManagementAbe",
+        "abe_domain_members": 5
+      },
+      {
+        "ea_name": "TopologyAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "TopologyAbe",
+        "abe_domain_members": 5
+      },
+      {
+        "ea_name": "Tpgy.06_image1querypathsbetweendatacenters.png",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "Tpgy.06_image1querypathsbetweendatacenters.png",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Tpgy07img1.png",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "Tpgy07img1.png",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Tpgy07img2.png",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "Tpgy07img2.png",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Tpgy07img3.png",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "Tpgy07img3.png",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Tpgy08img1.png",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "Tpgy08img1.png",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Tpgy09img1.png",
+        "kind": "NOISE",
+        "reason": "SID figure or collaboration artifact",
+        "original_name": "Tpgy09img1.png",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "TrafficClassValueOf0",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "TrafficClassValueOf0",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "TroubleOrProblemAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "TroubleOrProblemAbe",
+        "abe_domain_members": 4
+      },
+      {
+        "ea_name": "TroubleTicketAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "TroubleTicketAbe",
+        "abe_domain_members": 2
+      },
+      {
+        "ea_name": "UsageAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "UsageAbe",
+        "abe_domain_members": 1
+      },
+      {
+        "ea_name": "Uuid",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Uuid",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Uuid2",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Uuid2",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "VirusScanning",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "VirusScanning",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "VlanIdValueOf1000",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "VlanIdValueOf1000",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "WorkflowAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "WorkflowAbe",
+        "abe_domain_members": 11
+      },
+      {
+        "ea_name": "WorkforceAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "WorkforceAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X25",
+        "kind": "NOISE",
+        "reason": "code-named diagram object",
+        "original_name": "X25",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "X_compBusinessPartnerPartyRolesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compBusinessPartnerPartyRolesAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compCommunityAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compCommunityAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compCurrencyAndTaxExemptionCertificatesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compCurrencyAndTaxExemptionCertificatesAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compEventAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compEventAbe",
+        "abe_domain_members": 5
+      },
+      {
+        "ea_name": "X_compGeographicLocationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compGeographicLocationAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compGeographicSiteAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compGeographicSiteAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compHubAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compHubAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compMarketSalesPartyRolesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compMarketSalesPartyRolesAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compNotificationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compNotificationAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compPartyIdentificationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compPartyIdentificationAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compPartyProductSpecification&OfferingAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compPartyProductSpecification&OfferingAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compPartyRoleAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compPartyRoleAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compProductConfigurationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compProductConfigurationAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compProductConfigurationSpecificationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compProductConfigurationSpecificationAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compProductTestSpecificationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compProductTestSpecificationAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compProductUsageSpecificationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compProductUsageSpecificationAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compResourcePartyRolesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compResourcePartyRolesAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compResourceSpecificationsAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compResourceSpecificationsAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compResourceconfigspecAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compResourceconfigspecAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compResourceusagespecAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compResourceusagespecAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compResource\u00a0configurationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compResource\u00a0configurationAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compResource\u00a0performanceAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compResource\u00a0performanceAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compResource\u00a0performanceSpecificationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compResource\u00a0performanceSpecificationAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compResource\u00a0specificationAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compResource\u00a0specificationAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compResource\u00a0testAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compResource\u00a0testAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compResource\u00a0testspecAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compResource\u00a0testspecAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compResource\u00a0usageAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compResource\u00a0usageAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compSalesquoteAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compSalesquoteAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compServicePartyRolesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compServicePartyRolesAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compServiceconfigspecAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compServiceconfigspecAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compServicetestspecAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compServicetestspecAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compServiceusagespecAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compServiceusagespecAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compShoppingcartAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compShoppingcartAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_compTopicAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_compTopicAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "X_comp_customerPartyRolesAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "X_comp_customerPartyRolesAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "XcustomerAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "XcustomerAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "Xor",
+        "kind": "EMPTY_CLASS",
+        "reason": "no attributes, no relationships and no ABE membership",
+        "original_name": "Xor",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "Y_capexAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "Y_capexAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "Y_collectionsManagementAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "Y_collectionsManagementAbe",
+        "abe_domain_members": 1
+      },
+      {
+        "ea_name": "Y_costAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "Y_costAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "Y_debtAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "Y_debtAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "Y_opexAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "Y_opexAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "Y_outofscopeAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "Y_outofscopeAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "Y_revenueAbe",
+        "kind": "ABE",
+        "reason": "SID ABE package, kept as metadata only",
+        "original_name": "Y_revenueAbe",
+        "abe_domain_members": 0
+      },
+      {
+        "ea_name": "[pr.05c-I01]",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "[pr.05c-I01]",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "[pr.41-i01]",
+        "kind": "NOISE",
+        "reason": "sample instance or versioned example",
+        "original_name": "[pr.41-i01]",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "[sgt-01-i01]",
+        "kind": "NOISE",
+        "reason": "numeric or bracketed diagram id",
+        "original_name": "[sgt-01-i01]",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "[sgt-01-i02]",
+        "kind": "NOISE",
+        "reason": "numeric or bracketed diagram id",
+        "original_name": "[sgt-01-i02]",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "[sgt-02-i01]",
+        "kind": "NOISE",
+        "reason": "numeric or bracketed diagram id",
+        "original_name": "[sgt-02-i01]",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "[sgt-02-i02]",
+        "kind": "NOISE",
+        "reason": "numeric or bracketed diagram id",
+        "original_name": "[sgt-02-i02]",
+        "abe_domain_members": null
+      },
+      {
+        "ea_name": "{DAG}",
+        "kind": "NOISE",
+        "reason": "numeric or bracketed diagram id",
+        "original_name": "{DAG}",
+        "abe_domain_members": null
+      }
+    ]
+  },
+  "repairs": {
+    "split_association_definitions": [
+      "AdditionalInformationProvidedBy",
+      "AgreementTermOrConditionSpecificationCanBeUsedFor",
+      "AppliedProductChargePriceIsDefinedBy",
+      "AppliedUsageRateRepresentsRated",
+      "CompositeAppliedRateComprisedOf",
+      "DirectedEdgeConnectsFromVertices",
+      "ImplementationAgreementItemCanInvolve",
+      "InternalAgreementItemCanInvolve",
+      "PLAUses",
+      "ProdSpecRealizedAsCFServiceSpec",
+      "ProductOfferingCanRefer",
+      "ResourceUsageGuidedToProdCompUsage",
+      "ResourceUsageSpecParticipatesIn",
+      "ServiceUsageSpecParticipatesIn"
+    ],
+    "deduplicated_identical": [
+      "Adjacencygraph",
+      "Dunningrule",
+      "Dunningscenario",
+      "DunningScenarioContains",
+      "Email",
+      "FigureR.01a-i01.1",
+      "FigureR.28-CharacteristicSpecInstance-Example2_collaboration",
+      "Final",
+      "Harddunning",
+      "Imageasset",
+      "Inquiryrequest",
+      "Inquiryresponse",
+      "Knownproblemdescription",
+      "Re1",
+      "Softdunning",
+      "StandardMobileOffer",
+      "Tpgy.06_image1querypathsbetweendatacenters.png",
+      "Xor"
+    ],
+    "merged_class_definitions": [
+      "Closedloopbusinessrule",
+      "Closedloopgoal",
+      "Connectivitygraph",
+      "Cost",
+      "Costrate",
+      "Directededge",
+      "Dunningcase",
+      "Dunningcaserule",
+      "Dunningnotification",
+      "Dunningwriteoff",
+      "Graph",
+      "MarketSalesPartyRolesAbe",
+      "TopologyAbe",
+      "Vertex",
+      "Workflowbusinessrule"
+    ],
+    "composite_keys_added": [
+      "/ ProdSpecStockItemChoice",
+      "/BPProductOfferingOrderItemDeliveredTo",
+      "/BPProductOfferingOrderItemReferencesReferencedBy",
+      "/CustomerFacingServiceSpecComposedOfCFSSpec",
+      "/CustomerProductOfferingOrderItemChooses",
+      "/CustomerProductOfferingOrderItemDeliveredTo",
+      "/CustomerProductOfferingOrderItemReferencedBy",
+      "/DelegatesSignatureToAgreementRole",
+      "/OrganizationPlays",
+      "/PartyRoleInvolvedInBPProductOfferingOrderItem",
+      "/ProductOfferingOrderItemReferencesReferencedBy",
+      "/UVServiceRequires",
+      "/UVServiceSpecRequires",
+      "AccountBalancePMPaysWith",
+      "AccountBalanceTypeDescribes",
+      "AcctContactAssessedVia",
+      "ActivityGoalHasMetrics",
+      "ActivityReferences",
+      "ActivitySpecReferences",
+      "ActivitySpecUses",
+      "AdditionalInformationProvidedBy#1",
+      "AdditionalInformationProvidedBy#2",
+      "AdhocCollectionSpecificesIndicatorGroup",
+      "AdhocCollectionSpecifiesIndicator",
+      "AdhocCollectionUsesTrackingRecord",
+      "AggregatesActivity",
+      "AggregatesEvalScore",
+      "AggregatesWorkflow",
+      "AgreementApprovalRepresentedBy",
+      "AgreementInvolves",
+      "AgreementItemGovernedBy",
+      "AgreementItemInvolves",
+      "AgreementItemRelatedTo",
+      "AgreementSpecificationsConsistsOf",
+      "AgreementTermOrConditionSpecificationCanBeUsedFor#1",
+      "AgreementTermOrConditionSpecificationCanBeUsedFor#2",
+      "AiMOdelSpecificationTypeCategorizes",
+      "AiModelSpecTypeContainsOtherAiModelSpecTypes",
+      "AlarmHasComment",
+      "AlarmHasManagedObject",
+      "AlarmHasMonitoredAttributes",
+      "AlarmHasTrackingRecords",
+      "AlarmHasUnderlyingAlarms",
+      "AllowedProductActionImplies",
+      "AllowedProductActionLimitedTo",
+      "AmmendmentAgreementAmmends",
+      "AnomalyCategorizedBy",
+      "AnomalyCategoryConainedIn",
+      "AnomalyCategorySpecFurtherDefinedBy",
+      "AnomalyContextReportedUsing",
+      "AnomalyGroupedUsing",
+      "AnomalyGroupingSpecFurtherDefinedBy",
+      "AnomalyIndicatorEvaluedUsing",
+      "AnomalyIndicatorMeasuredDuring",
+      "AnomalyIndicatorNotifiedThrough",
+      "AnomalyIndicatorRelationship",
+      "AnomalyMgmtPlanSpecFurtherDefinedBy",
+      "AnomalyReprtedUsing",
+      "AnomalySpecGovernedBy",
+      "AnomalySpecificationClassifiedUsing",
+      "AnomalySpecificationGroupedBy",
+      "AnomalySpecificationMeasuredUsing",
+      "AnomalyThresholdSetGovernedBy",
+      "APISpecificationDescribes",
+      "ApplicableServices",
+      "AppliedCustomerBillAdjustmentAdjustsCustomerBill",
+      "AppliedCustomerBillAdjustmentCustomerBillingDispute",
+      "AppliedCustomerBillingChargeAdjustmentAdjustsAppliedCustomerBillingCharge",
+      "AppliedCustomerBillingChargeAdjustmentCustomerBillingDispute",
+      "AppliedProductAlterationAmountIsDefinedBy",
+      "AppliedProductChargePriceIsDefinedBy#1",
+      "AppliedProductChargePriceIsDefinedBy#2",
+      "AppliedUsageRateRepresentsRated#1",
+      "AppliedUsageRateRepresentsRated#2",
+      "AsapIsAssignedToTpe",
+      "AssessorNominatesPartyRoleForAssessment",
+      "associatePartyRoleToActivity",
+      "AssociatePartyRoleToAnomaly",
+      "AtomicOMPAimsToPlaceProdOffering",
+      "AtomicOMPAimsToPlaceProdSpecType",
+      "AtomicOperationalPlanLeadsToMarketingCampaign",
+      "AtomicSoftwareSpecificationDescribes",
+      "AtomisSegmentSpecificationSpecifiesAtomicSegment",
+      "AttrendanceDelegatedTo",
+      "BacklogItemIsScheduledForSprint",
+      "BalanceUsageRuleApplies",
+      "BIAdditionalInformationProvidedBy",
+      "BIItemReferencedBy",
+      "BIItemReferences",
+      "BillSpecifiedBy",
+      "BPAccountContactedVia",
+      "BPPaymentMadeToBPAcc",
+      "BPPaymentReceivedFromBPAcc",
+      "BPPOrderIsChargedTo",
+      "BPPOrderItemDeliveredTo",
+      "BPPOrderItemReferencesReferencedBy",
+      "BPPOrderItemRequiresAppointment",
+      "BPPOrderPaidThrough",
+      "BPProductOfferingOrderItemChargedTo",
+      "BPProductOfferingOrderItemPaidThrough",
+      "BudgetAllocatedToParty",
+      "BuinessRulePartyRoleSetsPartyRoleBusinessRule",
+      "BusinessInteractionItemInvolves",
+      "BusinessInteractionItemReferences",
+      "BusinessInteractionReferences",
+      "BusinessInteractionTypeAllowsAssociationBetween",
+      "BusinessInteractionVersionAgreedBy",
+      "BusinessRuleActionSetsOperationsOfBusinessRuleCondition",
+      "BusinessRuleConditionContraintEnforcesBusinessRuleCondition",
+      "BusinessRuleConditionEvaluatesBusinessRuleCriteria",
+      "CalendarEntryCategoryCalendarEntry",
+      "CalendarEntryLanguage",
+      "CalendarLanguage",
+      "CalendarPartyRoleCalendarEntry",
+      "CalendarTimeZone",
+      "CapacityAppliesTo",
+      "CatalogReferencedBy",
+      "CatalogReferences",
+      "CatalogSpecificationContentGovernedByEntitySpecType",
+      "CatalogSpecificationContentGovernedByPolicySet",
+      "CFServiceHasCFSRoles",
+      "CFServiceRequiresRFServices",
+      "CFSRoleRequiresRFSRoles",
+      "CFSSpecHasCFSRoles",
+      "CFSSpecRealizedAs",
+      "CGSupportsAG",
+      "CharacteristicSpecificationDescribes",
+      "CharacteristicValueAppliesToSAP",
+      "ChargeDisputedBy",
+      "ChargeSplittingRuleAppliedTo",
+      "ChurnRetentionStatisticMeasures",
+      "CollectedEntities",
+      "CommitmentFulfilmentRoleIdentifiedByPartyRole",
+      "CommitmentProcurementRoleIdentifiedByPartyRole",
+      "CommonWeaknessEnumerationRelatedTo",
+      "CommunicationInteractionItemIncludes",
+      "CommunicationInteractionItemResulstsIn",
+      "CommunicationInteractionRoleInvolvedIn",
+      "CommunicationInterationResultsIn",
+      "CompetitorAnalyzedUsing",
+      "CompetitorIntelligenceDescribedByCompetitorIntelCharacteristic",
+      "CompetitorIntelligenceDescribedByCompetitorIntelCharacteristicValue",
+      "CompetitorIntelligencePertainsTo",
+      "CompetitorOperatesWithin",
+      "ComponentProdOfferPriceGovernedBy",
+      "ComponentProductPriceDeterminedByCharValue",
+      "CompositeAppliedRateComprisedOf#1",
+      "CompositeAppliedRateComprisedOf#2",
+      "CompositeCompIntelCharacteristicComprisedOf",
+      "CompositeCompProdCorrelationCharacteristicComprisedOf",
+      "CompositeCriterionConditionComposedOf",
+      "CompositeMarketingCampaignCharacteristicComprisedOf",
+      "CompositeMarketSegmentCharacteristicComprisedOf",
+      "CompositeMarketSegmentComprisedOf",
+      "CompositeMarketStatisticComprisedOf",
+      "CompositeOMPlanContainsOMPlan",
+      "CompositePartyDemographicComprisedOf",
+      "CompositePOIContains",
+      "CompositeProdOfferPriceComprisedOf",
+      "CompositeProductUsageSpecComprisedOf",
+      "CompositeSegmentSpecificationSpecifiesCompositeSegment",
+      "CompositeSegmentSpecificationSplitInto",
+      "CompositeSegmentSplitInto",
+      "CompositeSoftwareSpecComprisedOf",
+      "CompoundResourceComposedOf",
+      "CompoundResourceRoleDescribes",
+      "CompoundResourceSpecComposedOf",
+      "CompoundResourceSpecRealizedBySoftwareSpec",
+      "CompProdCorrelationComparesJurisdiction",
+      "CompProdCorrelationComparesMarketSegment",
+      "ConfFeatureProvidedBy",
+      "ConfigFeatureSpecIncludes",
+      "ConfigurationSpecConstraintDetermines",
+      "ConfigurationSpecDeterminedBy",
+      "CongifurationFeatureSpecRequiresDeploymentFrom",
+      "ConnectedTo",
+      "ConsequenceMetricNotificationDescribedBy",
+      "ConstraintsToClosedLoop",
+      "ConsumptionSummaryAggregatesACBProdUsageRate",
+      "ConsumptionSummaryAggregatesUsageVolumeBalanceCredit",
+      "ConsumptionSummaryAggregatesUsageVolumeBalanceDebit",
+      "ConsumptionSummaryConcernsNetworkProduct",
+      "ConsumptionSummaryConcernsProductUser",
+      "ConsumptionSummaryConcernsUsageVolumeProduct",
+      "ContactMediumInvolvedInProductOrder",
+      "ContactMediumSpecEnables",
+      "ContactMediumUsedToReceive",
+      "Contains",
+      "CountryHasCapital",
+      "CPRealizedByElectronicCP",
+      "CPSpecIsAnInputFor",
+      "CPSpecIsAnOutputFor",
+      "CredentialComposedOf",
+      "CredentialUsesContactMedium",
+      "CreditReferenceSuppliedBy",
+      "CriteriaConditionSpecifiesConditionOnValueOf",
+      "CriterionConcerns",
+      "CurrencyUsedIn",
+      "CustAcctChargeSumSpecDescribesHowToAccumulate",
+      "CustomerBillDisputedBy",
+      "CustomerBillingAccountBalanceConstrainedBy",
+      "CustomerBillingAccountBalanceTakenAsPaymentTarget",
+      "CustomerBillingAccountContactedVia",
+      "CustomerBillingAccountExemptedFromTaxesVia",
+      "CustomerBillingAccountInteractionRoleIdentifiedBy",
+      "CustomerBillSpecifiedBy",
+      "CustomerFacingServiceRepresentedAs",
+      "CustomerMetricCollectedFor",
+      "CustomerPaymentConcerns",
+      "CustomerPaymentMadeToCustAcc",
+      "CustomerPaymentReceivedFromCustAcc",
+      "CustomerPosseses",
+      "CustomerProductOfferingOrderItemChargedTo",
+      "CustomerProductOfferingOrderItemPaidTrhrough",
+      "CustomerProductOrderIsChargedTo",
+      "CustomerProductOrderItemDeliveredTo",
+      "CustomerProductOrderItemReferencesReferencedBy",
+      "CustomerProductOrderItemRequiresAppointment",
+      "CustomerProductOrderPaidThrough",
+      "CustomerProductOrderProposedBySalesQuote",
+      "CustomerProductOrderReferencesReferencedBy",
+      "CustomerRequests",
+      "CustProdOrderItemReferencesResourceOItem",
+      "CustProdOrderItemReferencesServiceOItem",
+      "CycleSpecSchedulesCreationOfBillDescribedBy",
+      "CycleTriggersCreationOfBillDescribedBy",
+      "DAG1",
+      "DefinedBy",
+      "DefinesGoalUnitOfMeasure",
+      "DescribesActivity",
+      "DigitalIdentityIsAuthenticatedBy",
+      "DigitalIdentityUses",
+      "Directed EdgeConnectsToVertices",
+      "DirectedEdgeConnectsFromVertices#1",
+      "DirectedEdgeConnectsFromVertices#2",
+      "DirectedEdgeConnectsToVertices",
+      "DocumentHasDocumentNature",
+      "DocumentSetContains",
+      "DocumentSetHasDocumentNature",
+      "DocumentSetSpecificationContainsDocumentSpecification",
+      "DocumentSpecificationHas",
+      "DocumentSpecSetHasDocumentNature",
+      "DocumentUses",
+      "DunningCaseApplies",
+      "DunningCaseConcernsOverdueDebtFrom",
+      "DunningScenarioContains",
+      "ElementInvolves",
+      "EmployeePayComponentBasedOn",
+      "EntitiesRecognizedBy",
+      "EntitySpecificationFurtherDescribedByExternalSystemCapability",
+      "EntitySpecificationFurtherDescriberdByAction",
+      "EntitySpecificationTypeCategorizes",
+      "EntrySentBy",
+      "EstablishesDirectieForClosedLoop",
+      "EstablishFeedForwardAndFeedbckFlowOfClosedLoop",
+      "EvaluatesSubdimention",
+      "ExplicitPermissionGrantedBy",
+      "ExplicitPermissionGrantsPrivilegeOn",
+      "ExplicitPermissionGrantsPrivilegeTo",
+      "FederatedCatalogComprisedOf",
+      "FederatedCatalogSpecificationComprisedOf",
+      "FinancialChargeSpecAppliedTo",
+      "FinancialChargeSpecDescribes",
+      "FinancialInstituteContactProvidedFor",
+      "FrameworkAgreementBenificiaryBenefitsFrom",
+      "FrameworkAgreementItemRestrictsPossibleAllowedProductAction",
+      "FrameworkAgreementItemRestrictsPossibleProductConfiguration",
+      "FrameworkAgreementItemRestrictsPossibleProductConfigurationSpec",
+      "FrameworkAgreementSubscriptionSignedBy",
+      "FulfilledProdSpecRealizedAsPPSpec",
+      "GeographicAreaDefinesCoverageOf",
+      "GeographicAreaOrganizes",
+      "GeoLocationNameSpecifiedUsingLanguage",
+      "GoalHas",
+      "GoodsProductSpecRealizedAs",
+      "GraphHasDirectedEdges",
+      "GraphHasVertices",
+      "HasSubDimensions",
+      "HasSub-levels",
+      "IdentifiesActivitiesInWOrkflow",
+      "IdentifiesWorkflowAtivitySpecsInWorkflowSpec",
+      "ImpedimentRaisedBy",
+      "ImplementationAgreementItemCanInvolve#1",
+      "ImplementationAgreementItemCanInvolve#2",
+      "ImplementationAgreementItemCanInvolve#3",
+      "ImplemtationAgreementItemCanInvolve",
+      "ImplicitPermissionGrantsPrivilegeOn",
+      "ImplicitPermissionSpecRestrictedBy",
+      "IndicatorResultsIn",
+      "IndividualBornIn",
+      "IndividualIsCitizenOf",
+      "InstalledSoftwareManagesDocumentFileType",
+      "InstalledSoftwareRuns",
+      "InstalledSoftwareUsedForDeployment",
+      "InstantiatesConformanceOfAIModelContractSpecification",
+      "InterlanAgreementItemCanInvolve",
+      "InternalAgreementItemCanInvolve#1",
+      "InternalAgreementItemCanInvolve#2",
+      "InternalAgreementItemCanInvolve#3",
+      "InvolvedResource",
+      "InvolvedResourceSpecs",
+      "InvolvedResourceSpecTypes",
+      "InvolvedServiceRoles",
+      "InvolvedServiceSpecRoles",
+      "InvolvedServiceSpecTypes",
+      "IPAddressAssignedToSecurityEventEndpoint",
+      "IPAddressAssignedToSubject",
+      "LanguageAbilityIn",
+      "LanguageOfficiallyUsedIn",
+      "LegalyBindingAgreementItemGovernedBy",
+      "LineStringIsMadeUpOf",
+      "LinkHasHardware",
+      "LocalCoordinateSystemHas",
+      "LogicalResourceImplementsRFS",
+      "LogicalResourceRequiresPhysicalResource",
+      "LogicalResourceRoleDescribes",
+      "LogoUsedIn",
+      "LoyaltyProgramMemberHasRightsOn",
+      "LoyaltyProgramProductDescribes",
+      "LoyaltyRuleResultsIn",
+      "LoyaltyRuleShallBeDeterminedBy",
+      "LoyaltyRuleTriggeredBy",
+      "LRSpecHostedBy",
+      "ManagementPlanDefinedBy",
+      "ManagementPlanSpecifiedBy",
+      "ManagementPolicyForResource",
+      "ManagementPolicyForService",
+      "MarketingCampaignAffectsPartyChurnRetentionStatistic",
+      "MarketingCampaignDescribedByMCCharacteristic",
+      "MarketingCampaignDescribedByMCCharacteristicValue",
+      "MarketingCampaignLauchedAcrossSalesChannel",
+      "MarketingCampaignLaunchedAcrossMarketSegment",
+      "MarketingCampaignSupports",
+      "MarketingCampaignTargetsPartyProfile",
+      "MarketingCampaignTargetsPartyProfileType",
+      "MarketingCampaignTargetsPartyRoleSpec",
+      "MarketingObjectiveDefinedForOMPlan",
+      "MarketingObjectiveDefinitionTakesPartIn",
+      "MarketSegementCovers",
+      "MarketSegmentAffectsPartyChurnRetentionStatstic",
+      "MarketSegmentCharacteristicEnumeratedUsing",
+      "MarketSegmentDescribedByMarketSegmentCharacteristic",
+      "MarketSegmentDescribedByMarketSegmentCharacteristicValue",
+      "MarketSegmentProfiledBy",
+      "MarketSegmentServedBy",
+      "MarketStatisticGatheredForGeographicArea",
+      "MarketStatisticGatheredForMarketSegment",
+      "MarketStatisticGatheredForProductOffering",
+      "MarketStatisticGatheredForSalesChannel",
+      "MarketStatisticMeasuresPeformanceOf",
+      "MatrixCellValueIndexedBy",
+      "MatrixCharSpecDimensionsDefinedBy",
+      "MaturityModelDimensionUss",
+      "MaturityModelHas",
+      "MDMConsequenceApplicableDuring",
+      "MDMThresholdRuleApplicableDuring",
+      "MeasurementJobSpecificesIndicatorGroup",
+      "MeasurementJobSpecifiesIndicator",
+      "MeasurementJobUsesMonitoredObjectsCriterion",
+      "MeasurementJobUsesTrackingRecord",
+      "measuresAchievementofClosedLoopWOrkflowGoal",
+      "MediaAdvertises",
+      "MetircDefMeasureGroupMeasuredBy",
+      "MetircDefMeasureMeasuredBy",
+      "MetricDefinitionCategorizedBy",
+      "MetricDefinitionDefinedFor",
+      "MetricDefinitionDeterminationMethodUses",
+      "MetricDefinitionMeasures",
+      "MetricDefinitionRecognizedUsing",
+      "MetricDefinitionUsedAs",
+      "MetricDefinitionUsesDimension",
+      "MetricDefMeasureApplicableDuring",
+      "MetricDefMeasureConsequenceDependentUpon",
+      "MetricDefMeasureConsequenceDependsOn",
+      "MetricDefMeasureConsequenceDescribes",
+      "MetricDefMeasureConsequenceDeterminedBy",
+      "MetricDefMeasureConsequenceResultsIn",
+      "MetricDefMeasureEvaluatedUsing",
+      "MetricDefMeasureGroupDefines",
+      "MetricDefMeasureThresholdDescribes",
+      "MetricDefMeasureThresholdResultsIn",
+      "MetricDefMeasureThresholdRuleResultsInMetricDefMeasureConsequence",
+      "MetricMeasuredDefinedBy",
+      "MetricMeasurementJobExecutedFor",
+      "MetricMeasurementJobScheduledAccordingTo",
+      "MetricMeasurementObservationConcerns",
+      "MetricMeasurementObservationResultsIn",
+      "MetricMeasurementObservationUses",
+      "MetricMeasurementThresholdJobEvaluates",
+      "MetricMeasures",
+      "MetricQuantifies",
+      "MetricTracks",
+      "MilestoneGeneratesEvent",
+      "MktCampaignAimsToAcheiveMKTObjective",
+      "MktCampaignAimsToPlacePO",
+      "MktCampaignAimsToPlacePSpec",
+      "MktCampaignCommunicatesWithAttachment",
+      "MktCampaignGovernedBy",
+      "MktCampaignRoleInvolvedInMktCampaign",
+      "MktCampaignSplitIntoMktCampaignWave",
+      "MktCampaignUsesContactMedium",
+      "MktCampaignWaveAimsToPlacePO",
+      "MktCampaignWaveAimsToPlacePOPA",
+      "MktCampaignWaveCommunicatesUsing",
+      "MktDesignerDesigns",
+      "MktObjetiveMeasureResultsInMktIndicator",
+      "MktOperatorDesigns",
+      "MonioredMetricClassCriterionSpecifiedBy",
+      "MonitoredMetricInstanceCriterionSpecifiedBy",
+      "MulmtiLineStringIsMadeUpOf",
+      "MultiPointIsMadeUpOf",
+      "MultiPolygonIsMadeUpOf",
+      "NetworkAddressReferences",
+      "NetworkProductUsedBy",
+      "NetworkRouteIsComposedOf",
+      "NetworkServiceSpecGeneratesServiceUsageSpec",
+      "NfdIsBoundedByEdgeTpes",
+      "OMPlanLaunchedAccrossPartyProfile",
+      "OperationalMktPlanConcernsSalesChannel",
+      "OperationalMktPlanTargetsPartyProfileType",
+      "OrganizationUses",
+      "ParamMappedToPerformanceIndicatorSpec",
+      "PartRoleCurrencyDescribedBy",
+      "PartyAccountChargedBasedUpon",
+      "PartyAccountClassifies",
+      "PartyAccountInteractionRoleIdentifiedBy",
+      "PartyAcctChargeSumSpecDescribesHowToAccumulate",
+      "PartyBillCreatedFor",
+      "PartyBillFormatAppearsBasedUpon",
+      "PartyBillPresentsFinancialCharge",
+      "PartyBillProdChargeSumSpecDefinesHowToAccumulate",
+      "PartyContactableVia",
+      "PartyDemographicCapturedFor",
+      "PartyDemographicDefinedByProductOffering",
+      "PartyDemographicGroupedBy",
+      "PartyIdentificationWrittenIn",
+      "PartyPaymentAppliesTo",
+      "PartyPrivacyProfileCharValueDefinedFor",
+      "PartyPrivacyProfileCharValueInstantiates",
+      "PartyPrivacyProfileTypeApplicableFor",
+      "PartyPrivacyProfileTypeCharacteristicCategorizedBy",
+      "PartyPrivacyProfileTypeCharacteristicDefinedBy",
+      "PartyPrivacyProfileTypeCharacteristicDefinedForPartyRoleSpec",
+      "PartyPrivacyProfileTypeDescribedBy",
+      "PartyPrivacyProfileTypeDescribes",
+      "PartyPrivacyProfileTypeLimitedTo",
+      "PartyPrivacyRoleProfileTypeDescribedBy",
+      "PartyProblemDelegates",
+      "PartyProfileCategorizesParty",
+      "PartyProfileCategorizesPartyRole",
+      "PartyProfileSpecCategorizes",
+      "PartyProfileSpecTargets",
+      "PartyRequests",
+      "PartyRoleCalendarPartyRole",
+      "PartyRoleCategorizedUsing",
+      "PartyRoleContactableVia",
+      "PartyRoleGroupContains",
+      "PartyRoleImpliesSkill",
+      "PartyRoleInvolvedIn",
+      "PartyRoleInvolvedInAccount",
+      "PartyRoleInvolvedInBPPOrderItem",
+      "PartyRoleInvolvedInCommunicationInteraction",
+      "PartyRoleInvolvedInCustomerProductOfferingOrderItem",
+      "PartyRoleInvolvedInCustomerProductOrder",
+      "PartyRoleInvolvedInCustomerProductOrderItem",
+      "PartyRoleInvolvedInProductOfferingOrderItem",
+      "PartyRoleInvolvedInProductOrder",
+      "PartyRoleInvolvedInProductOrderItem",
+      "PartyRoleInvolvedInRAAssessment",
+      "PartyRoleInvolvedInSalesOpportunity",
+      "PartyRoleInvolvedInShoppingCart",
+      "PartyRoleInvolvedInWorkOrder",
+      "PartyRoleInvolvedWith",
+      "PartyRoleIsIdentifiedBy",
+      "PartyRoleManagedByPermissionSet",
+      "PartyRoleOwns",
+      "PartyRoleOwnsCompetitor",
+      "PartyRolePossesesBPAccount",
+      "PartyRolePossesesCustomerBillingAccount",
+      "PartyRoleProductOfferingQualityMeasuredBy",
+      "PartyRoleProductOfferingValuedBy",
+      "PartyRoleProductSpecificationQualityMeasuredBy",
+      "PartyRoleRequiresSkill",
+      "PartyRoleSpecManagedBy",
+      "PartySettlementSpecificationDeclares",
+      "PayComponentSpecificationBaesdOn",
+      "PaymentPlanAppliedToCustomerBillingAccount",
+      "PaymentPlanAppliedToPartyAccount",
+      "PaymentPlanUsePaymentMethod",
+      "PeformancePertainsTo",
+      "PerformanceCategorizedBy",
+      "PerformanceCategorySpecificationDefines",
+      "PerformanceCatSpecDescribedByCharSpecValue",
+      "PerformanceCatSpecificationDescribedBy",
+      "PerformanceIndicatorMeasuredDuring",
+      "PerformanceIndicatorMeasuredUsing",
+      "PerformanceIndicatorResultsIn",
+      "PerformanceIndicatorSpecDefines",
+      "PerformanceIndicatorSpecMeasuredBy",
+      "PerformanceIndicatoryValueDerivedUsing",
+      "PerformanceIndictorGroupSpecificationDefines",
+      "PerformanceMeasuredDuring",
+      "PerformanceMetricDefDefinedFor",
+      "PerformanceNetworkAddressAssignedToGeographicPlace",
+      "PerformanceNetworkAddressCategorizedBy",
+      "PerformanceNotificationBasedUpon",
+      "PerformanceReferences",
+      "PerformanceSpecificationClassifiedBy",
+      "PerformanceSpecificationDefines",
+      "PerformanceSpecificationDescribedBy",
+      "PerformanceSpecificationMeasuredDuring",
+      "PerformanceSpecificationMeasuredUsing",
+      "PerformanceSpecificationReferences",
+      "PerformanceSpecMeasuredDuring",
+      "PerformanceThresholdRuleResultsIn",
+      "PermissionRestrictedBy",
+      "PermissionScopeSpecManagedBy",
+      "PermissionSpecGrantsPrivilegeTo",
+      "PermissionSpecSetContains",
+      "PhysicalConnectorPlugsInto",
+      "PhysicalResourceRepresentedBy",
+      "PhysicalResourceRoleDescribes",
+      "PhysicalResourceSpecRepresentedBy",
+      "PlaceLocatesResource",
+      "PlacePartyRoleAssoc",
+      "PlacePlaysRoleInPOItem",
+      "PLASpecTakesProdCharacteristics",
+      "PLAUses#1",
+      "PLAUses#2",
+      "PolicyActionEnforcedBy",
+      "PolicyAppHasRoles",
+      "PolicyAppInvolvedWith",
+      "PolicyAppUsesPolicy",
+      "PolicyRuleEvaluates",
+      "PolicyRuleIsTriggeredBy",
+      "PolicyRuleIsTriggeredByPolicyEventBase",
+      "PolicyRuleTriggers",
+      "PolicySetGovernsRevenueShare",
+      "PolygonIsMadeUpOf",
+      "PRGSpecGovernedBy",
+      "ProblemClosureDetails",
+      "ProblemHasAffectedLocations",
+      "ProblemHasAssociatedTroubleTicket",
+      "ProblemHasRootCauseResources",
+      "ProblemHasRootCauseService",
+      "ProblemHasTrackingRecords",
+      "ProblemHasUnderlyingProblems",
+      "ProdCatalogAvailableViaSalesChannel",
+      "ProdCatPublishedInGeoArea",
+      "ProdCharValueTranslatesToResourceCharValue",
+      "ProdOfferAgreementRequirementsRepresentedAs",
+      "ProdOfferDistributedThroughChannel",
+      "ProdOfferingAvailableIn",
+      "ProdOfferingProvidedBy",
+      "ProdOfferingTargetedTo",
+      "ProdOfferMarketSegmentCharacteristicDefinedBy",
+      "ProdOfferPriceActionResultsInProdOfferPrice",
+      "ProdOfferPriceAdvertisedAs",
+      "ProdOfferPriceAvailableIn",
+      "ProdOfferPriceImpactedBy",
+      "ProdOfferPriceRuleSatisfactionResultsInProdOfferPrice",
+      "ProdPriceImpactedBy",
+      "ProdSpecCharacteristicTranslatesTo",
+      "ProdSpecCharacteristicValueTranslatesTo",
+      "ProdSpecCharTranslatesToResourecSpecChar",
+      "ProdSpecCharValueTranslatesToResourceSpecCharValue",
+      "ProdSpecCharValueUseInfuences",
+      "ProdSpecCompositeComprisedOf",
+      "ProdSpecMadeAvailableAs",
+      "ProdSpecModificationsRecordedAs",
+      "ProdSpecQualityMeasuredBy",
+      "ProdSpecRealizedAsCFServiceSpec#1",
+      "ProdSpecRealizedAsCFServiceSpec#2",
+      "ProdSpecRealizedAsResourceSpec",
+      "ProductClassifies",
+      "ProductdAnomalSpecificatioDefinesAnomalyOf",
+      "ProductInvolvedInProductFinancialRelationship",
+      "ProductLineDefines",
+      "ProductMetricCollectedFor",
+      "ProductMetricDefDefinedFor",
+      "ProductOfferingCanRefer#1",
+      "ProductOfferingCanRefer#2",
+      "ProductOfferingDetermines",
+      "ProductOfferingInstanceChargedToBPA",
+      "ProductOfferingInstanceChargedToCBA",
+      "ProductOfferingInstanceContains",
+      "ProductOfferingMadeAvailableThroughDistributionChannel",
+      "ProductOfferingManagedByProductOfferingStrategy",
+      "ProductOfferingOrderItemChooses",
+      "ProductOfferingPriceGovernedBy",
+      "ProductOfferingReferencesOrReferencedBy",
+      "ProductOfferingSpecificationMergeFromProductOfferingSpecification",
+      "ProductOfferingSpecificationMigrationToProductOfferingSpecification",
+      "ProductOfferingSpecificationValuedBy",
+      "ProductOfferingSupportedBy",
+      "ProductOfferingTermInfluences",
+      "ProductOfferingValuedByPOPAlteration",
+      "ProductOfferQualityMeasuredBy",
+      "ProductOrderItemReferencesReferencedBy",
+      "ProductOrderItemRelatedTo",
+      "ProductOrderItemRequiresAppointment",
+      "ProductOwnerRepresents",
+      "ProductPriceImpactedBy",
+      "ProductRealizedAsCFService",
+      "ProductRealizedAsResource",
+      "ProductReferencesOrReferencedBy",
+      "ProductSpecDefinePRSpecs",
+      "ProductSpecificationFurtherDefinedByProductSpecCharacteristic",
+      "ProductSpecificationPossiblyValuedBy",
+      "ProductSpecificationReferencesOrReferencedBy",
+      "ProductSpecificationTypeCatergorizes",
+      "ProductSpecRealizedAs",
+      "ProductTermAppearsAs",
+      "ProductUsageChargedBy",
+      "ProductUsageSpecDescribesNetworkProductSpec",
+      "ProductUsageSpecValuedBy",
+      "ProductUserUses",
+      "ProdUsageSpecDescribesProductSpec",
+      "ProjectDeliveryModificationsRecordedAs",
+      "ProjectElementDelivers",
+      "ProjectEventCausesAction",
+      "ProjectResourceHoldingInvolves",
+      "ProjectResourceInvolves",
+      "ProjectResourcePartyRole",
+      "ProjectResourcePoolInvolves",
+      "ProjectScheduleConsistsOf",
+      "ProjectSpecContains",
+      "ProjectSpecSpecifies",
+      "ProjectSpecUses",
+      "ProjectUses",
+      "PropertyUseDefinedBy",
+      "RAParmValueTriggersRATroubleTicket",
+      "RAParmValueTriggersRAViolation",
+      "RelatesAIMocdelContractSpec",
+      "RelativeLocationDefinedUsing",
+      "RequiresResourceFacingServiceSpec",
+      "RequiresResourceFacingServiceSpecRoles",
+      "ResourceAnamalySpecificationDefinesAnomalyOf",
+      "ResourceAnomalyAssociatedWithResource",
+      "ResourceElementRealizedBySoftware",
+      "ResourceFacingServiceRepresentedAs",
+      "ResourceFunctionProvidedByCFSSpec",
+      "ResourceFunctionProvidedByRFSSpec",
+      "ResourceFunctionSpecProvidedByPhysicalBlackBox",
+      "ResourceFunctionSpecProvidedByProductSpec",
+      "ResourceFunctionSpecProvidedBySoftBlackBoxSpec",
+      "ResourceFunctionSpecProvidedBySoftwareSpec",
+      "ResourceIsExtendedBy",
+      "ResourcePerformanceMeasuredBy",
+      "ResourcePerformanceMeasures",
+      "ResourcePortComposedOfPhysicalPort",
+      "ResourceRoleIsIdentifiedBy",
+      "ResourceRoleManagedByPermissionSet",
+      "ResourceRoleSpecManagedBy",
+      "ResourceServesAs",
+      "ResourceSpecCharUseEnumeratedBy",
+      "ResourceSpecCostParameterActivitySpec",
+      "ResourceSpecificationIdentifiedBy",
+      "ResourceSpecificationTypeCategorizes",
+      "ResourceSpecRealizedAs",
+      "ResourceUsageGuidedToProdCompUsage#1",
+      "ResourceUsageGuidedToProdCompUsage#2",
+      "ResourceUsageGuidedToServiceUsage",
+      "ResourceUsageSpecParticipatesIn#1",
+      "ResourceUsageSpecParticipatesIn#2",
+      "ResourceUsageSpecParticipatesInServiceUsageSpec",
+      "RevenueAssuranceActionSpecSpecifies",
+      "RevenueAssuranceApplicabilityEvaluatedBy",
+      "RevenueAssuranceConsequenceEvaluatedBy",
+      "RevenueAssuranceConsequenceImpactedBy",
+      "RevenueAssuranceControlConsequenceInfluences",
+      "RevenueAssuranceKPIConsequenceInfluences",
+      "RevenueAssuranceObjectiveDefinedBy",
+      "RevenueAssuranceObjectiveEvaluatedBy",
+      "RevenueAssuranceObjectiveFailureResultsIn",
+      "RevenueAssuranceObjectiveImpactedBy",
+      "RevenueAssuranceParameterEvaluatedBy",
+      "RevenueAssuranceParameterFocusesUpon",
+      "RevenueAssuranceParameterImpactedBy",
+      "RevenueAssuranceParmeterMeasuredBasedUpon",
+      "RevenueAssuranceParmValueResultsIn",
+      "RevenueAssuranceTrendDefinedBy",
+      "RevenueAssuranceTroubleTicketSpecDescribes",
+      "RevenueAssuranceTroubleTicketSpecResolvedVia",
+      "RevenueAssuranceViolationSpecInfluences",
+      "RevenueAssuranceViolationTriggers",
+      "RevShareModelInvolvementDefinedByOffering",
+      "RevShareModelInvolvementDefinedBySpecType",
+      "RevSharingAgreementItemGovernedBy",
+      "RFServiceConfiguredUsing",
+      "RFServiceHasRFSRoles",
+      "RFServiceSpecHasResourceSpecs",
+      "RFSSpecHasRFSRoles",
+      "RFSSpecRealizedAs",
+      "RootEntityExistsAs",
+      "RootEntityGroupComprisedOf",
+      "RootEntityGroupReferences",
+      "RootEntityGroupRelationshipReferencedBy",
+      "RootEntityInvolvedIn",
+      "RootEntityTypeCharUseEnumeratedBy",
+      "RootEntityTypeCharValueUseDefinedBy",
+      "RootEntityTypeInvolvedIn",
+      "RuleResultsIn",
+      "SalesComAppliedAccordingToCPO",
+      "SalesComAppliedAccordingToCPOI",
+      "SalesComAppliedAccordingToCustBill",
+      "SalesComAppliedAccordingToProduct",
+      "SalesComAppliedAccordingToProdUsage",
+      "SalesCommissionAppliedTo",
+      "SalesComSpecApplicableFor",
+      "SalesComSpecTypeCategorizes",
+      "SalesLeadConcernsProductOffering",
+      "SalesLeadConcernsProductSpecification",
+      "SalesLeadConcernsProductSpecificationType",
+      "SalesLeadLeadsToSalesOpportunity",
+      "SalesProjectActsOn",
+      "SalesQuoteManagedBy",
+      "SalesQuoteSpecificationTypeCategorizes",
+      "SapSpecDescribes",
+      "ScopedManagedEntities",
+      "ScopeIncludeSIDABE",
+      "ScopeIncludesProcessElement",
+      "ScopeIncludesTAMApplication",
+      "ScoreRecommends",
+      "SecurityEntityExhibits",
+      "SecurityEntityReferences",
+      "SecurityEventCollectionMethodUsedByParty",
+      "SecurityEventCollectionMethodUsedByPartyRole",
+      "SecurityEventCollectionMethodUsedByResource",
+      "SecurityEventEndpointInvolvedInSignatureEvent",
+      "SecurityEventEndpointsInvolvedInNetFlowSecurityEvent",
+      "SecurityEventExposes",
+      "SecurityEventIsPartOf",
+      "SecurityEventSensedUsing",
+      "SecurityEventSpecificationTypeClassifies",
+      "SecurityIncidentRecognizedUsing",
+      "SecurityIncidentReferences",
+      "SecurityThreatActorAffiliatedWith",
+      "SecurityThreatActorInvolvedIn",
+      "SecurityThreatActorReferences",
+      "SecurityThreatEmploys",
+      "SecurityThreatExploitReferences",
+      "SecurityThreatExploitTargets",
+      "SecurityThreatIndicatorDescribes",
+      "SecurityThreatReferences",
+      "SecurityThreatTechniqueTakesAdvantageOf",
+      "SecurityVulnerabilityCategoryScoredUsing",
+      "SecurityVulnerabilityFixActionAppliesTo",
+      "SecurityVulnerabilityFixActionProvidedBy",
+      "SecurityVulnerabilityRecognizedUsing",
+      "SecurityVulnerabilityResolvedBy",
+      "SecurityVulnerabilityScannedUsing",
+      "SegmenSpecificationIsComposedOf",
+      "SegmentClassifiesRootEntity",
+      "ServiceAccessedVia",
+      "ServiceAnomalyAssociatedWithService",
+      "ServiceAnomalySpecificationDefinesAnomalyOf",
+      "ServiceCandidateCanRefer",
+      "ServiceCharValueTranslatedFrom",
+      "ServiceCharValueTranslatesTo",
+      "ServiceDefinitionValidates",
+      "ServiceDescribedBy",
+      "ServiceHostedOn",
+      "ServiceLevelObjectiveImpactedBy",
+      "ServiceLevelObjectiveUnmetResultIn",
+      "ServiceLevelSpecConsequenceImpactedBy",
+      "ServiceOrderComprisedOf",
+      "ServicePackageUsesServiceBundles",
+      "ServiceProblemHasAffectedResources",
+      "ServiceProblemHasAffectedServices",
+      "ServiceProblemHasUnderlyingAlarms",
+      "ServiceSpecCharUseEnumeratedBy",
+      "ServiceSpecCharValueUseDefinedBy",
+      "ServiceSpecGainsEntryAt",
+      "ServiceSpecificationReferencedBy",
+      "ServiceSpecificationReferences",
+      "ServiceSpecificationTypeCategorizes",
+      "ServiceSpecMeasuredBy",
+      "ServiceSpecQualityMeasuredBy",
+      "ServiceUsageGuidedTo",
+      "ServiceUsageGuideTo",
+      "ServiceUsageSpecParticipatesIn#1",
+      "ServiceUsageSpecParticipatesIn#2",
+      "ServLevelAgreementItemQualityMeasuredUsing",
+      "ServSpecCharTranslatesToResourceSpecChar",
+      "ServSpecCharValueTranslatesToResourceSpecCharValue",
+      "setsClosedLoopActivityEndPoint",
+      "SetsClosedLoopCategory",
+      "SetsPartyRoleOfClosedLoop",
+      "ShippingProductSpecPre-requires",
+      "ShoppingCartItemReferencesReferencedBy",
+      "ShoppingCartOfferingItemReferencedBy",
+      "ShoppingCartReferencesReferencedBy",
+      "signalsAction",
+      "SoftBlackBoxSpecIsComposedOf",
+      "SoftwareResourceSpecBuiltForLanguage",
+      "SoftwareResourceSpecInvolvedIn",
+      "SoftwareResourceSpecInvolvedWith",
+      "SoftwareRunningOn",
+      "SoftwareSpecificationRequires",
+      "SoftwareSpecificationUses",
+      "SoftwareSpecReferences",
+      "SoftwareVulnerableToSecurityVulnerability",
+      "SpecifiesCustomerFacingService",
+      "SpecifiesPolicRule",
+      "SpecifiesPolicyAction",
+      "SpecifiesPolicyCondition",
+      "SpecifiesPolicyEvent",
+      "SpecifiesServiceAnomaly",
+      "SpecifiesServiceRoles",
+      "StandardWorkCalendarUsedFor",
+      "StockItemRequestConcerns",
+      "StockItemRequestSpecifiedFor",
+      "StockItemShipmentRealizesSIRequest",
+      "StockItemStockLevelAvailableFor",
+      "StoresAiModelTrainingData",
+      "SupplierProvides",
+      "SWOTClassifies",
+      "TaxDefinitionGrantedByTaxExemption",
+      "TaxExemptionGrantedBy",
+      "TeamCommitsTo",
+      "TestContainsTestSpec",
+      "TestSpecificationTests",
+      "TpeRepresentsTpeInOtherView",
+      "TPPAOwnsTPCPM",
+      "TriggersBusinessRule",
+      "TroubleTicketComprisedOf",
+      "UsageCharacteristicValueClassifies",
+      "UsageCharSumSpecDescribesHowToAccumulate",
+      "UsageIncurs",
+      "UsageInvolves",
+      "UsageOccurredAt",
+      "UsagePLASpecTakesUsageCharacteristics",
+      "UsageVolumeBalanceDebitDecrements",
+      "UsageVolumeChargingRuleDescribes",
+      "UsageVolumeProductReliesOn",
+      "UsageVolumeProductSpecConcerns",
+      "UsageVolumeServiceSpecHasCreditRule",
+      "UsageVolumeServiceSpecHasDebitRule",
+      "UsageVolumeServiceSpecHasReserveRule",
+      "UsesValue",
+      "UsesVariable",
+      "UVProdSpecRequires",
+      "UVServiceSpecConcernsServiceUsageSpecification",
+      "VoiceCallUsage2_UsageSpecificationCharacteristicArray",
+      "WBSContains",
+      "WBSSpecSpecifies",
+      "WBSSpecUSes",
+      "WfEmployeeAssigned",
+      "WfOrganizationDefinesWfEmployeePools",
+      "WfOrganizationDefinesWfResourcePools",
+      "WorkaroundIsUsedToResolve",
+      "WorkflowSomethingManagement",
+      "WorkforceOrganizationServes",
+      "WorkRequiresSkill"
+    ],
+    "repaired_self_associations": [
+      "/BPProductOfferingOrderItemReferencesReferencedBy",
+      "/CustomerFacingServiceSpecComposedOfCFSSpec",
+      "/CustomerProductOfferingOrderItemReferencedBy",
+      "/ProductOfferingOrderItemReferencesReferencedBy",
+      "ActivityReferences",
+      "ActivitySpecReferences",
+      "AgreementItemRelatedTo",
+      "AiModelSpecTypeContainsOtherAiModelSpecTypes",
+      "AlarmHasUnderlyingAlarms",
+      "AnomalyCategoryConainedIn",
+      "AnomalyIndicatorRelationship",
+      "BPPOrderItemReferencesReferencedBy",
+      "BusinessInteractionItemReferences",
+      "BusinessInteractionReferences",
+      "ConnectedTo",
+      "Contains",
+      "CredentialComposedOf",
+      "CustomerProductOrderItemReferencesReferencedBy",
+      "CustomerProductOrderReferencesReferencedBy",
+      "EmployeePayComponentBasedOn",
+      "HasSubDimensions",
+      "HasSub-levels",
+      "InstalledSoftwareRuns",
+      "InvolvedResource",
+      "InvolvedResourceSpecs",
+      "InvolvedServiceRoles",
+      "InvolvedServiceSpecRoles",
+      "InvolvedServiceSpecTypes",
+      "NetworkAddressReferences",
+      "PayComponentSpecificationBaesdOn",
+      "PerformanceReferences",
+      "PerformanceSpecificationReferences",
+      "ProductOfferingReferencesOrReferencedBy",
+      "ProductOrderItemReferencesReferencedBy",
+      "ProductPriceImpactedBy",
+      "ProductReferencesOrReferencedBy",
+      "ProductSpecificationReferencesOrReferencedBy",
+      "SecurityEntityReferences",
+      "SecurityThreatActorAffiliatedWith",
+      "ShoppingCartItemReferencesReferencedBy",
+      "ShoppingCartOfferingItemReferencedBy",
+      "ShoppingCartReferencesReferencedBy",
+      "SoftwareRunningOn",
+      "TpeRepresentsTpeInOtherView"
+    ]
+  },
+  "dropped_foreign_keys": {
+    "FK from a primary key to itself": 37,
+    "child table excluded (ABE)": 577,
+    "child table excluded (NOISE)": 7,
+    "duplicate of another FK": 38,
+    "empty REFERENCES () in source": 7,
+    "references excluded table (ABE)": 17,
+    "references excluded table (NOISE)": 2
+  },
+  "column_renames": [
+    {
+      "table": "PARTY_PAYMENT",
+      "column": "PARTY_ROLE_ID_2",
+      "was": "PARTY_ROLE_ID",
+      "ea_column": "_partyRole",
+      "reason": "duplicate name"
+    },
+    {
+      "table": "SALES_LEAD",
+      "column": "RELATED_SALES_LEAD_ID",
+      "was": "SALES_LEAD_ID",
+      "ea_column": "salesLead",
+      "reason": "duplicate name"
+    }
+  ],
+  "files": {
+    "10_core_tables_common.sql": 1389,
+    "10_core_tables_engaged_party.sql": 386,
+    "10_core_tables_customer.sql": 96,
+    "10_core_tables_product.sql": 160,
+    "10_core_tables_service.sql": 149,
+    "10_core_tables_resource.sql": 309,
+    "10_core_tables_market_sales.sql": 191,
+    "10_core_tables_enterprise.sql": 46,
+    "20_core_foreign_keys.sql": 4518,
+    "30_core_tags.sql": 2726,
+    "40_meta_catalog.sql": 127,
+    "50_analytics_views_common.sql": 1389,
+    "50_analytics_views_engaged_party.sql": 386,
+    "50_analytics_views_customer.sql": 96,
+    "50_analytics_views_product.sql": 160,
+    "50_analytics_views_service.sql": 149,
+    "50_analytics_views_resource.sql": 309,
+    "50_analytics_views_market_sales.sql": 191,
+    "50_analytics_views_enterprise.sql": 46
+  },
+  "self_check_errors": []
+}
