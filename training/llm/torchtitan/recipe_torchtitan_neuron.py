@@ -33,7 +33,11 @@ LOCAL_DATASET = "otel_domain_corpus"
 
 
 def _load_local_jsonl(dataset_path: str, **kwargs):
-    return load_dataset("json", data_files=dataset_path, split="train", streaming=True)
+    # The shipped sample corpus is tiny; cycle its rows so split_dataset_by_node
+    # gives every DP rank data (up to 64 ranks on one trn2.48xlarge).
+    return load_dataset(
+        "json", data_files=dataset_path, split="train", streaming=True
+    ).repeat(None)
 
 
 def _text_from_sample(sample) -> str:

@@ -118,9 +118,10 @@ NGPU=64 MODULE=torchtitan_neuron.models.qwen3 CONFIG=qwen3_8b_tp4_fsdp16_sac \
 ```
 
 Run an OTel-data TorchTitan Neuron smoke through this launcher (random-init debugmodel, no
-HF weights; uses `recipe_torchtitan_neuron.py` and `data/OTel_LLM_sample_10.jsonl`). The
-launcher detected `platform=neuron` and passed a 4-rank FSDP2 run on a `trn2.48xlarge` spot
-instance; the 64-rank command is the same path sized for the full node:
+HF weights; uses `recipe_torchtitan_neuron.py` and `data/OTel_LLM_sample_10.jsonl`, whose
+rows are cycled so every DP rank receives data after `split_dataset_by_node`). The launcher
+detected `platform=neuron` and passed a 4-rank FSDP2 run on a `trn2.48xlarge` spot instance;
+the 64-rank command is the same path sized for the full node:
 
 ```bash
 python train_llm_torchtitan.py --titan-repo .env_torchtitan/torchtitan-neuron \
