@@ -1,12 +1,13 @@
-# Porting: running the same stacks on ROCm and on CUDA
+# Porting: running the same stacks on ROCm, CUDA and Neuron
 
-The launchers, the reward and the data contract are identical on both platforms. Only two things
-differ: how a GPU is selected, and how the environment is built.
+The launchers, the reward and the data contract are identical across platforms. What differs is
+how a device is selected and how the environment is built.
 
 ## The platform switch
 
-One environment variable, `GRPO_PLATFORM=rocm|cuda`, defaulting to `rocm`. It switches GPU selection
-and nothing else: no training logic, no hyperparameters, no reward behaviour depends on it.
+One environment variable, `GRPO_PLATFORM=rocm|cuda|neuron`, defaulting to `rocm`. It selects the
+device and, on Neuron, the serving flags vLLM Neuron needs; no training logic, hyperparameters or
+reward behaviour depends on it.
 
 | | ROCm | CUDA |
 |---|---|---|
@@ -78,37 +79,55 @@ matching `token_ids`/`token_logprobs` for `logprobs=0` and `logprobs=1` at tempe
 `logprob_token_ids=[100,200]` succeeded. `logprobs=-1` is rejected by vLLM's default
 `max_logprobs=20` (full vocab 32000) before the engine.
 
+On 2026-12-24, a complete single-cycle Muse-Glimmer-30B GRPO run on `trn2.48xlarge` Spot
+finished end-to-end (`GRPO_RC=0`): vLLM Neuron TP=4 BF16 with native multi-LoRA, an 8-rank
+SimpleFSDP LoRA trainer (`--distribution-strategy fsdp --block-size 1024`), and a real
+Qwen3-4B CPU judge (`GRPO_JUDGE_RUBRIC=v2-expected`). Rollout took 189.9 s for 7,452 tokens
+(39.2 tok/s) with 0 errors and 8/8 completions carrying old logprobs; the judge took 41.8 s
+(reward mean 0.7797, std 0.0864, 0 failures); all 8 train rows were used and the training job
+`COMPLETED` (step 14.049 s, GRPO loss 0.48796, `mean_ratio=1.0006`, `clip_frac=0`). PEFT export
+produced 832 tensors / 416 LoRA modules / 104,792,064 parameters in 6.8 s, and the adapter was
+live-loaded through vLLM `/v1/load_lora_adapter` in 1.5 s (total cycle wall time 286.3 s).
+The adapter-delivery readiness fix in `farbodtavakkoli/OTel#19` prunes removed/stale registered
+jobs and waits for `adapter_config.json` + `adapter_model.safetensors` before delivering an
+adapter; without it the first run failed sync with a 404 after an export race and stale-registry
+lookup. This was a single 1-step smoke cycle, not a throughput benchmark.
+
 Limitations of this validation:
 
-- The policy is still TinyLlama-1.1B with a deterministic stub judge; Muse-Glimmer-30B GRPO with
-  a real external judge remains pending.
+- The TinyLlama-1.1B validation above uses a deterministic stub judge; the Muse-Glimmer-30B run
+  uses a real Qwen3-4B CPU judge but is a single 1-step smoke cycle (no multi-cycle continuation
+  or held-out evaluation yet).
 - Qwen3-0.6B cannot be the GRPO policy on this vLLM Neuron build: stock `Qwen3ForCausalLM`
   does not declare `SupportsLoRA`, and after adding the LoRA wiring in a local derived image
   the NKI QKV prefill kernel fails with `qkv_cte LoRA does not support qk_norm`.
   SmolLM2-360M-Instruct fails the QKV kernel's `hidden_size % 128 == 0` requirement.
   TinyLlama-1.1B was used because it passes both the NKI QKV and TKG (with
   `--max-num-batched-tokens=128`) LoRA kernels.
-- Muse-Glimmer live multi-LoRA serving is validated separately, but an end-to-end GRPO cycle
-  with Muse-Glimmer as policy (or a real external judge) remains pending; do not treat this as
-  full Muse-Glimmer GRPO support.
+- Muse-Glimmer-30B GRPO is validated for one full cycle (rollout with old logprobs → judge →
+  8-rank SimpleFSDP LoRA training → PEFT export → live vLLM adapter load); multi-cycle
+  continuation, held-out evaluation and throughput benchmarks remain to be run. Its serving
+  path requires the covex-neuron Muse-Glimmer plugin on the vLLM Neuron image.
 
-## Selected Trainium workstreams (2026-12-18)
+## Selected Trainium workstreams (2026-12-18, updated 2026-12-24)
 
 The current Trainium-only scope under review with the OTel roadmap leads is:
 
 1. **GRPO rollout support on Trainium** (Stanford collaboration) — serving-side native Muse-Glimmer
-   multi-LoRA and a 2-cycle TinyLlama GRPO loop with real old logprobs are hardware-validated
-   (see [Neuron launcher support](#neuron-trainium2-launcher-support)); remaining work is
-   Muse-Glimmer-30B GRPO with a real external judge.
+   multi-LoRA, a 2-cycle TinyLlama GRPO loop with real old logprobs, and a full single-cycle
+   Muse-Glimmer-30B GRPO run with a real Qwen3-4B judge are hardware-validated
+   (see [Neuron launcher support](#neuron-trainium2-launcher-support)); multi-cycle continuation,
+   held-out evaluation and throughput benchmarks remain.
 2. **TorchTitan support for Trainium** (DDP/FSDP, Meta collaboration) — port/document
    `aws-neuron/torchtitan-neuron` for Trainium (`torch-neuronx` native device; FSDP2/SimpleFSDP/TP/DDP;
    TorchTitan's Neuron config registry) and validate a finite-loss smoke run.
 3. **ScalarLM Trainium2 Docker container** — build, validate and document
    `farbodatdocker/scalarlm:trainium2-v1.0` from pinned Neuron serving/training base images;
    build, environment, base-serving runtime, LoRA training (standalone/Slurm-only/API and
-   concurrent with vLLM), checkpoint resume, adapter/merged export and the MRv1 old-logprobs
-   GRPO smoke are validated in #14; Muse-Glimmer-30B GRPO with a real judge remains pending in
-   [DOCKER_IMAGE_TRAINIUM2.md](../training/llm/scalarlm/docs/DOCKER_IMAGE_TRAINIUM2.md).
+   concurrent with vLLM), checkpoint resume, adapter/merged export, the MRv1 old-logprobs GRPO
+   smoke and the Muse-Glimmer-30B GRPO run with a real judge are validated in #14 and recorded
+   in [DOCKER_IMAGE_TRAINIUM2.md](../training/llm/scalarlm/docs/DOCKER_IMAGE_TRAINIUM2.md);
+   publishing the image remains pending.
 
 These items are Trainium-only; AMD/NVIDIA, world-model/JEPA, OCR, data/harness and workshop items
 are out of scope. Details and blockers are tracked in the Trainium porting plan.
