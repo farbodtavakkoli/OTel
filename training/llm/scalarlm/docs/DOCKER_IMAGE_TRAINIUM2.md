@@ -1,14 +1,15 @@
 # ScalarLM server image: AWS Trainium2
 
 Status: **build, environment, base-serving runtime, LoRA training (including concurrent
-serving + training), checkpoint resume/export, serving an exported adapter through vLLM and
-a 2-cycle TinyLlama-1.1B GRPO smoke validated on 2026-12-18/21** from public SDK 2.34 Neuron
-DLC images (see [Build validation](#build-validation-2026-12-18),
-[Training smoke](#training-smoke-2026-12-18) and
-[Runtime validation](#runtime-validation-2026-12-18)); GRPO with Muse-Glimmer-30B or a real
-external judge remains pending (Qwen3-0.6B LoRA is blocked by the vLLM Neuron qk_norm kernel;
-the smoke uses TinyLlama-1.1B and the local stub judge). The earlier README's Gemma4 test
-claim is not acceptance evidence.
+serving + training), checkpoint resume/export, serving an exported adapter through vLLM,
+a 2-cycle TinyLlama-1.1B GRPO smoke with a local stub judge and a one-cycle Muse-Glimmer-30B
+GRPO smoke with a real Qwen3-4B CPU judge validated on 2026-12-18/21/22/24** from public
+SDK 2.34 Neuron DLC images (see [Build validation](#build-validation-2026-12-18),
+[Training smoke](#training-smoke-2026-12-18),
+[Runtime validation](#runtime-validation-2026-12-18) and
+[GRPO validation (2026-12-24)](#grpo-validation-2026-12-24)). Qwen3-0.6B LoRA is blocked by
+the vLLM Neuron qk_norm kernel; the TinyLlama smoke uses the local stub judge. The earlier
+README's Gemma4 test claim is not acceptance evidence.
 Client setup and GPU workflows remain in [the client README](../readme_scalarlm.md).
 See the [canonical hardware image table](../readme_scalarlm.md#server-image).
 
@@ -170,8 +171,8 @@ Container launch, API/vLLM health, generation and the LoRA training smoke (stand
 Slurm-only, end-to-end through the ScalarLM API, and concurrent with vLLM serving) are
 validated below, along with checkpoint resume, adapter/merged export, serving an exported
 adapter through vLLM and a 2-cycle TinyLlama-1.1B GRPO smoke via the #10 launcher (see
-[Training smoke](#training-smoke-2026-12-18)). Muse-Glimmer-30B GRPO with a real judge remains
-pending.
+[Training smoke](#training-smoke-2026-12-18)); the Muse-Glimmer-30B GRPO run with a real
+Qwen3-4B judge is recorded in [GRPO validation (2026-12-24)](#grpo-validation-2026-12-24).
 
 ## Training smoke (2026-12-18)
 
@@ -274,8 +275,34 @@ Result:
   `/v1/completions` probes returned matching `token_ids`/`token_logprobs` for `logprobs=0` and
   `1` at temperature 0 and 1.0 (temperature 1.0 returned distinct random sampled-token
   logprobs); `logprob_token_ids=[100,200]` succeeded; `logprobs=-1` is rejected by vLLM's
-  default `max_logprobs=20` (full vocab 32000). Muse-Glimmer-30B GRPO with a real judge remains
-  pending.
+  default `max_logprobs=20` (full vocab 32000). The Muse-Glimmer-30B GRPO run with a real
+  Qwen3-4B judge is recorded in [GRPO validation (2026-12-24)](#grpo-validation-2026-12-24).
+
+## GRPO validation (2026-12-24)
+
+A complete single-cycle Muse-Glimmer-30B GRPO smoke ran on `trn2.48xlarge` Spot using the
+Trainium2 image built from this branch at `4fd3bad` (including `7eab995`), the PR #10 launcher,
+the covex-neuron Muse-Glimmer vLLM Neuron plugin (`Covex-Code/covex-neuron#31/#32/#35/#40`),
+vLLM Neuron 0.32.0 / vllm-neuron 0.32.0.1.3.0 at TP=4 BF16 with native multi-LoRA, an 8-rank
+SimpleFSDP trainer (`--distribution-strategy fsdp --block-size 1024`), and a real Qwen3-4B CPU
+judge (`GRPO_JUDGE_RUBRIC=v2-expected`). The run completed with `GRPO_RC=0` (`total_wall_s`
+286.3 s):
+
+| Phase | Measurement |
+|---|---|
+| Rollout | 189.9 s, 7,452 tokens, 39.2 tok/s; 0 errors; 8/8 completions with old logprobs |
+| Judge | 41.8 s; reward mean 0.7797 (std 0.0864); 0 failures; 8/8 train rows |
+| Training job | `COMPLETED`; step 14.049 s (micro-batch 7.95 s); GRPO loss 0.48796; `mean_ratio` 1.0006; `clip_frac` 0; 405 tokens / 1 sequence |
+| PEFT export | 6.8 s; 832 tensors; 416 LoRA modules; 104,792,064 parameters |
+| Live adapter sync | 1.5 s; vLLM `/v1/load_lora_adapter` loaded the adapter and `/v1/models` listed it |
+
+The first attempt completed rollout, judge, training and export but failed adapter sync with a
+404 because ScalarLM delivered an adapter before `adapter_config.json` /
+`adapter_model.safetensors` existed and retained a stale registered job. The adapter-delivery
+readiness fix (`farbodtavakkoli/OTel#19`) prunes removed jobs and waits for both exported files;
+after applying it, the rerun above completed end to end. This was a one-step smoke cycle, not a
+multi-cycle or throughput benchmark. See the [ScalarLM client README](../readme_scalarlm.md#grpo)
+for the GRPO workflow.
 
 ## Acceptance gates
 
@@ -290,7 +317,7 @@ Result:
 | Model and compilation | Model revision, dtype, sequence and batch settings, peak memory and cache reuse |
 
 Build, environment, base-serving, training (including concurrent serving + training),
-resume/export, exported-adapter serving and a TinyLlama-1.1B GRPO smoke (local stub judge,
-including MRv1 old-logprobs validation on 2026-12-22) are validated (2026-12-18/21/22). GRPO
-with Muse-Glimmer-30B or a real external judge remains pending; do not publish a verified
-support claim until those results are recorded here.
+resume/export, exported-adapter serving, a TinyLlama-1.1B GRPO smoke (local stub judge,
+including MRv1 old-logprobs validation on 2026-12-22) and a one-cycle Muse-Glimmer-30B GRPO
+smoke with a real Qwen3-4B judge (2026-12-24) are validated (2026-12-18/21/22/24). This is
+single-cycle smoke validation, not a throughput benchmark; publishing the image remains pending.

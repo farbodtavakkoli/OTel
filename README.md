@@ -140,7 +140,7 @@ the workloads beneath it.
 |---|---|
 | **AMD Instinct MI355X** (ROCm 7.2) | Training and inference. TensorRT-LLM is NVIDIA-only; the KTransformers ROCm kernel path works but its serving layer is blocked by CUDA-pinned dependencies. |
 | **NVIDIA H100** (CUDA 13) | Training and inference. `training/llm/primus` is AMD-only by design. |
-| **AWS Trainium2** | Documented training and inference path through ScalarLM using Neuron PyTorch and the vLLM Neuron plugin. Requires a locally built image; runtime adapter loading and GRPO are not supported on this path. See the [Trainium2 guide](training/llm/scalarlm/readme_scalarlm.md#trainium2). |
+| **AWS Trainium2** | Documented training and inference path through ScalarLM using Neuron PyTorch and the vLLM Neuron plugin. Requires a locally built image (build and runtime validated from public SDK 2.34 Neuron DLC bases); native multi-LoRA adapter loading and GRPO are validated on `trn2.48xlarge` (TinyLlama-1.1B stub-judge smoke and a one-cycle Muse-Glimmer-30B smoke with the covex-neuron plugin and a Qwen3-4B judge). See the [Trainium2 guide](training/llm/scalarlm/readme_scalarlm.md#trainium2). |
 | **Apple silicon** | Inference through `inference/mlx`. Training paths via MPS/CPU are selected. Confirm support in the recipe README first. |
 | **Intel hardware** | Selected paths via XPU, SYCL, AMX, and CPU backends — support varies by framework and device. |
 | **Tenstorrent Blackhole Galaxy** | LLM inference through `inference/tenstorrent`. Training is not covered. |
@@ -258,7 +258,7 @@ embeddings = model.encode(sentences, normalize_embeddings=True)
 | [MI355X inference notes](docs/mi355x_inference_notes.md) | ROCm serving lessons and FP8 findings |
 | [H100 training notes](docs/h100_training_notes.md) | CUDA training lessons and porting from ROCm |
 | [H100 inference notes](docs/h100_inference_notes.md) | CUDA serving lessons and TensorRT-LLM/SGLang findings |
-| [ScalarLM Trainium2 guide](training/llm/scalarlm/readme_scalarlm.md#trainium2) | Neuron environment, local image build, deployment, and limitations |
+| [ScalarLM Trainium2 guide](training/llm/scalarlm/readme_scalarlm.md#trainium2) | Neuron environment, local image build, deployment, validation results, and limitations |
 | Each recipe README (`readme_<framework>.md` under `training/`, `README.md` under `inference/`) | Exact installation, smoke and full runs, arguments, outputs, and platform status |
 
 ## Responsible Use and Limitations
