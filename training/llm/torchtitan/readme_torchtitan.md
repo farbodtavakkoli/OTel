@@ -119,14 +119,14 @@ NGPU=64 MODULE=torchtitan_neuron.models.qwen3 CONFIG=qwen3_8b_tp4_fsdp16_sac \
 
 Run an OTel-data TorchTitan Neuron smoke through this launcher (random-init debugmodel, no
 HF weights; uses `recipe_torchtitan_neuron.py` and `data/OTel_LLM_sample_10.jsonl`, whose
-rows are cycled so every DP rank receives data after `split_dataset_by_node`). The launcher
-detected `platform=neuron` and passed a 4-rank FSDP2 run on a `trn2.48xlarge` spot instance;
-the 64-rank command is the same path sized for the full node:
+rows are cycled with `.repeat(None)` so every DP rank receives data after
+`split_dataset_by_node`). On one `trn2.48xlarge` Spot instance (64 logical NeuronCores at
+LNC=2), the 64-rank debugmodel and Qwen3-8B smoke runs both completed on 2026-12-28:
 
 ```bash
 python train_llm_torchtitan.py --titan-repo .env_torchtitan/torchtitan-neuron \
   --module recipe_torchtitan_neuron --config trainium_debugmodel_smoke --ngpu 64 \
-  --extra --training.steps 4 --metrics.log_freq 1
+  --extra --training.steps 2 --metrics.log_freq 1
 ```
 
 For the real Qwen3-8B recipe with OTel data and HF checkpoint load/save:
@@ -137,8 +137,21 @@ export TITAN_CPT_JSONL=/data/domain_corpus.jsonl
 export TITAN_OUT=$OUTPUT_DIR/torchtitan-neuron
 python train_llm_torchtitan.py --titan-repo .env_torchtitan/torchtitan-neuron \
   --module recipe_torchtitan_neuron --config trainium_qwen3_8b_smoke --ngpu 64 \
-  --extra --training.steps 20 --metrics.log_freq 1
+  --extra --training.steps 2 --metrics.log_freq 1
 ```
+
+Validated measurements (2 steps, `--metrics.log_freq 1`):
+
+| Run | Mesh | Measurements |
+|---|---|---|
+| `trainium_debugmodel_smoke` | FSDP2, `dp_shard=64` | 31,987,968 dense params; step 1 compile loss 7.79766, TPS 21; step 2 loss **5.76362**, grad_norm **8.1154**, memory 0.27 GiB, TPS **3,889**, 1.14 TFLOPS; exit 0 |
+| `trainium_qwen3_8b_smoke` | TP=4 × FSDP=16 | HF load **4.67 s**; step 1 compile loss 1.71960, memory 11.00 GiB (45.85%), TPS 13; step 2 loss **6.18394**, grad_norm **46.2288**, memory **12.38 GiB (51.57%)**, TPS **417**, **21.97 TFLOPS**, MFU **13.90%**; HF bf16 export **131.83 s** (5 shards = 16.38 GB + 320 rank shards); exit 0 |
+
+The first 64-rank attempt without row cycling hung at step 1: HuggingFace's `"auto"`
+sharding of the 10-row single-file streaming sample (per-example sharding via
+`split_dataset_by_node`) left ranks 10–63 with empty streams, so 54 ranks re-looped while
+ranks 0–9 waited in the step-1 all-reduce until the 600 s timeout. Cycling the sample in
+`_load_local_jsonl` (`.repeat(None)`) fixed both runs; the launcher unit tests (4) pass.
 
 DDP instead of FSDP2: set both degrees explicitly, for example with four logical cores:
 
