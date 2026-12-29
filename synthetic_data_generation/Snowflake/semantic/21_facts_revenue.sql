@@ -164,8 +164,11 @@ ORDER BY d.BILL_MONTH, cp.CUSTOMER_ID;
 
 -- -----------------------------------------------------------------------------
 -- FCT_TOPUP: prepaid top-ups. They are customer payments that settle no bill (no
--- CustomerPaymentItem) and are not points redemptions (no LoyaltyBurn). The net
--- amount removes the VAT of the customer's region, from TaxDefinition.
+-- CustomerPaymentItem on a bill: since data release V5 a top-up has one, on the card's prepaid
+-- balance) and are not points redemptions (no LoyaltyBurn), with a top-up's
+-- business ID (CAR-...): since data release V5 SID also holds shop and online sales paid
+-- at checkout, which settle no bill either. The net amount removes the VAT of the
+-- customer's region, from TaxDefinition.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE TABLE SID_ANALYTICS.SEMANTIC.FCT_TOPUP (
     TOPUP_ID         NUMBER(38,0)  NOT NULL COMMENT 'SID CustomerPayment ID',
@@ -191,6 +194,7 @@ FROM SID_ANALYTICS.ENGAGED_PARTY.CUSTOMER_PAYMENT cp
 LEFT JOIN SID_CORE.ENGAGED_PARTY.PAYMENT_METHOD pm ON pm.PAYMENT_METHOD_ID = cp.PAYMENT_METHOD_ID
 LEFT JOIN SID_ANALYTICS.SEMANTIC.DIM_CUSTOMER c ON c.CUSTOMER_ID = cp.CUSTOMER_ID
 LEFT JOIN vat v ON v.REGION = COALESCE(c.REGION, 'Continente')
-WHERE NOT EXISTS (SELECT 1 FROM SID_CORE.COMMON.CUSTOMER_PAYMENT_ITEM pi WHERE pi.CUSTOMER_PAYMENT_ID = cp.CUSTOMER_PAYMENT_ID)
+WHERE cp.ID LIKE 'CAR-%'
+  AND NOT EXISTS (SELECT 1 FROM SID_CORE.COMMON.CUSTOMER_PAYMENT_ITEM pi WHERE pi.CUSTOMER_PAYMENT_ID = cp.CUSTOMER_PAYMENT_ID AND pi.CUSTOMER_BILL_ID IS NOT NULL)
   AND NOT EXISTS (SELECT 1 FROM SID_CORE.ENGAGED_PARTY.LOYALTY_BURN b WHERE b.CUSTOMER_PAYMENT_ID = cp.CUSTOMER_PAYMENT_ID)
 ORDER BY 3;

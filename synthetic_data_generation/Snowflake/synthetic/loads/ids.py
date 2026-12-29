@@ -43,6 +43,10 @@ CODES = {
     "NOTIFICATION_ROLE": 704, "REQUEST": 705, "REQUEST_ROLE": 706, "CAMPAIGN": 707, "CAMPAIGN_WAVE": 708,
     "WAVE_LIST": 709, "CAMPAIGN_CONTACT": 710, "CAMPAIGN_CONTACT_MEANS": 711, "SECURITY_INCIDENT": 712,
     "SECURITY_RELATED_PARTY": 713, "SECURITY_EVENT": 714, "TICKET_ROLE": 715, "CUSTOMER_PROBLEM_ROLE": 716,
+    # campaign target and control groups, retention offers at a term's end (750-759)
+    "CAMPAIGN_GROUP": 750, "RETENTION_OFFER": 751, "RETENTION_OFFER_MEANS": 752,
+    # site power and energy (330-339)
+    "POWER_SUPPLY": 330, "ENERGY_COST": 331, "METRIC_MEASURE_ENE": 332,
     # billing extras
     "DUNNING_NOTICE": 409, "PARTY_BILL": 410, "BILL_SPEC": 411, "BILL_FORMAT": 412, "BILL_MEDIA": 413, "RATE_SPEC": 414,
     "PM_SPEC": 415, "DUNNING_RULE": 416, "DUNNING_CASE_RULE": 417,
@@ -91,6 +95,10 @@ assert len(set(CODES.values())) == len(CODES), "duplicate type codes"
 _families = {b + k for b in UCV_BASE.values() for k in range(1, 20)}
 assert not _families & set(CODES.values()), "usage characteristic codes overlap type codes"
 
+def _blocks(*ranges: range) -> set[int]:
+    return {c for r in ranges for c in r}
+
+
 # Free code ranges reserved for the extension modules' own extra codes (see register()).
 RESERVED = {
     "topology": range(315, 330), "performance": range(614, 640), "orders": range(243, 260),
@@ -99,10 +107,21 @@ RESERVED = {
     "complaints": range(640, 650), "sales": range(450, 480), "digital": range(480, 500),
     "network_depth": range(350, 400), "care": range(650, 680), "policy": range(680, 700),
     "intent": range(820, 850), "plan": range(50, 60), "security": range(60, 80),
+    # Data release V5: the tables an operator like SnowTelco holds that V4 left empty. Facts the
+    # data already holds (39-43), new world facts (44-50) and what the semantic layer finds (95).
+    "catalog_links": range(151, 176), "network_links": range(176, 186), "accounts_links": range(186, 196),
+    "parties_links": _blocks(range(196, 200), range(215, 220)), "interactions_links": range(280, 295),
+    "projects": _blocks(range(295, 300), range(39, 44)), "security_detail": _blocks(range(44, 50), range(1, 5)),
+    "marketing_plans": range(80, 90), "wholesale": range(90, 98), "payments": _blocks(range(98, 100), range(333, 341)),
+    "network_ops": _blocks(range(341, 350), range(5, 10)), "care_detail": range(504, 520),
+    "writeback": range(753, 760),
 }
 # SYN_ID (02_world_00_base.sql) takes codes 1 to 899 only, which keeps every ID below 2^53: a
 # code outside that gives NULL IDs.
-assert all(1 <= r.start and r.stop <= 900 for r in RESERVED.values()), "a reserved range is outside SYN_ID's codes 1-899"
+assert all(1 <= min(r) and max(r) < 900 for r in RESERVED.values()), "a reserved range is outside SYN_ID's codes 1-899"
+_reserved = [c for r in RESERVED.values() for c in r]
+assert len(_reserved) == len(set(_reserved)), "two modules reserve the same code"
+assert not set(_reserved) & (set(CODES.values()) | _families), "a reserved code is a base code or a usage family's"
 
 
 def register(module: str, extra: dict[str, int]) -> None:

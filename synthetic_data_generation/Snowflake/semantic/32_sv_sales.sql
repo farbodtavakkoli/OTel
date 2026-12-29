@@ -3,6 +3,8 @@
 -- Leads and prospects (B2C acquisition, campaign responses, business requests), B2B
 -- sales opportunities with their account managers, competitors and public procurement
 -- procedures, quote versions, and competitor retail prices against SnowTelco's.
+-- B2B account plans: what each business account holds against its segment, its next offer,
+-- and the renewal risk of its main plan, with the test of that rule against the one before it.
 -- CREATE OR REPLACE ... COPY GRANTS keeps the grants across runs (CREATE OR ALTER
 -- cannot set the SID tags on the logical tables).
 -- =============================================================================
@@ -51,7 +53,12 @@ CREATE OR REPLACE SEMANTIC VIEW SID_ANALYTICS.SEMANTIC.SV_SALES
     account_plans AS SID_ANALYTICS.SEMANTIC.FCT_ACCOUNT_PLAN PRIMARY KEY (CUSTOMER_ID)
       WITH SYNONYMS ('account plan', 'account planning', 'B2B whitespace', 'plano de conta')
       WITH TAG (SID_CORE.GOVERNANCE.SID_DOMAIN = 'MARKET_SALES', SID_CORE.GOVERNANCE.SID_ABE = 'SalesOpportunity, CustomerPartyRoles')
-      COMMENT = 'Each active business account at the end of the data: what it holds of mobile, fixed bundles and IoT / M2M against its segment, the next offer to propose and its list-price potential, what it bills, its renewals and their risk, its service (SLA breaches, tickets, outages) and its open deals.'
+      COMMENT = 'Each active business account at the end of the data: what it holds of mobile, fixed bundles and IoT / M2M against its segment, the next offer to propose and its list-price potential, what it bills, its renewals and the risk its main plan''s commitment gives it, its churn score, its service (SLA breaches, tickets, outages) and its open deals.',
+
+    renewal_risk_test AS SID_ANALYTICS.SEMANTIC.FCT_RENEWAL_RISK_TEST PRIMARY KEY (SNAPSHOT_MONTH, RULE_CODE, RISK_BAND)
+      WITH SYNONYMS ('renewal risk backtest', 'teste do risco de renovação')
+      WITH TAG (SID_CORE.GOVERNANCE.SID_DOMAIN = 'MARKET_SALES', SID_CORE.GOVERNANCE.SID_ABE = 'SalesOpportunity, CustomerPartyRoles')
+      COMMENT = 'Both renewal risk rules, the main plan''s commitment and the rule before it, on seven month ends against the business accounts that left by their own choice in the six months after.'
   )
   RELATIONSHIPS (
     leads_to_months AS leads (LEAD_MONTH) REFERENCES months,
@@ -66,7 +73,9 @@ CREATE OR REPLACE SEMANTIC VIEW SID_ANALYTICS.SEMANTIC.SV_SALES
     loyalty_months_to_months AS loyalty_months (MONTH_START) REFERENCES months,
     loyalty_movements_to_customers AS loyalty_movements (CUSTOMER_ID) REFERENCES customers,
     loyalty_movements_to_months AS loyalty_movements (MONTH_START) REFERENCES months,
-    account_plans_to_months AS account_plans (SNAPSHOT_MONTH) REFERENCES months
+    account_plans_to_months AS account_plans (SNAPSHOT_MONTH) REFERENCES months,
+
+    renewal_risk_test_to_months AS renewal_risk_test (SNAPSHOT_MONTH) REFERENCES months
   )
   FACTS (
     leads.days_to_close AS leads.DAYS_TO_CLOSE COMMENT = 'Days from the first contact to the conversion or the close',
@@ -182,10 +191,21 @@ CREATE OR REPLACE SEMANTIC VIEW SID_ANALYTICS.SEMANTIC.SV_SALES
     account_plans.next_offering AS account_plans.NEXT_OFFERING COMMENT = 'Offering of that family most held in its segment',
     account_plans.next_offering_code AS account_plans.NEXT_OFFERING_CODE COMMENT = 'Its code, e.g. SB_FIB1G_VOZ',
     account_plans.renewal_risk AS account_plans.RENEWAL_RISK WITH SYNONYMS ('renewal risk', 'risco de renovação')
-      COMMENT = 'Alto (a commitment ends within 6 months after an SLA breach, three or more tickets or two or more outages in 12 months), Médio (ends within 6 months) or Baixo',
+      COMMENT = 'Alto (the main plan is out of its minimum term), Médio (its term ends within 6 months) or Baixo (later); within a band, take the accounts by plan_churn_probability',
     account_plans.months_to_renewal AS account_plans.MONTHS_TO_RENEWAL COMMENT = 'Months to the earliest end of a commitment in force',
     account_plans.has_sla_plan AS account_plans.HAS_SLA COMMENT = 'TRUE with a business SLA in force',
-    account_plans.plan_sla_tier AS account_plans.SLA_TIER COMMENT = 'Ouro or Prata'
+    account_plans.plan_sla_tier AS account_plans.SLA_TIER COMMENT = 'Ouro or Prata',
+
+    account_plans.plan_main_term_state AS account_plans.MAIN_TERM_STATE WITH SYNONYMS ('commitment state', 'fidelização')
+      COMMENT = 'The main plan on the snapshot date: Fora de fidelização, Termina em 6 meses or Em fidelização',
+    account_plans.plan_main_commitment_end AS account_plans.MAIN_COMMITMENT_END COMMENT = 'End of the main plan''s current minimum term, or of its last one',
+    account_plans.plan_churn_probability AS account_plans.CHURN_PROBABILITY
+      COMMENT = 'The churn model''s risk of the account leaving in two months, when scored (SOHO and SME with profiling consent): order a band''s accounts by it',
+    account_plans.plan_churn_decile AS account_plans.CHURN_DECILE COMMENT = 'Decile of that score, 10 the riskiest; NULL when not scored',
+    renewal_risk_test.rrt_rule AS renewal_risk_test.RULE COMMENT = 'Fidelização do plano principal (the rule now) or Regra anterior',
+    renewal_risk_test.rrt_rule_code AS renewal_risk_test.RULE_CODE COMMENT = 'FIDELIZACAO or ANTERIOR',
+    renewal_risk_test.rrt_band AS renewal_risk_test.RISK_BAND COMMENT = 'Alto, Médio or Baixo',
+    renewal_risk_test.rrt_band_order AS renewal_risk_test.BAND_ORDER COMMENT = '1 Alto, 2 Médio, 3 Baixo'
   )
   METRICS (
     leads.lead_count AS COUNT(leads.LEAD_ID) WITH SYNONYMS ('number of leads', 'leads', 'número de leads'),
@@ -275,14 +295,28 @@ CREATE OR REPLACE SEMANTIC VIEW SID_ANALYTICS.SEMANTIC.SV_SALES
     account_plans.account_revenue_12m AS SUM(account_plans.REVENUE_12M_EUR) COMMENT = 'What the accounts billed in the 12 complete months to it, EUR',
     account_plans.avg_families_held AS AVG(account_plans.FAMILIES_HELD) COMMENT = 'Mean business product families held per account',
     account_plans.renewals_within_6m AS COUNT_IF(account_plans.MONTHS_TO_RENEWAL <= 6) COMMENT = 'Accounts with a commitment ending within 6 months',
-    account_plans.high_risk_renewals AS COUNT_IF(account_plans.RENEWAL_RISK = 'Alto') WITH SYNONYMS ('at-risk renewals') COMMENT = 'Accounts with a high renewal risk',
+    account_plans.high_risk_renewals AS COUNT_IF(account_plans.RENEWAL_RISK = 'Alto') WITH SYNONYMS ('at-risk renewals')
+      COMMENT = 'Accounts at high renewal risk: their main plan is out of its minimum term',
     account_plans.renewal_fees_6m AS SUM(account_plans.RENEWAL_FEE_EUR) COMMENT = 'Monthly fees of the contracts whose commitment ends within 6 months, EUR',
     account_plans.accounts_with_sla_breach AS COUNT_IF(account_plans.SLA_BREACHES_12M > 0) COMMENT = 'Accounts with an SLA breach in the last 12 months',
-    account_plans.open_deal_mrr AS SUM(account_plans.OPEN_DEALS_MRR_EUR) COMMENT = 'Monthly recurring revenue of the deals in negotiation, EUR'
+    account_plans.open_deal_mrr AS SUM(account_plans.OPEN_DEALS_MRR_EUR) COMMENT = 'Monthly recurring revenue of the deals in negotiation, EUR',
+
+    account_plans.main_renewals_6m AS COUNT_IF(account_plans.MAIN_TERM_STATE = 'Termina em 6 meses')
+      COMMENT = 'Accounts whose main plan''s minimum term ends within 6 months (the Médio band)',
+    account_plans.scored_accounts AS COUNT(account_plans.CHURN_PROBABILITY) COMMENT = 'Accounts the churn model scores',
+    account_plans.avg_churn_probability AS AVG(account_plans.CHURN_PROBABILITY) COMMENT = 'Mean churn probability of the scored accounts (a decimal)',
+    renewal_risk_test.rrt_accounts AS SUM(renewal_risk_test.ACCOUNTS) COMMENT = 'Business accounts active at the month ends, in the band',
+    renewal_risk_test.rrt_leavers AS SUM(renewal_risk_test.LEFT_6M) COMMENT = 'Of them, left by their own choice in the six months after',
+    renewal_risk_test.rrt_leave_rate AS SUM(renewal_risk_test.LEFT_6M) / NULLIF(SUM(renewal_risk_test.ACCOUNTS), 0) COMMENT = 'Share that left (a decimal)',
+    renewal_risk_test.rrt_leaver_share AS SUM(renewal_risk_test.LEFT_6M) / NULLIF(SUM(renewal_risk_test.SNAPSHOT_LEFT), 0)
+      COMMENT = 'The band''s share of all the accounts that left (a decimal): read by rule and band',
+    renewal_risk_test.rrt_lift AS (SUM(renewal_risk_test.LEFT_6M) / NULLIF(SUM(renewal_risk_test.ACCOUNTS), 0))
+                                  / NULLIF(SUM(renewal_risk_test.SNAPSHOT_LEFT) / NULLIF(SUM(renewal_risk_test.SNAPSHOT_ACCOUNTS), 0), 0)
+      COMMENT = 'Its leave rate over that of every account: read by rule and band'
   )
-  COMMENT = 'SnowTelco sales and marketing on a SID-compliant model: leads and prospects, B2B opportunities and quotes, account managers, competitors and their prices, marketing campaigns and the Snow Pontos loyalty programme.'
-  AI_SQL_GENERATION 'account_plans is a snapshot of every active business account at the end of the data, related to the latest month: do not filter it by an earlier month. next_family is the business product family it lacks that most of its segment holds; next_offer_potential_mrr is one subscription at list price, a floor rather than a forecast. Amounts are monthly recurring EUR: deal and quote values exclude VAT; competitor and SnowTelco prices in competitor_prices include VAT. Rates are decimals. win_rate is won over won plus lost deals; lead_conversion_rate is converted over converted plus lost leads; quote_acceptance_rate is accepted over accepted plus rejected quotes. months.month means the month of the first contact for leads, the month the deal was decided for opportunities (deals in negotiation have no month), the month sent for quotes and the month observed for competitor prices. New-business win rates are deal_type = ''Novo cliente''; renewals are almost always won because business churn is low. A lost deal''s competitor is the operator that won it; on a won new-business deal it is the operator the customer left. DIGI and Lycamobile sell only to consumers, so they appear only in competitor_prices. public_procedure is set only for public-sector deals. For a competitor''s price history, group by competitor_offer and price_valid_from. lost_leads_per_sale counts acquisition leads only. Campaigns: campaign_contacts holds every e-mail, SMS and telemarketing contact of the 10 marketing campaigns by contact month, with campaign_type (Aquisição, Retenção, Upsell, Fidelização) and campaign_channel; responses that became leads count in campaign_leads (the same leads have lead_source_group ''Campanha''). The telemarketing contacts are the calls of FCT_TELEMARKETING_CALL in SV_CARE: do not add them twice. Loyalty: loyalty_members and points_outstanding are month-end snapshots, so never sum them over months; loyalty_points_earned, loyalty_points_redeemed and the movements add up over months. Points never expire; a member''s points are cancelled when the customer leaves. A redemption is worth 200 points per euro.'
-  AI_QUESTION_CATEGORIZATION 'This view covers B2B account planning (what each business account holds against its segment, the next offer, renewals and their risk, service history and open deals), and This view covers sales leads and prospects, conversion, B2B opportunities (new business, renewals, retention, expansions), win rates, account managers, public procurement procedures, quotes and discounts, competitors'' retail prices against SnowTelco, marketing campaigns (contacts, responses, leads) and the Snow Pontos loyalty programme (members, points earned and redeemed, rewards). It has no revenue or billing (use SV_REVENUE) and no customer, subscription or SIM counts or porting (use SV_CUSTOMER_BASE): say so for those questions. Customer orders by sales channel and seller (what each channel and agent actually sold and how fast it was delivered) are in SV_DELIVERY. Dealer commissions and the partners'' monthly statements are in SV_PARTNERS; campaign opt-outs (consents withdrawn in reply to a campaign) in SV_RISK.'
+  COMMENT = 'SnowTelco sales and marketing on a SID-compliant model: leads and prospects, B2B opportunities and quotes, account managers, competitors and their prices, B2B account plans and their renewal risk, marketing campaigns and the Snow Pontos loyalty programme.'
+  AI_SQL_GENERATION 'account_plans is a snapshot of every active business account at the end of the data, related to the latest month: do not filter it by an earlier month. next_family is the business product family it lacks that most of its segment holds; next_offer_potential_mrr is one subscription at list price, a floor rather than a forecast. renewal_risk follows the main plan''s minimum term on the snapshot date: Alto out of it, Médio ending within 6 months (main_renewals_6m), Baixo later; within a band, take the accounts by plan_churn_probability, which only SOHO and SME accounts with profiling consent have. renewals_within_6m counts any commitment ending within 6 months, so it is not a part of a band. SLA breaches, tickets and outages are context: in the test they did not tell which accounts leave. renewal_risk_test is by month end (months.month_label) for the rules now and before: read rrt_leaver_share and rrt_lift by rrt_rule and rrt_band. Amounts are monthly recurring EUR: deal and quote values exclude VAT; competitor and SnowTelco prices in competitor_prices include VAT. Rates are decimals. win_rate is won over won plus lost deals; lead_conversion_rate is converted over converted plus lost leads; quote_acceptance_rate is accepted over accepted plus rejected quotes. months.month means the month of the first contact for leads, the month the deal was decided for opportunities (deals in negotiation have no month), the month sent for quotes and the month observed for competitor prices. New-business win rates are deal_type = ''Novo cliente''; renewals are almost always won because business churn is low. A lost deal''s competitor is the operator that won it; on a won new-business deal it is the operator the customer left. DIGI and Lycamobile sell only to consumers, so they appear only in competitor_prices. public_procedure is set only for public-sector deals. For a competitor''s price history, group by competitor_offer and price_valid_from. lost_leads_per_sale counts acquisition leads only. Campaigns: campaign_contacts holds every e-mail, SMS and telemarketing contact of the 10 marketing campaigns by contact month, with campaign_type (Aquisição, Retenção, Upsell, Fidelização) and campaign_channel; responses that became leads count in campaign_leads (the same leads have lead_source_group ''Campanha''). The telemarketing contacts are the calls of FCT_TELEMARKETING_CALL in SV_CARE: do not add them twice. Loyalty: loyalty_members and points_outstanding are month-end snapshots, so never sum them over months; loyalty_points_earned, loyalty_points_redeemed and the movements add up over months. Points never expire; a member''s points are cancelled when the customer leaves. A redemption is worth 200 points per euro.'
+  AI_QUESTION_CATEGORIZATION 'This view covers B2B account planning (what each business account holds against its segment, the next offer, renewals and their risk (on the main plan''s commitment, with the test of that rule against the one before it), service history and open deals), and sales leads and prospects, conversion, B2B opportunities (new business, renewals, retention, expansions), win rates, account managers, public procurement procedures, quotes and discounts, competitors'' retail prices against SnowTelco, marketing campaigns (contacts, responses, leads) and the Snow Pontos loyalty programme (members, points earned and redeemed, rewards). It has no revenue or billing (use SV_REVENUE) and no customer, subscription or SIM counts or porting (use SV_CUSTOMER_BASE): say so for those questions. Customer orders by sales channel and seller (what each channel and agent actually sold and how fast it was delivered) are in SV_DELIVERY. Dealer commissions and the partners'' monthly statements are in SV_PARTNERS; campaign opt-outs (consents withdrawn in reply to a campaign) in SV_RISK.'
   AI_VERIFIED_QUERIES (
     vq_account_whitespace AS (
       QUESTION 'Which business segments have the most whitespace, and what should we propose to them?'
@@ -291,9 +325,9 @@ CREATE OR REPLACE SEMANTIC VIEW SID_ANALYTICS.SEMANTIC.SV_SALES
       SQL 'SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_SALES METRICS account_plans.planned_accounts, account_plans.accounts_with_next_offer, account_plans.next_offer_potential_mrr, account_plans.avg_families_held DIMENSIONS account_plans.plan_segment, account_plans.next_family, account_plans.next_offering) ORDER BY next_offer_potential_mrr DESC NULLS LAST'
     ),
     vq_renewal_risk AS (
-      QUESTION 'How many business accounts renew within six months, and how many of them are at high risk?'
-      VERIFIED_AT 1796601600
-      SQL 'SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_SALES METRICS account_plans.renewals_within_6m, account_plans.high_risk_renewals, account_plans.renewal_fees_6m DIMENSIONS account_plans.plan_segment, account_plans.renewal_risk) ORDER BY plan_segment, renewal_risk'
+      QUESTION 'How many business accounts are at each renewal risk, segment by segment, and what do they bill?'
+      VERIFIED_AT 1797984000
+      SQL 'SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_SALES METRICS account_plans.planned_accounts, account_plans.high_risk_renewals, account_plans.main_renewals_6m, account_plans.account_mrr, account_plans.renewal_fees_6m DIMENSIONS account_plans.plan_segment, account_plans.renewal_risk) ORDER BY plan_segment, renewal_risk'
     ),
     vq_win_rate_by_segment AS (
       QUESTION 'What was the new-business win rate by segment in 2025?'
@@ -353,6 +387,18 @@ CREATE OR REPLACE SEMANTIC VIEW SID_ANALYTICS.SEMANTIC.SV_SALES
       QUESTION 'Which rewards did members redeem their points for in 2025, and what were they worth?'
       VERIFIED_AT 1796169600
       SQL 'SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_SALES METRICS redemptions, movement_points, redemption_value_eur DIMENSIONS loyalty_movements.movement_reason WHERE months.year = 2025 AND loyalty_movements.movement_type = ''Resgate'') ORDER BY redemption_value_eur DESC'
+    ),
+
+    vq_high_risk_accounts AS (
+      QUESTION 'Which business accounts at high renewal risk should we call first?'
+      VERIFIED_AT 1797984000
+      ONBOARDING_QUESTION TRUE
+      SQL 'SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_SALES METRICS account_plans.account_mrr DIMENSIONS account_plans.plan_customer_number, account_plans.plan_account_name, account_plans.plan_segment, account_plans.plan_main_commitment_end, account_plans.plan_churn_decile, account_plans.plan_churn_probability WHERE account_plans.renewal_risk = ''Alto'') ORDER BY plan_churn_probability DESC NULLS LAST, account_mrr DESC NULLS LAST LIMIT 20'
+    ),
+    vq_renewal_risk_test AS (
+      QUESTION 'Which renewal risk rule picks the business accounts that leave within six months?'
+      VERIFIED_AT 1797984000
+      SQL 'SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_SALES METRICS renewal_risk_test.rrt_accounts, renewal_risk_test.rrt_leavers, renewal_risk_test.rrt_leave_rate, renewal_risk_test.rrt_leaver_share, renewal_risk_test.rrt_lift DIMENSIONS renewal_risk_test.rrt_rule, renewal_risk_test.rrt_band_order, renewal_risk_test.rrt_band) ORDER BY rrt_rule, rrt_band_order'
     )
   )
   WITH TAG (SID_CORE.GOVERNANCE.SID_DOMAIN = 'MARKET_SALES')

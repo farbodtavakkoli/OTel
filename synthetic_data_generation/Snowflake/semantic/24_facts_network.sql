@@ -133,11 +133,14 @@ WITH site_rack AS (
     WHERE pa.PLACE_ROLE = 'Instalado no site'
     GROUP BY 1
 ), loc AS (
-    -- GEOMETRY is 'POINT(longitude latitude)'.
-    SELECT GEOGRAPHIC_SITE1_ID AS SITE_ID,
-           TRY_TO_DOUBLE(SPLIT_PART(TRIM(REPLACE(REPLACE(GEOMETRY, 'POINT(', ''), ')', '')), ' ', 2)) AS LAT,
-           TRY_TO_DOUBLE(SPLIT_PART(TRIM(REPLACE(REPLACE(GEOMETRY, 'POINT(', ''), ')', '')), ' ', 1)) AS LON
-    FROM SID_ANALYTICS.COMMON.GEOGRAPHIC_LOCATION WHERE GEOGRAPHIC_SITE1_ID IS NOT NULL
+    -- GEOMETRY is 'POINT(longitude latitude)'. The site's own point (type Sítio de rádio): a central
+    -- office on a radio site has a second location of its own (Central de telecomunicações, V5).
+    SELECT g.GEOGRAPHIC_SITE1_ID AS SITE_ID,
+           TRY_TO_DOUBLE(SPLIT_PART(TRIM(REPLACE(REPLACE(g.GEOMETRY, 'POINT(', ''), ')', '')), ' ', 2)) AS LAT,
+           TRY_TO_DOUBLE(SPLIT_PART(TRIM(REPLACE(REPLACE(g.GEOMETRY, 'POINT(', ''), ')', '')), ' ', 1)) AS LON
+    FROM SID_ANALYTICS.COMMON.GEOGRAPHIC_LOCATION g
+    JOIN SID_ANALYTICS.COMMON.GEOGRAPHIC_LOCATION_TYPE t ON t.GEOGRAPHIC_LOCATION_TYPE_ID = g.GEOGRAPHIC_LOCATION_TYPE_ID
+    WHERE g.GEOGRAPHIC_SITE1_ID IS NOT NULL AND t.NAME = 'Sítio de rádio'
 )
 SELECT s.GEOGRAPHIC_SITE_ID, s.CODE, s.NAME, sr.MUNICIPALITY, COALESCE(bh.DISTRICT, co.DISTRICT), d.REGION,
        loc.LAT, loc.LON, H3_LATLNG_TO_CELL_STRING(loc.LAT, loc.LON, 6), H3_LATLNG_TO_CELL_STRING(loc.LAT, loc.LON, 7),
@@ -763,6 +766,9 @@ WITH cal AS (
      AND sx.SITE_CODE = REGEXP_SUBSTR(p.DESCRIPTION, '^Site ([A-Z0-9]+) ', 1, 1, 'e', 1)
     LEFT JOIN cables cb ON cb.PROBLEM_ID = p.SERVICE_PROBLEM_ID
     LEFT JOIN tickets t ON t.PROBLEM_ID = p.SERVICE_PROBLEM_ID
+    -- One row per site outage or cut: an event's major incident (Incidente maior, V5) is the parent of
+    -- its problems (PROBLEM_HAS_UNDERLYING_PROBLEMS), so counting it too would count them twice.
+    WHERE p.CATEGORY <> 'Incidente maior'
 ), named AS (
     SELECT b.*,
            CASE WHEN b.CATEGORY = 'Corte de rede fixa' THEN UPPER(LEFT(b.CUT_LABEL, 1)) || SUBSTR(b.CUT_LABEL, 2) ELSE b.ALARM_EVENT END AS EVENT,

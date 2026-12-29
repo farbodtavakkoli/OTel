@@ -71,7 +71,7 @@ WITH l AS (
   FROM W_LINE l LEFT JOIN W_LINE_CONTINUITY c ON c.NEW_LINE_N = l.LINE_N
   WHERE l.LINE_TYPE IN ('MOBILE', 'FIXED_VOICE')
 ), first_use AS (
-  SELECT l.*, cu.IS_NEW, cu.CUST_TYPE, a.FIXED_AREA_CODE,
+  SELECT l.*, cu.IS_NEW, cu.CUST_TYPE, cu.WON_FROM, a.FIXED_AREA_CODE,
          -- When the number was obtained: at the line's start for new customers; for existing
          -- ones some time between joining and the current plan.
          IFF(cu.IS_NEW, l.START_DATE,
@@ -84,13 +84,16 @@ WITH l AS (
   -- Mobile numbers ported in keep the donor's prefix. SnowTelco has no historical range: its
   -- own blocks are in the 92 range, which ANACOM opened to new operators in July 2007, so
   -- older numbers are all ported, and most long-standing customers brought their number
-  -- from MEO, NOS or Vodafone (est. 70%; 50% of new customers port in). The donor must
-  -- have been operating when the number was obtained (before 2007: 2006 shares, est.).
+  -- from MEO, NOS or Vodafone (est. 70%; 50% of new customers port in, and 65% of those Floco
+  -- wins from another operator, from that operator). The donor must have been operating when
+  -- the number was obtained (before 2007: 2006 shares, est.).
   SELECT f.*,
          f.LINE_TYPE = 'MOBILE' AND f.COMPONENT <> 'M2M_1GB'
-           AND (f.NUMBER_SINCE < '2007-07-12' OR SYN_U(f.LINE_N, 'portin') < IFF(f.IS_NEW, 0.50, 0.70)) AS PORTED,
-         IFF(d.ITEM IS NOT NULL AND COALESCE(rc.COMMERCIAL_LAUNCH_DATE, '1990-01-01') < f.NUMBER_SINCE, d.ITEM,
-             CASE WHEN SYN_U(f.LINE_N, 'hdonor') < 0.46 THEN 'MEO' WHEN SYN_U(f.LINE_N, 'hdonor') < 0.81 THEN 'Vodafone' ELSE 'NOS' END) AS DONOR,
+           AND (f.NUMBER_SINCE < '2007-07-12'
+                OR SYN_U(f.LINE_N, 'portin') < CASE WHEN f.WON_FROM IS NOT NULL THEN 0.65 WHEN f.IS_NEW THEN 0.50 ELSE 0.70 END) AS PORTED,
+         CASE WHEN f.WON_FROM IS NOT NULL THEN f.WON_FROM
+              WHEN d.ITEM IS NOT NULL AND COALESCE(rc.COMMERCIAL_LAUNCH_DATE, '1990-01-01') < f.NUMBER_SINCE THEN d.ITEM
+              WHEN SYN_U(f.LINE_N, 'hdonor') < 0.46 THEN 'MEO' WHEN SYN_U(f.LINE_N, 'hdonor') < 0.81 THEN 'Vodafone' ELSE 'NOS' END AS DONOR,
          -- New customers bring their fixed number too: 22% of homes and 55% of businesses (est.),
          -- calibrated with the port-outs (W_PORT) to SnowTelco's ~25% of fixed voice in ANACOM's
          -- 23-35 thousand geographic ports a quarter. A geographic number keeps its area code,

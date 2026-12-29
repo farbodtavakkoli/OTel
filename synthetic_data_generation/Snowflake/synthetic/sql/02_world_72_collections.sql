@@ -132,18 +132,74 @@ WHERE COALESCE(q.PAID_DATE, (SELECT END_DATE FROM W_PARAM)) > q.NOTICE_DATE
   AND q.NOTICE_DATE <= (SELECT END_DATE FROM W_PARAM)
   AND NOT (q.ANNULLED AND q.DECIDED_DATE <= q.NOTICE_DATE);
 
--- Prepaid top-ups (no bills): €10, €15 or €20 roughly monthly while active, on any day of the
--- month the line is active (ACT_FROM to ACT_TO: not before it starts, after it ends, or after
--- the last day of the data).
+-- Prepaid renewals and top-ups (no bills; data release V5). The Snow Cartão (CAT_OFFER: 15 GB for
+-- each 30 days with a EUR 15 top-up) renews every month on the day of the month the card was
+-- activated (the month's last day in a shorter month), and the renewal takes the plan's fee (the
+-- price with the customer's VAT) from the card's credit; everything rated against the card
+-- (02_world_68: days abroad outside roam like at home, EU fair-use and permanent-roaming
+-- surcharges) is taken from it on the day it is used. A prepaid credit never goes below zero, so
+-- the customer tops up before a renewal the credit left would not pay for: on the day or up to
+-- three days ahead, inside the renewal's month (est.), with the month's use abroad in view (a
+-- traveller tops up before leaving). Each customer has a usual amount (EUR 10, 15, 20, 25 or 30,
+-- est.) and tops up the smallest multiple of it that covers what the credit lacks; SnowTelco's
+-- channels (MB WAY, Multibanco references, Payshop agents) sell top-ups in steps of EUR 5 (est.).
+-- Every top-up being a multiple of the usual amount U, the top-ups up to a renewal add up to
+-- U x CEIL(what the renewals so far took / U), so each top-up is the step between two such sums.
+-- A card renews, and tops up, while it is active: 02_world_60 gives it usage every day until it
+-- ends (02_world_30), so its plan was paid until then. A card activated before the data starts
+-- carries in the credit its first days need before its first renewal (est.: the credit carried
+-- in is unknown; 02_world_99f).
+CREATE OR REPLACE TABLE W_PREPAID_CYCLE AS
+WITH c AS (
+  SELECT lm.LINE_N, lm.CUST_N, l.START_DATE, lm.MONTH_START, lm.MONTH_IDX, lm.ACT_FROM, lm.ACT_TO, l.OFFER_CODE,
+         DATEADD(day, LEAST(DAY(l.START_DATE), DAY(LAST_DAY(lm.MONTH_START))) - 1, lm.MONTH_START) AS RENEWAL_DATE,
+         -- usual top-up per card (est.): EUR 10 10%, EUR 15 60% (the plan's own amount), EUR 20 18%, EUR 25 6%, EUR 30 6%
+         CASE WHEN SYN_U(lm.LINE_N, '72_tuhab') < 0.10 THEN 10 WHEN SYN_U(lm.LINE_N, '72_tuhab') < 0.70 THEN 15
+              WHEN SYN_U(lm.LINE_N, '72_tuhab') < 0.88 THEN 20 WHEN SYN_U(lm.LINE_N, '72_tuhab') < 0.94 THEN 25 ELSE 30 END AS USUAL_AMOUNT
+  FROM W_LINE_MONTH lm
+  JOIN W_LINE l ON l.LINE_N = lm.LINE_N
+  WHERE l.COMPONENT = 'MOBILE_PREPAID'
+), r AS (
+  -- each record rated against a card, with VAT, in cents, in the cycle of the renewal before it
+  SELECT r.LINE_N,
+         IFF(r.D >= DATEADD(day, LEAST(DAY(l.START_DATE), DAY(LAST_DAY(r.D))) - 1, DATE_TRUNC(month, r.D)),
+             DATE_TRUNC(month, r.D), DATEADD(month, -1, DATE_TRUNC(month, r.D)))::DATE AS CYCLE_MONTH,
+         SUM(ROUND(r.AMOUNT_NET * (1 + ct.VAT_RATE), 2)::NUMBER(38, 2)) AS RATED
+  FROM W_RATED_USAGE r
+  JOIN W_LINE l ON l.LINE_N = r.LINE_N AND l.COMPONENT = 'MOBILE_PREPAID'
+  JOIN W_CUST_TRAIT ct ON ct.CUST_N = r.CUST_N
+  GROUP BY 1, 2
+), k AS (
+  -- one renewal a month, while the card is active and inside the data
+  SELECT c.*, ROUND(pr.MONTHLY_NET_EUR * (1 + ct.VAT_RATE), 2)::NUMBER(38, 2) AS FEE, COALESCE(r.RATED, 0)::NUMBER(38, 2) AS RATED
+  FROM c
+  JOIN W_CUST_TRAIT ct ON ct.CUST_N = c.CUST_N
+  JOIN CAT_PRICE pr ON pr.OFFER_CODE = c.OFFER_CODE AND c.RENEWAL_DATE BETWEEN pr.VALID_FROM AND COALESCE(pr.VALID_TO, '9999-12-31')
+  LEFT JOIN r ON r.LINE_N = c.LINE_N AND r.CYCLE_MONTH = c.MONTH_START
+  WHERE c.RENEWAL_DATE BETWEEN c.ACT_FROM AND c.ACT_TO AND c.RENEWAL_DATE <= (SELECT END_DATE FROM W_PARAM)
+), n AS (
+  SELECT k.*, SUM(k.FEE + k.RATED) OVER (PARTITION BY k.LINE_N ORDER BY k.MONTH_START ROWS UNBOUNDED PRECEDING) AS NEEDS_CUM,
+         (k.USUAL_AMOUNT * CEIL(NEEDS_CUM / k.USUAL_AMOUNT))::NUMBER(38, 2) AS TOPUPS_CUM
+  FROM k
+)
+SELECT n.LINE_N, n.CUST_N, n.MONTH_START, n.MONTH_IDX, n.RENEWAL_DATE, n.USUAL_AMOUNT, n.FEE, n.RATED, n.NEEDS_CUM, n.TOPUPS_CUM,
+       (n.TOPUPS_CUM - LAG(n.TOPUPS_CUM, 1, 0) OVER (PARTITION BY n.LINE_N ORDER BY n.MONTH_START))::NUMBER(38, 2) AS TOPUP_AMOUNT,
+       -- 0 to 3 days ahead of the renewal (est.: 40%, 30%, 20%, 10%), never before the month or the card
+       IFF(TOPUP_AMOUNT > 0,
+           GREATEST(DATEADD(day, -CASE WHEN SYN_U2(n.LINE_N, n.MONTH_IDX, '72_tulead') < 0.40 THEN 0 WHEN SYN_U2(n.LINE_N, n.MONTH_IDX, '72_tulead') < 0.70 THEN 1
+                                       WHEN SYN_U2(n.LINE_N, n.MONTH_IDX, '72_tulead') < 0.90 THEN 2 ELSE 3 END, n.RENEWAL_DATE),
+                    n.MONTH_START, n.START_DATE), NULL) AS TOPUP_DATE,
+       IFF(TOPUP_AMOUNT > 0, IFF(SYN_U2(n.LINE_N, n.MONTH_IDX, 'tuch') < 0.55, 'MBWAY', IFF(SYN_U2(n.LINE_N, n.MONTH_IDX, 'tuch') < 0.85, 'MULTIBANCO', 'PAYSHOP')),
+           NULL)::VARCHAR AS CHANNEL,
+       -- what the cycle leaves before the next renewal's top-up
+       (n.TOPUPS_CUM - n.NEEDS_CUM)::NUMBER(38, 2) AS CREDIT_AFTER
+FROM n;
+
+-- The top-ups: at most one per card and month, in the month of the renewal it pays for.
 CREATE OR REPLACE TABLE W_TOPUP AS
-SELECT lm.LINE_N, lm.CUST_N,
-       DATEADD(day, FLOOR(SYN_U2(lm.LINE_N, lm.MONTH_IDX, 'tuday') * (DATEDIFF(day, lm.ACT_FROM, lm.ACT_TO) + 1))::INT, lm.ACT_FROM) AS TOPUP_DATE,
-       CASE FLOOR(SYN_U2(lm.LINE_N, lm.MONTH_IDX, 'tuamt') * 4) WHEN 0 THEN 10 WHEN 1 THEN 15 WHEN 2 THEN 15 ELSE 20 END AS AMOUNT,
-       IFF(SYN_U2(lm.LINE_N, lm.MONTH_IDX, 'tuch') < 0.55, 'MBWAY', IFF(SYN_U2(lm.LINE_N, lm.MONTH_IDX, 'tuch') < 0.85, 'MULTIBANCO', 'PAYSHOP')) AS CHANNEL
-FROM W_LINE_MONTH lm
-JOIN W_LINE l ON l.LINE_N = lm.LINE_N
-WHERE l.COMPONENT = 'MOBILE_PREPAID' AND lm.ACTIVE_FRACTION > 0.5 AND SYN_U2(lm.LINE_N, lm.MONTH_IDX, 'tu') < 0.85;
-DELETE FROM W_TOPUP WHERE TOPUP_DATE > (SELECT END_DATE FROM W_PARAM);
+SELECT LINE_N, CUST_N, TOPUP_DATE, TOPUP_AMOUNT::NUMBER(4, 0) AS AMOUNT, CHANNEL
+FROM W_PREPAID_CYCLE
+WHERE TOPUP_AMOUNT > 0;
 
 SELECT CASE WHEN COUNT(INVOICE_NO) < COUNT(*) OR COUNT(DISTINCT INVOICE_NO) < COUNT(*) THEN 'CHECK FAILED (billing): invoice numbers missing or repeated'
             WHEN (SELECT COUNT_IF(PAID_DATE IS NOT NULL) - COUNT(DISTINCT RECEIPT_NO) FROM W_PAYMENT) <> 0
@@ -157,6 +213,12 @@ SELECT CASE WHEN COUNT(INVOICE_NO) < COUNT(*) OR COUNT(DISTINCT INVOICE_NO) < CO
               THEN 'CHECK FAILED (billing): top-ups outside the line''s life'
             WHEN (SELECT COUNT_IF(DAY(TOPUP_DATE) >= 28) FROM W_TOPUP) = 0
               THEN 'CHECK FAILED (billing): no top-ups on the 28th to 31st of a month'
+            WHEN (SELECT COUNT(*) - COUNT(DISTINCT LINE_N, DATE_TRUNC(month, TOPUP_DATE)) FROM W_TOPUP) <> 0
+              THEN 'CHECK FAILED (billing): two top-ups of a prepaid card in one month'
+            WHEN (SELECT COUNT(*) FROM W_PREPAID_CYCLE
+                  WHERE CREDIT_AFTER < 0 OR TOPUP_AMOUNT < 0
+                     OR (TOPUP_AMOUNT > 0 AND (TOPUP_DATE > RENEWAL_DATE OR TOPUP_DATE < MONTH_START OR MOD(TOPUP_AMOUNT, USUAL_AMOUNT) <> 0))) > 0
+              THEN 'CHECK FAILED (billing): a prepaid card left below zero, or a top-up after the renewal it pays for or not a multiple of the card''s usual amount'
             WHEN (SELECT COUNT(*) FROM W_BILL b WHERE NOT EXISTS (SELECT 1 FROM W_BILL_TOTAL t WHERE t.BILL_N = b.BILL_N)
                     AND EXISTS (SELECT 1 FROM W_CHARGE ch WHERE ch.BILL_N = b.BILL_N AND ch.CHARGE_TYPE IN ('AJUSTE', 'BONIFICACAO'))) > 0
               THEN 'CHECK FAILED (billing): a credit made a bill zero or negative, so it was never issued'
@@ -183,5 +245,7 @@ SELECT CASE WHEN COUNT(INVOICE_NO) < COUNT(*) OR COUNT(DISTINCT INVOICE_NO) < CO
             ELSE 'billing OK: ' || COUNT(*) || ' bills, avg gross ' || ROUND(AVG(TOTAL_GROSS), 2) || ' EUR; payments '
                  || (SELECT COUNT_IF(PAID_DATE IS NOT NULL) FROM W_PAYMENT) || '; dunning cases ' || (SELECT COUNT(*) FROM W_DUNNING)
                  || ' (' || (SELECT COUNT_IF(DISPUTE_HOLD) FROM W_DUNNING) || ' held by a written contestation, '
-                 || (SELECT COUNT_IF(STATUS LIKE 'Anulado%') FROM W_DUNNING) || ' annulled); top-ups ' || (SELECT COUNT(*) FROM W_TOPUP) END
+                 || (SELECT COUNT_IF(STATUS LIKE 'Anulado%') FROM W_DUNNING) || ' annulled); top-ups ' || (SELECT COUNT(*) FROM W_TOPUP)
+                 || ' (EUR ' || (SELECT ROUND(SUM(AMOUNT) / 1e6, 1) FROM W_TOPUP) || 'M) to ' || (SELECT COUNT(*) FROM W_PREPAID_CYCLE)
+                 || ' prepaid renewals' END
 FROM W_BILL_TOTAL;

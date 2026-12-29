@@ -126,17 +126,19 @@ JOIN a ON a.START_DATE <= m.SNAPSHOT_DATE AND COALESCE(a.END_DATE >= m.MONTH_STA
 ORDER BY m.MONTH_START, a.CUSTOMER_ID;
 
 -- -----------------------------------------------------------------------------
--- FCT_PORT: one row per number portability request (NumberPortInRequest or
--- NumberPortOutRequest), mobile or fixed (telephonyType). The port date is
--- NumberPortabilityRequest.programDate and the other operator its source. The line is the
--- product realized by the ported number that started (port-in) or ended (port-out)
--- closest to the port date.
+-- FCT_PORT: one row per number portability request carried out (NumberPortInRequest or
+-- NumberPortOutRequest), mobile or fixed (telephonyType). The port date is the day the number
+-- moved, the request's end: since data release V5 programDate is the day agreed, which a late
+-- port passed. Refused and withdrawn requests have no programDate, and a ported number returned
+-- to its range holder after the quarantine (NumberRetirementRequest) is no port. The other
+-- operator is the request's source. The line is the product realized by the ported number that
+-- started (port-in) or ended (port-out) closest to the port date.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE TABLE SID_ANALYTICS.SEMANTIC.FCT_PORT (
     PORT_REQUEST_ID NUMBER(38,0) NOT NULL COMMENT 'SID NumberPortabilityRequest ID',
     DIRECTION       VARCHAR      NOT NULL COMMENT 'Entrada (port-in, number won) or Saída (port-out, number lost)',
     TELEPHONY_TYPE  VARCHAR      NOT NULL COMMENT 'Móvel (mobile number) or Fixo (geographic fixed number)',
-    PORT_DATE       DATE         NOT NULL COMMENT 'Day the number moved (programDate)',
+    PORT_DATE       DATE         NOT NULL COMMENT 'Day the number moved (the request''s end; programDate is the day agreed)',
     MONTH_START     DATE         NOT NULL COMMENT 'Month of the port date',
     REQUEST_DATE    DATE         COMMENT 'Day the request was made (BusinessInteraction start)',
     OTHER_OPERATOR  VARCHAR      COMMENT 'Donor operator of a port-in, recipient operator of a port-out',
@@ -148,11 +150,12 @@ CREATE OR REPLACE TABLE SID_ANALYTICS.SEMANTIC.FCT_PORT (
 AS
 WITH r AS (
     SELECT npr.NUMBER_PORTABILITY_REQUEST_ID, IFF(pin.NUMBER_PORT_IN_REQUEST_ID IS NOT NULL, 'Entrada', 'Saída') AS DIRECTION,
-           npr.TELEPHONY_TYPE, npr.PROGRAM_DATE::DATE AS PORT_DATE, bi.START_DATE::DATE AS REQUEST_DATE, npr.SOURCE, npr.RESOURCE_NUMBER_ID
+           npr.TELEPHONY_TYPE, bi.END_DATE::DATE AS PORT_DATE, bi.START_DATE::DATE AS REQUEST_DATE, npr.SOURCE, npr.RESOURCE_NUMBER_ID
     FROM SID_CORE.RESOURCE.NUMBER_PORTABILITY_REQUEST npr
     LEFT JOIN SID_CORE.RESOURCE.NUMBER_PORT_IN_REQUEST pin ON pin.NUMBER_PORT_IN_REQUEST_ID = npr.NUMBER_PORTABILITY_REQUEST_ID
-    LEFT JOIN SID_CORE.COMMON.BUSINESS_INTERACTION bi ON bi.BUSINESS_INTERACTION_ID = npr.NUMBER_PORTABILITY_REQUEST_ID
-    WHERE npr.PROGRAM_DATE IS NOT NULL
+    LEFT JOIN SID_CORE.RESOURCE.NUMBER_PORT_OUT_REQUEST pout ON pout.NUMBER_PORT_OUT_REQUEST_ID = npr.NUMBER_PORTABILITY_REQUEST_ID
+    JOIN SID_CORE.COMMON.BUSINESS_INTERACTION bi ON bi.BUSINESS_INTERACTION_ID = npr.NUMBER_PORTABILITY_REQUEST_ID
+    WHERE npr.PROGRAM_DATE IS NOT NULL AND (pin.NUMBER_PORT_IN_REQUEST_ID IS NOT NULL OR pout.NUMBER_PORT_OUT_REQUEST_ID IS NOT NULL)
 ), line AS (
     SELECT r.NUMBER_PORTABILITY_REQUEST_ID, p.PRODUCT_ID, p.CUSTOMER_ID
     FROM r

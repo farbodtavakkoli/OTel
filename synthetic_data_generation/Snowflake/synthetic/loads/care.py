@@ -160,12 +160,16 @@ def specs() -> list:
          "FORM_OF_ADDRESS": "IFF(a.GENDER = 'F', 'Sra.', 'Sr.')",
          "PARTY_NAME.VALID_FOR_START_DATE_TIME": "a.HIRE_DATE::TIMESTAMP_NTZ"},
         label="contact-centre staff names"))
+    badge = {"INDIVIDUAL_ID": PERSON, "ISSUER_ID": EMPLOYER,
+             "ISSUE_DATE": "a.HIRE_DATE::TIMESTAMP_NTZ", "VALID_FOR_START_DATE_TIME": "a.HIRE_DATE::TIMESTAMP_NTZ",
+             "VALID_FOR_END_DATE_TIME": "a.LEFT_ON::TIMESTAMP_NTZ"}
     s.append(Entity(
-        "EMPLOYEE_IDENTIFICATION", AGENTS, sid("CC_BADGE", "a.AGENT_N"),
-        {"EMPLOYEE_NR": "a.STAFF_NO", "INDIVIDUAL_ID": PERSON, "ISSUER_ID": EMPLOYER,
-         "ISSUE_DATE": "a.HIRE_DATE::TIMESTAMP_NTZ", "VALID_FOR_START_DATE_TIME": "a.HIRE_DATE::TIMESTAMP_NTZ",
-         "VALID_FOR_END_DATE_TIME": "a.LEFT_ON::TIMESTAMP_NTZ"},
-        label="staff badges issued by the employer (SnowTelco or the outsourcer)"))
+        "EMPLOYEE_IDENTIFICATION", AGENTS, sid("CC_BADGE", "a.AGENT_N"), dict(badge, EMPLOYEE_NR="a.STAFF_NO"),
+        where="a.EMPLOYER = 'SNOWTELCO'", label="SnowTelco staff badges"))
+    # The outsourcer's agents are its staff, not SnowTelco's: contractor identifications (EMPLOYEE_IDENTIFICATION until V5).
+    s.append(Entity(
+        "CONTRACTOR_IDENTIFICATION", AGENTS, sid("CC_BADGE", "a.AGENT_N"), dict(badge, CONTRACTOR_NR="a.STAFF_NO"),
+        where="a.EMPLOYER = 'BPO'", label="badges of the outsourcer's staff, issued by the outsourcer"))
 
     # --- roles: role specifications, the outsourcer, the queue teams, the staff ------------------------
     s.append(Entity(
@@ -503,10 +507,9 @@ def specs() -> list:
                         "|| r.CONTACT_N || '): ' || r.REASON",
          "PERIOD": period},
         label="callbacks (DL 134/2009: within two working days, 09:00-22:00)"))
-    s.append(Link("COMMUNICATION_INTERACTION_MEANS", callbacks,
-                  {"COMMUNICATION_INTERACTION_MEANS_ID": sid("CC_CALLBACK_MEANS", "r.CONTACT_N"), "NAME": "'Chamada de retorno'",
-                   "INTERACTION_ID": sid("CC_CALLBACK", "r.CONTACT_N")},
-                  label="callback channel"))
+    s.append(Entity("PHONE_CALL", callbacks, sid("CC_CALLBACK_MEANS", "r.CONTACT_N"),
+                    {"NAME": "'Chamada de retorno'", "INTERACTION_ID": sid("CC_CALLBACK", "r.CONTACT_N")},
+                    label="callback channel (a phone call to the customer)"))
     s.append(Link("COMMUNICATION_INTERACTION_ITEM", callbacks,
                   {"COMMUNICATION_INTERACTION_ITEM_ID": sid("CC_CALLBACK_ITEM", "r.CONTACT_N"), "DESCRIPTION": "r.REASON",
                    "TYPE": "'Motivo do contacto'", "SEQUENCE": "1", "PERIOD": period,

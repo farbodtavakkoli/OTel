@@ -5,8 +5,9 @@
 -- the second one (how much later the service was installed or the fault fixed), the technician's
 -- time at the address, the written complaints about the visit and, for an installation, the
 -- revenue the wait put off: each day at a thirtieth of the ordered offering's latest monthly list
--- price, before VAT. SID records no contractor rates, visit costs or travel times, so no euro
--- figure is put on the visit itself.
+-- price, before VAT. The contractors' prices and invoices are in 2ve_contractors.sql (a visit that
+-- failed for a reason not the contractor's own is paid as a call-out; one that failed for want of
+-- material is not paid); SID records no travel times, and no euro figure is put on the visit here.
 --
 -- How each reason is prevented is a rule, stated here and in the view, not a measurement:
 --   Cliente ausente                           Confirmar a visita na véspera e propor nova marcação
@@ -15,13 +16,18 @@
 --                                             (survey the plant before booking);
 --   Sem acesso ao PT do edifício              Combinar o acesso ao PT do edifício ao marcar
 --                                             (arrange access to the building's telecom room when
---                                             booking).
+--                                             booking);
+--   Técnico sem material ou equipamento       Confirmar o material e o equipamento da obra antes da saída
+--                                             (check the job's material and equipment before the
+--                                             technician sets out).
 -- SV_DELIVERY's scenarios prevent fixed shares (30%, 45%, 60%) of each reason's failures: they are
 -- scenarios, not savings made.
 --
--- Nothing known before a visit predicts its failure in this data: about 14% of the first visits
--- fail, at random, when the committed day is three days or more after the work order opened
--- (almost none otherwise), alike for every contractor, district and kind of customer. A failed
+-- Apart from the contractor, nothing known before a visit predicts its failure in this data: about
+-- 12% of the first visits fail for the common reasons, at random, when the committed day is three
+-- days or more after the work order opened (almost none otherwise), alike for every contractor,
+-- district and kind of customer; of the rest, each contractor's technicians fail for want of material
+-- at its own rate (from 1.0% to 3.5%, graded in 2ve_contractors.sql). A failed
 -- first visit is also dated earlier than a successful one (the second visit keeps the committed
 -- day), so a short booking lead, a Saturday or a morning slot only look riskier: they are not
 -- causes, and nothing here uses them.
@@ -46,7 +52,7 @@ CREATE OR REPLACE TABLE SID_ANALYTICS.SEMANTIC.FCT_FAILED_FIRST_VISIT (
     DISTRICT              VARCHAR       NOT NULL COMMENT 'District of the address visited',
     CONTRACTOR            VARCHAR       COMMENT 'Regional contractor whose technician went',
     CUSTOMER_ID           NUMBER(38,0)  NOT NULL COMMENT 'Customer visited',
-    FAILURE_REASON        VARCHAR       NOT NULL COMMENT 'Why it failed: Cliente ausente (customer not at home), Infraestrutura em falta (necessita obra) (missing infrastructure that needs works) or Sem acesso ao PT do edifício (no access to the building''s telecom room)',
+    FAILURE_REASON        VARCHAR       NOT NULL COMMENT 'Why it failed: Cliente ausente (customer not at home), Infraestrutura em falta (necessita obra) (missing infrastructure that needs works), Sem acesso ao PT do edifício (no access to the building''s telecom room) or Técnico sem material ou equipamento (the contractor''s technician came without the material or equipment)',
     PREVENTION            VARCHAR       NOT NULL COMMENT 'How the reason is prevented, a stated rule: Confirmar a visita na véspera e propor nova marcação (customer absent), Vistoriar a infraestrutura antes de marcar (missing infrastructure) or Combinar o acesso ao PT do edifício ao marcar (no access)',
     VISIT_DATE            DATE          NOT NULL COMMENT 'Day of the failed visit',
     VISIT_MONTH           DATE          COMMENT 'Month of the failed visit; NULL before the reporting calendar starts',
@@ -75,7 +81,8 @@ SELECT v.VISIT_ID, v.VISIT_NUMBER, v.WORK_ORDER_ID, w.WORK_ORDER_NUMBER, v.WORK_
        v.CUSTOMER_ID, v.FAILURE_REASON,
        CASE v.FAILURE_REASON WHEN 'Cliente ausente' THEN 'Confirmar a visita na véspera e propor nova marcação'
                              WHEN 'Infraestrutura em falta (necessita obra)' THEN 'Vistoriar a infraestrutura antes de marcar'
-                             WHEN 'Sem acesso ao PT do edifício' THEN 'Combinar o acesso ao PT do edifício ao marcar' END,
+                             WHEN 'Sem acesso ao PT do edifício' THEN 'Combinar o acesso ao PT do edifício ao marcar'
+                             WHEN 'Técnico sem material ou equipamento' THEN 'Confirmar o material e o equipamento da obra antes da saída' END,
        v.SLOT_DATE, v.SLOT_MONTH, v.SLOT_START,
        s.VISIT_ID, s.SLOT_DATE, DATEDIFF(day, v.SLOT_DATE, s.SLOT_DATE),
        ROUND(DATEDIFF(minute, v.ARRIVED_TS, v.DONE_TS) / 60, 2),

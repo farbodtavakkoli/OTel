@@ -68,6 +68,7 @@ def specs() -> list:
     s.append(Entity(
         "GOAL_TARGET_PART_ROLE", "(SELECT 1 AS N) x", sid("PLAN_TARGET_ROLE", "1"),
         {"CREATION_DATE": since, "GOAL_TARGET_PART_ROLE.VALID_FOR_START_DATE_TIME": since,
+         "GOAL_TARGET_ENTITY_TYPE_ID": sid("PRJ_SPEC", "9000000000001"),  # the company as an organisation (projects.py, data release V5)
          "PARTY_ID": sid("PROVIDER_PARTY", "1"), "ORGANIZATION_ID": sid("PROVIDER_PARTY", "1"),
          "PARTY_ROLE.STATUS": "'Ativo'", "PARTY_ROLE.VALID_FOR_START_DATE_TIME": since,
          "ROOT_ENTITY.ID": "'ALVO-OBJETIVOS-SNOWTELCO'", "ROOT_ENTITY.NAME": "'SnowTelco (empresa)'",

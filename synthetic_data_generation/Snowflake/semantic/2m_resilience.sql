@@ -13,8 +13,9 @@
 --   Sites     a site's battery autonomy is measured: the minutes from its mains-failure alarm to its
 --             batteries-exhausted alarm, the same in every event. Its customer-hours at risk are
 --             the hours it was dark in the events of the data, a year, times the customers around
---             it (as Capex by value counts them: SID links no mobile line to a site). Four more
---             hours of battery would have kept it up for up to four of those hours.
+--             it, as Capex by value counts them: SID records the mobile lines each outage took
+--             down, not every line a site serves. Four more hours of battery would have kept it
+--             up for up to four of those hours.
 --   Value     one ranking across both, by euros per customer-hour kept in service a year; the
 --             outage credits each avoids (Lei 16/2022, art. 129.º) are shown beside it.
 -- The costs are estimates (RESILIENCE_INFO lists them), and the customer-hours are scenarios, not

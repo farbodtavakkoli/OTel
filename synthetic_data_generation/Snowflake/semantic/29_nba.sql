@@ -11,9 +11,10 @@
 -- offers chosen from a customer's usage or top-ups. Offers chosen from what a customer holds and
 -- their contract need the channel's marketing consent only.
 --
--- Campaign responses in the data are a flat 3% whatever the customer (DATA_GUIDE, "Things to
--- know"), so the acceptance rates below are estimates, not learned, and the data cannot show that
--- the actions work better than random targeting. Features exclude what the data dates around a
+-- Campaign responses in the data depend on the channel and the kind of campaign, and each campaign
+-- has a random control group (SID party profiles), so its uplift can be measured; the acceptance
+-- rates below are the data's averages, not learned per customer, so the model cannot show that
+-- its choice of customers beats random targeting. Features exclude what the data dates around a
 -- departure: care contacts and tickets of the month itself, cancellation requests and complaints,
 -- cancellation orders and port-outs. The model cannot be seeded, so scores can move slightly from
 -- one build to the next; everything else is deterministic. Its object is not copied with the
@@ -410,9 +411,10 @@ FROM cal CROSS JOIN tr CROSS JOIN te CROSS JOIN auc;
 -- open ticket or a fault), then a bill in dunning, then retention, then offers, then the direct
 -- debit and the app; within a group the higher expected value goes first. Marketing actions need
 -- the channel's consent (RGPD-MKT_*), and wait while a complaint, a fault or a dunning case is
--- open or when a campaign reached the customer in the last 30 days. Acceptance rates are estimates:
--- 3% for offers, the response rate of SnowTelco's own campaigns in the data; 20% for a renewal
--- offered when the commitment ends; 25% for a retention contact (the share it keeps).
+-- open or when a campaign reached the customer in the last 30 days. Acceptance rates: 3% for offers,
+-- the response to SnowTelco's upsell campaigns in the data (2% by e-mail to 8% by phone); 40% for a
+-- renewal offered when the commitment ends, the share who accept the retention offer in the data;
+-- 25% for a retention contact (est.: the share a retention call keeps).
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE TABLE SID_ANALYTICS.SEMANTIC.DIM_NBA_ACTION (
     ACTION_CODE      VARCHAR      NOT NULL COMMENT 'Action code',
@@ -422,7 +424,7 @@ CREATE OR REPLACE TABLE SID_ANALYTICS.SEMANTIC.DIM_NBA_ACTION (
     IS_MARKETING     BOOLEAN      NOT NULL COMMENT 'A marketing contact: needs the channel''s marketing consent and waits while a complaint, a fault or a dunning case is open, or for 30 days after a campaign contact',
     NEEDS_PROFILING  BOOLEAN      NOT NULL COMMENT 'Chosen from a churn score, usage or top-ups: only for customers who allow profiling (RGPD-PERFIS)',
     CHANNELS         VARCHAR      COMMENT 'Marketing channels in order of preference: the first the customer consented to is used',
-    ACCEPTANCE_RATE  NUMBER(4,3)  COMMENT 'Share expected to take it up (est.): 0.03 for offers, 0.20 for a renewal, 0.25 kept by a retention contact',
+    ACCEPTANCE_RATE  NUMBER(4,3)  COMMENT 'Share expected to take it up: 0.03 for offers, 0.40 for a renewal, 0.25 kept by a retention contact (est.)',
     DESCRIPTION      VARCHAR      NOT NULL COMMENT 'When the action applies and what it proposes',
     CONSTRAINT PK_DIM_NBA_ACTION PRIMARY KEY (ACTION_CODE) RELY
 ) COMMENT = 'Next best action: the actions, their order of precedence and their rules'
@@ -436,7 +438,7 @@ SELECT * FROM VALUES
      'A bill in dunning: offer to pay it in instalments before the service is suspended'),
     ('RETENTION',         'Contactar para reter',               'Retenção',   4, TRUE,  TRUE,  'Telemarketing,E-mail,SMS', 0.25,
      'Among the tenth most likely to leave: a retention offer by phone or in writing'),
-    ('RENEWAL',           'Renovar a fidelização com vantagem', 'Retenção',   4, TRUE,  FALSE, 'Telemarketing,E-mail,SMS', 0.20,
+    ('RENEWAL',           'Renovar a fidelização com vantagem', 'Retenção',   4, TRUE,  FALSE, 'Telemarketing,E-mail,SMS', 0.40,
      'The commitment ends within 90 days: a renewal with an advantage'),
     ('RIGHT_SIZE',        'Passar ao tarifário seguinte',       'Oferta',     5, TRUE,  TRUE,  'E-mail,SMS,Telemarketing', 0.03,
      'A capped line used more than its data in two of the last three months: the next plan up (10 GB to 30 GB to unlimited; 4P to Snow 5 Max)'),

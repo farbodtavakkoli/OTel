@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from sidload import Entity, Link
 
+from .catalog_links import ext, segment_spec
 from .ids import W, q, sid
 
 COMPONENTS = [
@@ -47,6 +48,26 @@ PRODUCT_CHARS = [  # n, name, value type, description
     (5, "Fim do período de fidelização", "date", "Data de fim do período de fidelização"),
     (6, "Tecnologia de acesso", "string", "FTTH, ADSL, satélite, rádio 4G/5G"),
 ]
+# The values products carry for the enumerable characteristics (products.py writes them as text):
+# the components' speeds, data allowances (a mobile line with none is 'Ilimitado') and channels,
+# and the access technology of each kind of line. Value j of characteristic k is
+# PRODUCT_SPEC_CHARACTERISTIC_VALUE SYN_ID(154, k * 100 + j) (data release V5, catalog_links.py).
+PRODUCT_CHAR_VALUES = {
+    2: [str(v) for v in sorted({c[3] for c in COMPONENTS if c[3] is not None})],
+    3: [str(v) for v in sorted({c[4] for c in COMPONENTS if c[4] is not None})] + ["Ilimitado"],
+    4: [str(v) for v in sorted({c[5] for c in COMPONENTS if c[5] is not None})],
+    6: ["FTTH (GPON)", "ADSL2+", "IPTV", "Satélite (DTH)"],
+}
+PRODUCT_CHAR_UNITS = {2: "Mbps", 3: "GB", 4: "canais", 6: None}
+
+
+def product_char_value_n(k: str, v: str) -> str:
+    """Local number of the specification value a product characteristic value (k, text v) takes;
+    NULL for the free characteristics (phone number, end of the minimum term)."""
+    whens = " ".join(f"WHEN {k} = {ck} AND {v} = {q(val)} THEN {ck * 100 + j}"
+                     for ck, vals_ in PRODUCT_CHAR_VALUES.items() for j, val in enumerate(vals_, 1))
+    return f"CASE {whens} END"
+
 
 USAGE_SPECS = [  # n, name, line type, granularity
     (1, "Consumo mensal - serviço móvel", "MOBILE", "MONTH"),
@@ -172,16 +193,29 @@ FROM (SELECT DISTINCT REGION_TYPE, VAT_RATE FROM {W}.W_MUNI);
 
 PROVIDER_NIPC = "509876543"  # synthetic NIPC (valid check digit computed at load)
 
+# Line types whose services generate usage: their component, line product and customer-facing
+# service are network product / network service (specifications) (data release V5).
+NETWORK_LINE_TYPES = "('MOBILE', 'BROADBAND', 'FIXED_VOICE')"
+# The characteristics each component carries (k: PRODUCT_CHARS), as products.py fills them.
+COMPONENT_CHARS = f"""{W}.L_COMPONENT_N c JOIN (SELECT 1 AS N UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 6) k
+            ON (k.N = 1 AND c.LINE_TYPE IN ('MOBILE', 'FIXED_VOICE')) OR (k.N = 2 AND c.LINE_TYPE = 'BROADBAND')
+            OR (k.N = 3 AND c.LINE_TYPE = 'MOBILE') OR (k.N = 4 AND c.LINE_TYPE IN ('TV', 'TV_PACK'))
+            OR (k.N = 6 AND c.LINE_TYPE IN ('BROADBAND', 'TV'))"""
+
 
 def specs() -> list:
     s: list = [PRELUDE]
     # --- market segments and customer-role specifications --------------------------
+    # Each segment stands alone (none is composed of others) and is specified by its own segment
+    # (party profile) specification (catalog_links.py).
     s.append(Entity(
-        "MARKET_SEGMENT", f"{W}.L_SEGMENT g", sid("MARKET_SEGMENT", "g.SEG_N"),
+        "ATOMIC_MARKET_SEGMENT", f"{W}.L_SEGMENT g", sid("MARKET_SEGMENT", "g.SEG_N"),
         {"CATEGORY": "g.CATEGORY", "SUB_CATEGORY": "g.SUB_CATEGORY",
          "PARTY_PROFILE.NAME": "g.NAME", "PARTY_PROFILE.ID": "g.CUST_TYPE", "PARTY_PROFILE.DESCRIPTION": "g.NAME",
          "DATE_CREATED": "'2005-01-01'::TIMESTAMP_NTZ", "SEGMENT.ID": "g.CUST_TYPE",
          "SEGMENT.VALID_FOR_START_DATE_TIME": "'2005-01-01'::TIMESTAMP_NTZ",
+         "PARTY_PROFILE_SPEC_ID": segment_spec(10, "g.SEG_N"), "SEGMENT_SPECIFICATION_ID": segment_spec(10, "g.SEG_N"),
+         "ENTITY_SPECIFICATION_ID": segment_spec(10, "g.SEG_N"),
          "ROOT_ENTITY.ID": "'SEG-' || g.CUST_TYPE", "ROOT_ENTITY.NAME": "g.NAME"},
         label="market segments"))
     s.append(Entity(
@@ -200,12 +234,18 @@ def specs() -> list:
                   label="sales channels"))
 
     # --- product specifications: one per line component, one per sellable offer ------
+    # A component whose lines realise a service that generates usage (mobile, fixed broadband,
+    # fixed voice) is a network product specification, tied to that service's specification.
+    comp = {"BRAND": "'SnowTelco'", "STATUS": "'Ativo'",
+            "ENTITY_SPECIFICATION.VALID_FOR_START_DATE_TIME": "'2008-01-01'::TIMESTAMP_NTZ",
+            "ROOT_ENTITY.ID": "c.COMPONENT", "ROOT_ENTITY.NAME": "c.NAME", "ROOT_ENTITY.DESCRIPTION": "'Componente: ' || c.LINE_TYPE"}
     s.append(Entity(
-        "ATOMIC_PRODUCT_SPECIFICATION", f"{W}.L_COMPONENT_N c", sid("PRODUCT_SPEC", "c.COMP_N"),
-        {"BRAND": "'SnowTelco'", "STATUS": "'Ativo'",
-         "ENTITY_SPECIFICATION.VALID_FOR_START_DATE_TIME": "'2008-01-01'::TIMESTAMP_NTZ",
-         "ROOT_ENTITY.ID": "c.COMPONENT", "ROOT_ENTITY.NAME": "c.NAME", "ROOT_ENTITY.DESCRIPTION": "'Componente: ' || c.LINE_TYPE"},
-        label="component product specifications"))
+        "NETWORK_PRODUCT_SPEC", f"{W}.L_COMPONENT_N c JOIN {W}.L_CFS_SPEC cf ON cf.LINE_TYPE = c.LINE_TYPE", sid("PRODUCT_SPEC", "c.COMP_N"),
+        dict(comp, IS_USAGE_MONITORING="c.LINE_TYPE = 'MOBILE'", NETWORK_SERVICE_SPEC_ID=sid("CFS_SPEC", "cf.SPEC_N")),
+        where=f"c.LINE_TYPE IN {NETWORK_LINE_TYPES}", label="component product specifications (network products)"))
+    s.append(Entity(
+        "ATOMIC_PRODUCT_SPECIFICATION", f"{W}.L_COMPONENT_N c", sid("PRODUCT_SPEC", "c.COMP_N"), comp,
+        where=f"c.LINE_TYPE NOT IN {NETWORK_LINE_TYPES}", label="component product specifications (TV, packs, streaming)"))
     for leaf, bundle in (("ATOMIC_PRODUCT_SPECIFICATION", False), ("COMPOSITE_PRODUCT_SPECIFICATION", True)):
         s.append(Entity(
             leaf, f"{W}.L_OFFER o", sid("PRODUCT_SPEC", "100 + o.OFFER_N"),
@@ -221,11 +261,7 @@ def specs() -> list:
          "VALID_FOR_START_DATE_TIME": "'2008-01-01'::TIMESTAMP_NTZ"},
         label="product characteristic specifications"))
     s.append(Link(
-        "PRODUCT_SPECIFICATION_FURTHER_DEFINED_BY_PRODUCT_SPEC_CHARACTERISTIC",
-        f"""{W}.L_COMPONENT_N c JOIN (SELECT 1 AS N UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 6) k
-            ON (k.N = 1 AND c.LINE_TYPE IN ('MOBILE', 'FIXED_VOICE')) OR (k.N = 2 AND c.LINE_TYPE = 'BROADBAND')
-            OR (k.N = 3 AND c.LINE_TYPE = 'MOBILE') OR (k.N = 4 AND c.LINE_TYPE IN ('TV', 'TV_PACK'))
-            OR (k.N = 6 AND c.LINE_TYPE IN ('BROADBAND', 'TV'))""",
+        "PRODUCT_SPECIFICATION_FURTHER_DEFINED_BY_PRODUCT_SPEC_CHARACTERISTIC", COMPONENT_CHARS,
         {"PRODUCT_SPECIFICATION_ID": sid("PRODUCT_SPEC", "c.COMP_N"), "PRODUCT_SPEC_CHARACTERISTIC_ID": sid("PRODUCT_SPEC_CHAR", "k.N")},
         label="characteristics per component"))
 
@@ -286,11 +322,13 @@ def specs() -> list:
     s.append(Link("PRODUCT_OFFERING_SPECIFICATION_VALUED_BY", f"{W}.L_PRICE p",
                   {"PRODUCT_OFFERING_PRICE_ID": sid("OFFER_PRICE", "p.PRICE_N"), "PRODUCT_OFFERING_ID": sid("OFFER_SPEC", "p.OFFER_N")},
                   label="offer -> price"))
+    # An activation fee is the fee of the offering's 'Adicionar' action (orders.py's allowed actions).
     s.append(Entity(
-        "CUSTOMER.ONE_TIME_PROD_OFFER_PRICE_CHARGE", f"{W}.L_OFFER o", sid("OFFER_PRICE", "1000 + o.OFFER_N"),
+        "CUSTOMER.FEE_PROD_OFFERING_PRICE", f"{W}.L_OFFER o", sid("OFFER_PRICE", "1000 + o.OFFER_N"),
         {"PRICE": "ROUND(30 / 1.23, 4)", "PRICE_CURRENCY": "'EUR'", "NAME": "'Taxa de ativação'",
          "DESCRIPTION": "'Cobrada na primeira fatura; isenta na marca Floco'", "ID": "'AT-' || o.OFFER_CODE",
-         "VALID_FOR_START_DATE_TIME": "o.LAUNCH_DATE::TIMESTAMP_NTZ"},
+         "VALID_FOR_START_DATE_TIME": "o.LAUNCH_DATE::TIMESTAMP_NTZ",
+         "ALLOWED_PRODUCT_ACTION_ID": sid("ALLOWED_ACTION", "o.OFFER_N * 10 + 1")},
         where="o.BRAND = 'SnowTelco' AND o.OFFER_TYPE <> 'ADDON'", label="activation fees"))
     s.append(Link("PRODUCT_OFFERING_SPECIFICATION_VALUED_BY", f"{W}.L_OFFER o",
                   {"PRODUCT_OFFERING_PRICE_ID": sid("OFFER_PRICE", "1000 + o.OFFER_N"), "PRODUCT_OFFERING_ID": sid("OFFER_SPEC", "o.OFFER_N")},
@@ -318,18 +356,29 @@ def specs() -> list:
         "USAGE_SPEC_CHARACTERISTIC", vals(["N", "NAME", "VALUE_TYPE"], USAGE_CHARS), sid("USAGE_SPEC_CHAR", "v.N"),
         {"NAME": "v.NAME", "VALUE_TYPE": "v.VALUE_TYPE", "ID": "'CAR-U' || v.N", "MIN_CARDINALITY": "0", "MAX_CARDINALITY": "1"},
         label="usage characteristic specifications"))
+    # Every customer-facing service specification stands alone (none is composite). Those whose
+    # services generate usage are network service specifications; mobile usage is monitored
+    # (allowances debited, speed reduced at the cap: rating.py).
+    cfs = {"STATUS": "'Ativo'", "ROOT_ENTITY.ID": "'CFSS-' || c.LINE_TYPE", "ROOT_ENTITY.NAME": "c.NAME"}
     s.append(Entity(
-        "CUSTOMER_FACING_SERVICE_SPEC", f"{W}.L_CFS_SPEC c", sid("CFS_SPEC", "c.SPEC_N"),
-        {"STATUS": "'Ativo'", "ROOT_ENTITY.ID": "'CFSS-' || c.LINE_TYPE", "ROOT_ENTITY.NAME": "c.NAME"},
-        label="customer-facing service specifications"))
+        "NETWORK_SERVICE_SPEC", f"{W}.L_CFS_SPEC c", sid("CFS_SPEC", "c.SPEC_N"),
+        dict(cfs, IS_USAGE_MONITORING="c.LINE_TYPE = 'MOBILE'"),
+        where=f"c.LINE_TYPE IN {NETWORK_LINE_TYPES}", label="customer-facing service specifications (network services)"))
+    s.append(Entity(
+        "CUSTOMER_FACING_SERVICE_SPEC_ATOMIC", f"{W}.L_CFS_SPEC c", sid("CFS_SPEC", "c.SPEC_N"), cfs,
+        where=f"c.LINE_TYPE NOT IN {NETWORK_LINE_TYPES}", label="customer-facing service specifications (TV, packs, streaming)"))
     s.append(Entity(
         "RESOURCE_FACING_SERVICE_SPEC", vals(["N", "NAME"], RFS_SPECS), sid("RFS_SPEC", "v.N"),
         {"STATUS": "'Ativo'", "ROOT_ENTITY.ID": "'RFSS-' || v.N", "ROOT_ENTITY.NAME": "v.NAME"},
         label="resource-facing service specifications"))
-    s.append(Entity(
-        "PHYSICAL_RESOURCE_SPEC", f"{W}.L_RESOURCE_SPEC r", sid("RESOURCE_SPEC", "r.SPEC_N"),
-        {"STATUS": "'Ativo'", "ROOT_ENTITY.ID": "'RS-' || r.DEVICE_TYPE", "ROOT_ENTITY.NAME": "r.NAME"},
-        where="r.KIND = 'PHYSICAL'", label="physical resource specifications"))
+    # Customer equipment (SIM, handset, ONT, ADSL router, TV box) are physical devices; cells and
+    # OLTs stay physical resources.
+    for leaf, devices in (("PHYSICAL_DEVICE_SPECIFICATION", True), ("PHYSICAL_RESOURCE_SPEC", False)):
+        s.append(Entity(
+            leaf, f"{W}.L_RESOURCE_SPEC r", sid("RESOURCE_SPEC", "r.SPEC_N"),
+            {"STATUS": "'Ativo'", "ROOT_ENTITY.ID": "'RS-' || r.DEVICE_TYPE", "ROOT_ENTITY.NAME": "r.NAME"},
+            where="r.KIND = 'PHYSICAL' AND " + ("" if devices else "NOT ") + "r.DEVICE_TYPE IN ('SIM', 'HANDSET', 'ONT_ROUTER', 'ROUTER_DSL', 'TV_BOX')",
+            label="physical resource specifications" + (" (customer devices)" if devices else "")))
     s.append(Entity(
         "RESOURCE_NUMBER_SPECIFICATION", f"{W}.L_RESOURCE_SPEC r", sid("RESOURCE_SPEC", "r.SPEC_N"),
         {"STATUS": "'Ativo'", "ROOT_ENTITY.ID": "'RS-NUM-' || r.DEVICE_TYPE", "ROOT_ENTITY.NAME": "r.NAME",
@@ -342,7 +391,9 @@ def specs() -> list:
         {"PARTY_BILLING_CYCLE_SPECIFICATION_ID": sid("BILL_CYCLE_SPEC", "x.C"),
          "NAME": "'Ciclo ' || x.C || ' (dia ' || (1 + (x.C - 1) * 7) || ')'", "DESCRIPTION": "'Faturação mensal do período anterior'",
          "BILLING_DATE_SHIFT": "(x.C - 1) * 7", "CHARGE_DATE_OFFSET": "0", "CREDIT_DATE_OFFSET": "0",
-         "MAILING_DATE_OFFSET": "2", "PAYMENT_DUE_DATE_OFFSET": "20", "VALID_FOR_START_DATE_TIME": "'2005-01-01'::TIMESTAMP_NTZ"},
+         "MAILING_DATE_OFFSET": "2", "PAYMENT_DUE_DATE_OFFSET": "20", "VALID_FOR_START_DATE_TIME": "'2005-01-01'::TIMESTAMP_NTZ",
+         # every cycle bills the previous month: accounts_links.py's monthly billing period
+         "BILLING_PERIOD_ID": ext(195, "1000000000001")},
         label="billing cycle specifications"))
     s.append(Link(
         "DUNNING_SCENARIO", vals(["N", "NAME", "DEF"], [(1, "Particulares - lembrete, aviso e suspensão aos 60 dias", True),
@@ -359,9 +410,11 @@ def specs() -> list:
         {"STATUS": "'Ativo'", "ENTITY_SPECIFICATION.VALID_FOR_START_DATE_TIME": "'2005-01-01'::TIMESTAMP_NTZ",
          "ROOT_ENTITY.ID": "v.CODE", "ROOT_ENTITY.NAME": "v.NAME"},
         label="contact medium specifications"))
-    s.append(Link(
-        "TAX_DEFINITION", f"{W}.L_VAT t",
-        {"TAX_DEFINITION_ID": sid("TAX_DEFINITION", "t.TAX_N"), "ID": "'IVA-' || UPPER(t.REGION_TYPE)",
+    # Each VAT definition is a simple rate tax of its region, levied in that region's tax
+    # jurisdiction (accounts_links.py: one per L_VAT row).
+    s.append(Entity(
+        "SIMPLE_RATE_TAX_DEFINITION", f"{W}.L_VAT t", sid("TAX_DEFINITION", "t.TAX_N"),
+        {"RATE": "ROUND(t.VAT_RATE * 100)::INT || '%'", "TAX_JURISDICTION_ID": ext(194, "t.TAX_N"), "ID": "'IVA-' || UPPER(t.REGION_TYPE)",
          "NAME": "'IVA taxa normal ' || CASE t.REGION_TYPE WHEN 'mainland' THEN 'Continente' WHEN 'madeira' THEN 'Região Autónoma da Madeira' "
                  "ELSE 'Região Autónoma dos Açores' END || ' (' || ROUND(t.VAT_RATE * 100) || '%)'",
          "CATEGORY": "'IVA'", "TYPE": "'Percentagem'", "DEFINES_EXEMPTION": "FALSE",

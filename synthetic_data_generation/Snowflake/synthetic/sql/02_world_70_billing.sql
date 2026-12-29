@@ -57,7 +57,8 @@ UNION ALL
 SELECT mob.CUST_N, mob.MONTH_START, IFF(mob.EVENT_MIN >= 0.5 * mob.DOWN_MIN, mob.TOP_EVENT, NULL), mob.DOWN_MIN, 'MOBILE' FROM mob
 WHERE NOT EXISTS (SELECT 1 FROM has_fixed h WHERE h.CUST_N = mob.CUST_N AND h.MONTH_START = mob.MONTH_START);
 
--- Charges (net of VAT). Types: RECORRENTE, ATIVACAO, USO_ROAMING, USO_DADOS, CREDITO, DESCONTO.
+-- Charges (net of VAT). Types: RECORRENTE, ATIVACAO, USO_ROAMING, USO_DADOS, CREDITO, DESCONTO
+-- (and TMDP, the municipal fee, added once every other line has its key: see below).
 CREATE OR REPLACE TABLE W_CHARGE AS
 WITH sub_month AS (
   -- PRICE_ON: the first day of the month the subscription is billed for, whose price applies (an
@@ -91,15 +92,18 @@ JOIN CAT_OFFER ao ON ao.OFFER_CODE = 'SC_ADD_MOB'
 JOIN CAT_PRICE p ON p.OFFER_CODE = 'SC_ADD_MOB' AND sm.PRICE_ON BETWEEN p.VALID_FROM AND COALESCE(p.VALID_TO, '9999-12-31')
 WHERE sm.FRACTION > 0
 UNION ALL
--- Retention discounts: ~75% of long-standing customers pay below list price after
--- retention calls and renewals, 5-35% off (calibrated to ANACOM bundle ARPU, ex-VAT).
-SELECT sm.BILL_N, sm.SUB_N, 'DESCONTO', 'Desconto de fidelização (' || ROUND(100 * (0.05 + 0.30 * SYN_U(sm.CUST_N, 'retdepth'))) || '%)',
-       -ROUND(p.MONTHLY_NET_EUR * (0.05 + 0.30 * SYN_U(sm.CUST_N, 'retdepth')) * sm.FRACTION, 2), NULL, NULL
+-- Loyalty discounts of a renewed minimum term: 5-35% off (calibrated to ANACOM bundle ARPU,
+-- ex-VAT) every plan with a minimum term while the customer's main contract is in a renewed
+-- block that carries one (W_CONTRACT_TERM.DISCOUNT_PCT; the block the churn model reads for the
+-- month, W_CHURN_MONTH), from the plan's seventh month (the joining discount comes first).
+SELECT sm.BILL_N, sm.SUB_N, 'DESCONTO', 'Desconto de fidelização (' || ROUND(100 * t.DISCOUNT_PCT) || '%)',
+       -ROUND(p.MONTHLY_NET_EUR * t.DISCOUNT_PCT * sm.FRACTION, 2), NULL, NULL
 FROM sub_month sm
-JOIN W_CUSTOMER c ON c.CUST_N = sm.CUST_N AND NOT c.IS_NEW
+JOIN W_CHURN_MONTH m ON m.CUST_N = sm.CUST_N AND m.MONTH_START = sm.MONTH_START
+JOIN W_CONTRACT_TERM t ON t.CUST_N = m.CUST_N AND t.CONTRACT_SEQ = m.CONTRACT_SEQ AND t.TERM_K = m.TERM_K AND t.DISCOUNT_PCT IS NOT NULL
 JOIN CAT_OFFER o ON o.OFFER_CODE = sm.OFFER_CODE AND o.LOYALTY_MONTHS > 0 AND o.OFFER_TYPE <> 'ADDON'
 JOIN CAT_PRICE p ON p.OFFER_CODE = sm.OFFER_CODE AND sm.PRICE_ON BETWEEN p.VALID_FROM AND COALESCE(p.VALID_TO, '9999-12-31')
-WHERE sm.FRACTION > 0 AND SYN_U(sm.CUST_N, 'refid') < 0.75 AND DATEDIFF(month, sm.START_DATE, sm.MONTH_START) >= 6
+WHERE sm.FRACTION > 0 AND DATEDIFF(month, sm.START_DATE, sm.MONTH_START) >= 6
 UNION ALL
 -- Activation fee on the first bill of a new subscription (waived for Floco).
 SELECT sm.BILL_N, sm.SUB_N, 'ATIVACAO', 'Taxa de ativação', ROUND(30 / 1.23, 2), NULL, NULL
@@ -185,6 +189,28 @@ FROM (
               FROM REF_POLICY_RULE) pr
   WHERE s.LOYALTY_MONTHS > 0 AND s.END_DATE < DATEADD(month, s.LOYALTY_MONTHS, s.START_DATE)
     AND s.END_DATE >= (SELECT START_DATE FROM W_PARAM)
+) x
+JOIN W_BILL b ON b.ACCOUNT_N = x.ACCOUNT_N AND b.MONTH_START = DATE_TRUNC(month, x.END_DATE)
+WHERE x.MONTHS_LEFT > 0
+UNION ALL
+-- Leaving during a renewed lock-in of the main contract (W_CONTRACT_TERM, block 1 on, in term)
+-- for a reason that owes a charge: the lower of the renewal's benefit still to come (its loyalty
+-- discount for the months left) and the renewal cap on the monthly fees still to fall due.
+SELECT b.BILL_N, x.SUB_N, 'PENALIZACAO',
+       'Encargos de cessação antecipada (' || x.MONTHS_LEFT || ' meses de fidelização por cumprir) - Lei 16/2022, art. 136.º',
+       ROUND(x.FEE * x.MONTHS_LEFT * LEAST(x.DISCOUNT_PCT, x.CAP_PCT), 2), NULL, NULL
+FROM (
+  SELECT s.SUB_N, s.END_DATE, sa.ACCOUNT_N, p.MONTHLY_NET_EUR AS FEE, t.DISCOUNT_PCT,
+         CEIL(DATEDIFF(day, s.END_DATE, DATEADD(day, 1, t.TERM_END)) / 30.4375) AS MONTHS_LEFT,
+         pr.RENEWAL_PCT / 100 AS CAP_PCT
+  FROM W_CONTRACT_TERM t
+  JOIN W_SUBSCRIPTION s ON s.SUB_N = t.CONTRACT_SUB_N AND s.END_DATE BETWEEN t.TERM_START AND t.TERM_END
+  JOIN W_SUB_ACCOUNT sa ON sa.SUB_N = s.SUB_N
+  JOIN CAT_PRICE p ON p.OFFER_CODE = s.OFFER_CODE AND s.END_DATE BETWEEN p.VALID_FROM AND COALESCE(p.VALID_TO, '9999-12-31')
+  JOIN REF_POLICY_RULE er ON er.RULE_CODE = 'EXIT_FEE_REASON_' || UPPER(REPLACE(TRANSLATE(s.END_REASON, 'çãáéíóúâêôõ', 'caaeiouaeoo'), ' ', '_'))
+       AND er.VALUE = 1
+  CROSS JOIN (SELECT MAX(IFF(RULE_CODE = 'EXIT_FEE_RENEWAL_CAP_PCT', VALUE, NULL)) AS RENEWAL_PCT FROM REF_POLICY_RULE) pr
+  WHERE t.TERM_K >= 1 AND t.IS_IN_TERM AND s.END_DATE >= (SELECT START_DATE FROM W_PARAM)
 ) x
 JOIN W_BILL b ON b.ACCOUNT_N = x.ACCOUNT_N AND b.MONTH_START = DATE_TRUNC(month, x.END_DATE)
 WHERE x.MONTHS_LEFT > 0
@@ -296,10 +322,95 @@ SELECT ROW_NUMBER() OVER (ORDER BY ch.BILL_N, ch.CHARGE_TYPE, ch.SUB_N, ch.ADDON
        ch.*
 FROM W_CHARGE ch;
 
--- Every contract that ended in its lock-in has a rule for its reason (policy_rules.csv), so no
--- early-termination charge is left out by an unmapped reason; and no charge exceeds the caps.
+-- TMDP, the municipal rights-of-way fee (taxa municipal de direitos de passagem): a municipality
+-- may levy a percentage, approved each year by the end of December for the year after and at
+-- most 0.25%, of every bill a fixed-location operator issues to its end customers there (Lei
+-- 5/2004, art. 106.º, n.ºs 2 and 3; carried into Lei 16/2022, which replaced it, not checked
+-- against its text). SnowTelco passes it on to every fixed-location customer there, consumers
+-- included (ON_CONSUMER_BILLS), as the user chose for data release V5. Whether the State Budget
+-- for 2017 (Lei 42/2016, art. 85.º, recalled and not checked against its text) stops operators
+-- reflecting it on consumers' bills was not verified, so that is an open question, not a fact here.
+-- ANACOM publishes each year which municipalities levy it and at what rate; that list could not be
+-- retrieved for this build (anacom.pt refused the request), so which municipalities levy it is
+-- drawn: 70% of them (est.), 85% of those at the 0.25% maximum and the others at 0.20%, 0.15% or
+-- 0.10% (est.), the same rate each year (est.).
+CREATE OR REPLACE TABLE W_TMDP_RATE AS
+SELECT x.DICOFRE, x.MUNICIPALITY, y.YEAR, DATE_FROM_PARTS(y.YEAR, 1, 1) AS VALID_FROM, DATE_FROM_PARTS(y.YEAR, 12, 31) AS VALID_TO,
+       x.RATE, TRUE AS ON_CONSUMER_BILLS
+FROM (
+  SELECT m.DICOFRE, m.MUNICIPALITY,
+         CASE WHEN SYN_U(m.DICOFRE::NUMBER, '70t_levy') >= 0.70 THEN NULL
+              WHEN SYN_U(m.DICOFRE::NUMBER, '70t_rate') < 0.85 THEN 0.0025
+              WHEN SYN_U(m.DICOFRE::NUMBER, '70t_rate') < 0.91 THEN 0.0020
+              WHEN SYN_U(m.DICOFRE::NUMBER, '70t_rate') < 0.95 THEN 0.0015
+              ELSE 0.0010 END::NUMBER(6, 4) AS RATE
+  FROM REF_MUNICIPALITY m
+) x
+CROSS JOIN (SELECT column1::NUMBER(4, 0) AS YEAR FROM VALUES (2024), (2025), (2026)) y
+WHERE x.RATE IS NOT NULL;
+
+-- The fee on each bill: the rate of the customer's municipality in the year of the bill, on the
+-- bill's fixed-location services before VAT: the lines of the subscriptions whose offering holds
+-- fibre, DSL, TV or fixed voice (a convergent bundle counts whole, as it has one price, est.),
+-- with their discounts, credits and fees; extra mobile cards and usage lines are left out. Only
+-- bills that will be issued (net above zero). VAT applies to the fee as to any charge (Código do
+-- IVA, art. 16.º, n.º 5, al. a)), as the bill totals of 02_world_72 do.
+CREATE OR REPLACE TABLE W_TMDP_BILL AS
+WITH base AS (
+  SELECT ch.BILL_N, SUM((ch.AMOUNT_NET)::NUMBER(38,12)) AS BASE
+  FROM W_CHARGE ch
+  JOIN W_SUBSCRIPTION s ON s.SUB_N = ch.SUB_N
+  JOIN CAT_OFFER o ON o.OFFER_CODE = s.OFFER_CODE
+  WHERE ch.ADDON_LINE_N IS NULL AND ch.CHARGE_TYPE IN ('RECORRENTE', 'DESCONTO', 'ATIVACAO', 'CREDITO', 'PENALIZACAO')
+    AND (o.COMPONENTS LIKE '%FIBRE%' OR o.COMPONENTS LIKE '%DSL%' OR o.COMPONENTS LIKE '%TV%' OR o.COMPONENTS LIKE '%VOICE_FIXED%')
+  GROUP BY 1
+), tot AS (
+  SELECT ch.BILL_N, SUM((ch.AMOUNT_NET)::NUMBER(38,12)) AS NET FROM W_CHARGE ch WHERE ch.BILL_N IN (SELECT BILL_N FROM base) GROUP BY 1
+)
+SELECT b.BILL_N, bl.CUST_N, c.DICOFRE, r.MUNICIPALITY, r.YEAR, r.RATE, b.BASE::NUMBER(38, 2) AS BASE_NET,
+       ROUND(b.BASE * r.RATE, 2)::NUMBER(38, 2) AS AMOUNT_NET
+FROM base b
+JOIN tot t ON t.BILL_N = b.BILL_N
+JOIN W_BILL bl ON bl.BILL_N = b.BILL_N
+JOIN W_CUSTOMER c ON c.CUST_N = bl.CUST_N
+JOIN W_TMDP_RATE r ON r.DICOFRE = c.DICOFRE AND r.YEAR = YEAR(bl.BILL_DATE)
+WHERE (c.IS_BUSINESS OR r.ON_CONSUMER_BILLS) AND b.BASE > 0 AND t.NET > 0 AND ROUND(b.BASE * r.RATE, 2) >= 0.01;
+
+-- One TMDP line per bill, after its other lines. Its key is its bill (CHARGE_N = -BILL_N) and it has
+-- no invoice line number: 02_world_71 numbers the lines it adds from MAX(CHARGE_N) and MAX(INVOICE_LINE),
+-- so a key or line number after the existing ones would renumber them. SID names it by the invoice
+-- and '/TMDP', as it names the VAT line by '/IVA'.
+INSERT INTO W_CHARGE (CHARGE_N, INVOICE_LINE, BILL_N, SUB_N, CHARGE_TYPE, DESCRIPTION, AMOUNT_NET, PRICE_FROM, ADDON_LINE_N, USAGE_MONTH)
+SELECT -t.BILL_N, NULL, t.BILL_N, NULL, 'TMDP',
+       'Taxa Municipal de Direitos de Passagem - ' || t.MUNICIPALITY || ': ' || REPLACE(TO_VARCHAR(t.RATE * 100, 'FM0.00'), '.', ',')
+         || '% sobre ' || REPLACE(TO_VARCHAR(t.BASE_NET, 'FM9999990.00'), '.', ',') || ' €',
+       t.AMOUNT_NET, NULL, NULL, NULL
+FROM W_TMDP_BILL t;
+
+SELECT CASE WHEN COUNT(*) <> COUNT(DISTINCT ch.BILL_N) OR COUNT(*) <> (SELECT COUNT(*) FROM W_TMDP_BILL) OR COUNT(t.BILL_N) <> COUNT(*)
+              THEN 'CHECK FAILED (TMDP): a bill with more or fewer TMDP lines than its fee'
+            WHEN COUNT_IF(ch.CHARGE_N <> -ch.BILL_N OR ch.INVOICE_LINE IS NOT NULL OR ch.AMOUNT_NET IS DISTINCT FROM t.AMOUNT_NET
+                          OR t.RATE <= 0 OR t.RATE > 0.0025 OR t.AMOUNT_NET > ROUND(t.BASE_NET * 0.0025, 2) OR t.BASE_NET <= 0) > 0
+              THEN 'CHECK FAILED (TMDP): a fee above 0.25% of the bill''s fixed services, or a line not keyed by its bill'
+            WHEN COUNT_IF(NOT c.IS_BUSINESS AND NOT r.ON_CONSUMER_BILLS) > 0 OR COUNT(r.DICOFRE) <> COUNT(*)
+              THEN 'CHECK FAILED (TMDP): a fee on a consumer''s bill, or in a municipality that does not levy it that year'
+            ELSE 'TMDP OK: ' || COUNT(*) || ' lines on the bills of fixed business customers (EUR ' || ROUND(SUM(ch.AMOUNT_NET)) || ' net), '
+                 || (SELECT COUNT(DISTINCT DICOFRE) FROM W_TMDP_RATE) || ' of ' || (SELECT COUNT(*) FROM REF_MUNICIPALITY) || ' municipalities levying it' END
+FROM W_CHARGE ch
+LEFT JOIN W_TMDP_BILL t ON t.BILL_N = ch.BILL_N
+JOIN W_BILL b ON b.BILL_N = ch.BILL_N
+JOIN W_CUSTOMER c ON c.CUST_N = b.CUST_N
+LEFT JOIN W_TMDP_RATE r ON r.DICOFRE = c.DICOFRE AND r.YEAR = YEAR(b.BILL_DATE)
+WHERE ch.CHARGE_TYPE = 'TMDP';
+
+-- Every contract that ended in its lock-in (its first term, or a renewed one: W_CONTRACT_TERM)
+-- has a rule for its reason (policy_rules.csv), so no early-termination charge is left out by an
+-- unmapped reason; and no charge exceeds the caps.
 SELECT IFF((SELECT COUNT(*) FROM W_SUBSCRIPTION s
-            WHERE s.LOYALTY_MONTHS > 0 AND s.END_DATE < DATEADD(month, s.LOYALTY_MONTHS, s.START_DATE) AND s.END_DATE >= (SELECT START_DATE FROM W_PARAM)
+            WHERE s.END_DATE >= (SELECT START_DATE FROM W_PARAM)
+              AND ((s.LOYALTY_MONTHS > 0 AND s.END_DATE < DATEADD(month, s.LOYALTY_MONTHS, s.START_DATE))
+                   OR EXISTS (SELECT 1 FROM W_CONTRACT_TERM t WHERE t.CONTRACT_SUB_N = s.SUB_N AND t.TERM_K >= 1 AND t.IS_IN_TERM
+                                AND s.END_DATE BETWEEN t.TERM_START AND t.TERM_END))
               AND NOT EXISTS (SELECT 1 FROM REF_POLICY_RULE r
                               WHERE r.RULE_CODE = 'EXIT_FEE_REASON_' || UPPER(REPLACE(TRANSLATE(s.END_REASON, 'çãáéíóúâêôõ', 'caaeiouaeoo'), ' ', '_')))) > 0
            OR COUNT_IF(CHARGE_TYPE = 'PENALIZACAO' AND AMOUNT_NET <= 0) > 0,

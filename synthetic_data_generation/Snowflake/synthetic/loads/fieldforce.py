@@ -160,9 +160,11 @@ def specs() -> list:
          "FORM_OF_ADDRESS": "IFF(t.GENDER = 'F', 'Sra.', 'Sr.')",
          "PARTY_NAME.VALID_FOR_START_DATE_TIME": "t.HIRE_DATE::TIMESTAMP_NTZ"},
         label="technician names"))
+    # The technicians are the contractors' staff, not SnowTelco's: their badges are contractor
+    # identifications (EMPLOYEE_IDENTIFICATION until V5).
     s.append(Entity(
-        "EMPLOYEE_IDENTIFICATION", TECH, sid("FF_BADGE", "t.TECH_N"),
-        {"EMPLOYEE_NR": "t.EMPLOYEE_NR", "INDIVIDUAL_ID": PERSON, "ISSUER_ID": CONTRACTOR_ORG,
+        "CONTRACTOR_IDENTIFICATION", TECH, sid("FF_BADGE", "t.TECH_N"),
+        {"CONTRACTOR_NR": "t.EMPLOYEE_NR", "INDIVIDUAL_ID": PERSON, "ISSUER_ID": CONTRACTOR_ORG,
          "ISSUE_DATE": "t.HIRE_DATE::TIMESTAMP_NTZ", "VALID_FOR_START_DATE_TIME": "t.HIRE_DATE::TIMESTAMP_NTZ"},
         label="technician badges issued by their contractor"))
 
@@ -240,10 +242,11 @@ def specs() -> list:
     # Outlines are CAOP's (reference/district_areas.csv, municipality_areas.csv), simplified to about
     # 50 m, as MULTIPOLYGON WKT in WGS84.
     areas = f"{W}.L_FIELDFORCE_AREA a"
+    # Location types are interactions_links' (W5): 4 municipality, 5 district or autonomous region.
     s.append(Entity(
         "ADMINISTRATIVE_AREA", f"{areas} JOIN {W}.REF_DISTRICT_AREA d ON d.DISTRICT = a.DISTRICT", sid("FF_AREA", "a.AREA_N"),
         {"TYPE": "IFF(a.REGION_TYPE = 'mainland', 'Distrito', 'Região autónoma')",
-         "GEOMETRY": "d.WKT", "ACCURACY": q(OUTLINE_ACCURACY),
+         "GEOMETRY": "d.WKT", "ACCURACY": q(OUTLINE_ACCURACY), "GEOGRAPHIC_LOCATION_TYPE_ID": sid("GEO_LINK", str(2 * 10**12 + 5)),
          "PLACE.ID": "'PT-' || LPAD(a.AREA_N::VARCHAR, 2, '0')"},
         label="districts and autonomous regions (ISO 3166-2:PT) with their outlines"))
     s.append(Link("GEOGRAPHIC_LOCATION_NAME", areas,
@@ -259,7 +262,8 @@ def specs() -> list:
     munis = f"{W}.REF_MUNICIPALITY_AREA m JOIN {areas} ON a.DISTRICT = m.DISTRICT"
     s.append(Entity(
         "ADMINISTRATIVE_AREA", munis, sid("FF_MUNICIPALITY", "m.DICOFRE::INT"),
-        {"TYPE": "'Município'", "GEOMETRY": "m.WKT", "ACCURACY": q(OUTLINE_ACCURACY), "PLACE.ID": "'DTMN-' || m.DICOFRE"},
+        {"TYPE": "'Município'", "GEOMETRY": "m.WKT", "ACCURACY": q(OUTLINE_ACCURACY),
+         "GEOGRAPHIC_LOCATION_TYPE_ID": sid("GEO_LINK", str(2 * 10**12 + 4)), "PLACE.ID": "'DTMN-' || m.DICOFRE"},
         label="municipalities (INE DTMN codes) with their outlines"))
     s.append(Link("GEOGRAPHIC_LOCATION_NAME", munis,
                   {"GEOGRAPHIC_LOCATION_NAME_ID": sid("FF_MUNICIPALITY_NAME", "m.DICOFRE::INT"), "NAME": "m.MUNICIPALITY",

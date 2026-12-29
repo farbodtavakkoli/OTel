@@ -14,10 +14,17 @@ ALARMS = f"""(SELECT a.*, s.SITE_CODE, lb.LABEL AS EVENT_LABEL, o.OLT_CODE,
  LEFT JOIN {W}.W_OLT o ON o.OLT_N = a.OLT_N
  LEFT JOIN {W}.W_BACKHAUL bh ON bh.SITE_N = a.SITE_N
  LEFT JOIN {W}.W_EVENT_LABEL lb ON lb.EVENT_KEY = a.EVENT_KEY) a"""
+# A site outage's lines served are the mobile lines homed on the site with service while it was down,
+# the services network_links.py links to the problem (data release V5; V4 counted every line ever
+# homed there, of every kind).
 OUTAGES = f"""(SELECT o.*, s.SITE_CODE, s.MUNICIPALITY, COALESCE(ls.N, 0) AS LINES_SERVED, lb.LABEL AS EVENT_LABEL
  FROM {W}.W_SITE_OUTAGE o
  JOIN {W}.W_SITE s ON s.SITE_N = o.SITE_N
- LEFT JOIN (SELECT SITE_N, COUNT(*) AS N FROM {W}.W_LINE_SITE GROUP BY SITE_N) ls ON ls.SITE_N = o.SITE_N
+ LEFT JOIN (SELECT o2.OUTAGE_N, COUNT(*) AS N FROM {W}.W_SITE_OUTAGE o2
+            JOIN {W}.W_LINE_SITE ls ON ls.SITE_N = o2.SITE_N AND ls.LINE_TYPE = 'MOBILE'
+            JOIN {W}.W_LINE l ON l.LINE_N = ls.LINE_N
+            WHERE l.START_DATE <= o2.DOWN_TO::DATE AND COALESCE(l.END_DATE, '9999-12-31') > o2.DOWN_FROM::DATE
+            GROUP BY 1) ls ON ls.OUTAGE_N = o.OUTAGE_N
  LEFT JOIN {W}.W_EVENT_LABEL lb ON lb.EVENT_KEY = o.EVENT_KEY) o"""
 # Fixed plant cut by a storm or fire: one network service problem per event and area, from the
 # first cut to the last access back (numbered after the site outages). The area is the OLT

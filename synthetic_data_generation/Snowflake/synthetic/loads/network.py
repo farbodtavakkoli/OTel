@@ -26,10 +26,12 @@ def specs() -> list:
          "PLACE.ID": "s.SITE_CODE",
          "PLACE.VALID_FOR_START_DATE_TIME": "s.IN_SERVICE_DATE::TIMESTAMP_NTZ"},
         label="radio sites"))
+    # A site's point is a simple location of type radio site (interactions_links' GEOGRAPHIC_LOCATION_TYPE 2,
+    # code 281; V5).
     s.append(Entity(
-        "GEOGRAPHIC_LOCATION", SITES, sid("SITE_LOCATION", "s.SITE_N"),
+        "SIMPLE_GEOGRAPHIC_LOCATION", SITES, sid("SITE_LOCATION", "s.SITE_N"),
         {"GEOMETRY": "'POINT(' || TO_VARCHAR(ROUND(s.LONGITUDE, 6)) || ' ' || TO_VARCHAR(ROUND(s.LATITUDE, 6)) || ')'",
-         "ACCURACY": "'10 m (WGS84)'",
+         "ACCURACY": "'10 m (WGS84)'", "GEOGRAPHIC_LOCATION_TYPE_ID": f"{W}.SYN_ID(281, 2000000000000 + 2)",
          "GEOGRAPHIC_SITE1_ID": sid("SITE", "s.SITE_N"),
          "PLACE.ID": "'LOC-' || s.SITE_CODE",
          "PLACE.VALID_FOR_START_DATE_TIME": "s.IN_SERVICE_DATE::TIMESTAMP_NTZ"},

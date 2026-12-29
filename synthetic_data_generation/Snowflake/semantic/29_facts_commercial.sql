@@ -6,8 +6,8 @@
 -- every issued bill with its payment, dunning case, suspension and write-off, and those steps by
 -- date; marketing campaign contacts and their responses; the Snow Pontos loyalty programme by
 -- member and month, and its points movements; and the partners, with the dealers' commissions and
--- clawbacks and the monthly settlements (roaming, interconnection, dealer statements and the
--- contact-centre supplier) with their lines.
+-- clawbacks and the monthly settlements (roaming, interconnection, dealer statements, the
+-- contact-centre supplier and the field contractors) with their lines.
 --
 -- A validFor end is exclusive: a contract is in commitment up to the day before its commitment
 -- end. Amounts are EUR; revenue excludes VAT, bills and payments include it. Month keys are NULL
@@ -16,23 +16,26 @@
 
 -- -----------------------------------------------------------------------------
 -- FCT_CONTRACT: one row per contract. A sign-up contract (Contrato de adesão) commits one
--- subscription for 24 months; a service contract (Contrato de prestação de serviços) covers a
--- business customer's lines for 12, 24 or 36 months. The term is in the contract's text. An
--- early termination (Rescindido) keeps its termination day as its end, so the commitment end
--- is the start plus the term.
+-- subscription for 24 months, and each renewal of that commitment for another 24 months is a
+-- contract of its own (Refidelização, accepted from a retention offer, or Renovação do contrato, a
+-- large company's or public body's renewal by contract; Renovação do período de fidelização is a
+-- plan renewed before the data); a service contract (Contrato de prestação de serviços) covers a
+-- business customer's lines for 12, 24 or 36 months. The term is in the contract's text. An early
+-- termination (Rescindido) keeps its termination day as its end, so the commitment end is the
+-- start plus the term.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE TABLE SID_ANALYTICS.SEMANTIC.FCT_CONTRACT (
     CONTRACT_ID          NUMBER(38,0)  NOT NULL COMMENT 'SID Agreement ID',
-    CONTRACT_NUMBER      VARCHAR       NOT NULL COMMENT 'Contract number: CT-2025-25477150000 (sign-up) or CTE-2025-055630 (service contract)',
-    CONTRACT_KIND        VARCHAR       NOT NULL COMMENT 'Contrato de adesão (a sign-up with its commitment) or Contrato de prestação de serviços (a business service contract)',
+    CONTRACT_NUMBER      VARCHAR       NOT NULL COMMENT 'Contract number: CT-2025-25477150000 (sign-up), CT-2026-25477150000-R1 (its first renewal) or CTE-2025-055630 (service contract)',
+    CONTRACT_KIND        VARCHAR       NOT NULL COMMENT 'Contrato de adesão (a sign-up with its commitment), Refidelização (a renewal accepted from a retention offer), Renovação do contrato (a large company''s or public body''s renewal by contract), Renovação do período de fidelização (a plan renewed before the data) or Contrato de prestação de serviços (a business service contract)',
     IS_PUBLIC_CONTRACT   BOOLEAN       NOT NULL COMMENT 'TRUE for a service contract SID labels a public contract (contrato público)',
     CUSTOMER_ID          NUMBER(38,0)  NOT NULL COMMENT 'Customer who holds the contract (Titular do contrato)',
-    SUBSCRIPTION_ID      NUMBER(38,0)  COMMENT 'Subscription (ProductOfferingInstance) a sign-up contract commits; NULL for service contracts',
+    SUBSCRIPTION_ID      NUMBER(38,0)  COMMENT 'Subscription (ProductOfferingInstance) a sign-up contract or a renewal commits; NULL for service contracts',
     OFFERING_ID          NUMBER(38,0)  COMMENT 'Offering of that subscription',
     STATUS               VARCHAR       NOT NULL COMMENT 'At the end of the data: Em vigor (in force), Fidelização terminada (commitment ended), Rescindido (ended early) or Terminado (service contract ended)',
     SIGNED_DATE          DATE          NOT NULL COMMENT 'Day the contract started',
     SIGNED_MONTH         DATE          COMMENT 'Month it started; NULL before the reporting calendar starts',
-    COMMITMENT_MONTHS    NUMBER(3,0)   NOT NULL COMMENT 'Commitment (fidelização) or term in months: 24 for sign-ups; 12, 24 or 36 for service contracts',
+    COMMITMENT_MONTHS    NUMBER(3,0)   NOT NULL COMMENT 'Commitment (fidelização) or term in months: 24 for sign-ups and renewals; 12, 24 or 36 for service contracts',
     COMMITMENT_END_DATE  DATE          NOT NULL COMMENT 'First day out of commitment: the start plus the term',
     COMMITMENT_END_MONTH DATE          NOT NULL COMMENT 'Month the commitment ends; may lie after the end of the data',
     ENDED_EARLY_DATE     DATE          COMMENT 'Day an early-terminated contract (Rescindido) ended',
@@ -87,7 +90,7 @@ CREATE OR REPLACE TABLE SID_ANALYTICS.SEMANTIC.FCT_CONTRACT_MONTH (
     CONTRACT_ID              NUMBER(38,0)  NOT NULL,
     CUSTOMER_ID              NUMBER(38,0)  NOT NULL,
     OFFERING_ID              NUMBER(38,0)  COMMENT 'Offering of a sign-up contract''s subscription',
-    CONTRACT_KIND            VARCHAR       NOT NULL COMMENT 'Contrato de adesão or Contrato de prestação de serviços',
+    CONTRACT_KIND            VARCHAR       NOT NULL COMMENT 'Contrato de adesão, Refidelização, Renovação do contrato, Renovação do período de fidelização or Contrato de prestação de serviços',
     IS_PUBLIC_CONTRACT       BOOLEAN       NOT NULL,
     COMMITMENT_MONTHS        NUMBER(3,0)   NOT NULL,
     IS_IN_COMMITMENT_AT_START BOOLEAN      NOT NULL COMMENT 'In commitment on the last day of the previous month',
@@ -557,7 +560,7 @@ ORDER BY k.COMMISSION_DATE;
 CREATE OR REPLACE TABLE SID_ANALYTICS.SEMANTIC.FCT_SETTLEMENT (
     SETTLEMENT_ID     NUMBER(38,0)  NOT NULL COMMENT 'SID PartySettlement ID',
     SETTLEMENT_NUMBER VARCHAR       NOT NULL COMMENT 'Settlement or invoice number',
-    SETTLEMENT_TYPE   VARCHAR       NOT NULL COMMENT 'Roaming internacional, Interligação nacional, Comissões de agência or Contact center',
+    SETTLEMENT_TYPE   VARCHAR       NOT NULL COMMENT 'Roaming internacional, Interligação nacional, Comissões de agência, Contact center or Serviços técnicos (the field contractors'' invoices)',
     PARTNER_ID        NUMBER(38,0)  NOT NULL COMMENT 'Partner or supplier settled with (DIM_PARTNER)',
     SERVICE_MONTH     DATE          COMMENT 'Month of service settled; NULL outside the reporting calendar',
     INVOICE_DATE      DATE          NOT NULL COMMENT 'Day the settlement was invoiced',
@@ -572,7 +575,7 @@ CREATE OR REPLACE TABLE SID_ANALYTICS.SEMANTIC.FCT_SETTLEMENT (
     PAID_DATE         DATE          COMMENT 'Day the net balance was paid or received',
     DAYS_LATE         NUMBER(6,0)   COMMENT 'Days from the due date to the payment',
     CONSTRAINT PK_FCT_SETTLEMENT PRIMARY KEY (SETTLEMENT_ID) RELY
-) COMMENT = 'Monthly settlements with partners: roaming, interconnection, dealer commission statements and the contact-centre supplier, with their balances and payments'
+) COMMENT = 'Monthly settlements with partners: roaming, interconnection, dealer commission statements, the contact-centre supplier and the field contractors, with their balances and payments'
 AS
 WITH cal AS (
     SELECT MIN(MONTH_START) AS FIRST_MONTH, MAX(MONTH_START) AS LAST_MONTH FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH
@@ -609,8 +612,16 @@ WITH cal AS (
            CASE spec.NAME WHEN 'Liquidação mensal de roaming internacional' THEN 'Roaming internacional'
                           WHEN 'Liquidação mensal de interligação nacional' THEN 'Interligação nacional'
                           WHEN 'Extrato mensal de comissões de agência' THEN 'Comissões de agência'
+                          WHEN 'Fatura mensal de serviços técnicos de instalação e reparação' THEN 'Serviços técnicos'
+                          -- since data release V5: partners' late-payment interest and the reconciliations' corrections
+                          WHEN 'Nota de débito de juros de mora' THEN 'Juros de mora'
+                          WHEN 'Nota de acerto de reconciliação' THEN 'Acerto de reconciliação'
                           ELSE 'Contact center' END AS SETTLEMENT_TYPE,
-           p.PARTNER_ID, COALESCE(TRY_TO_DATE(ch.PERIOD || '-01'), oi.SERVICE_MONTH) AS SERVICE_MONTH, TRY_TO_DATE(ch.DUE_DATE) AS DUE_DATE,
+           -- a field contractor invoices the month before, on the fifth working day, payable at 30 days
+           p.PARTNER_ID,
+           COALESCE(TRY_TO_DATE(ch.PERIOD || '-01'), oi.SERVICE_MONTH,
+                    IFF(SETTLEMENT_TYPE = 'Serviços técnicos', DATE_TRUNC(month, DATEADD(month, -1, ps.SETTLEMENT_DATE::DATE)), NULL)) AS SERVICE_MONTH,
+           COALESCE(TRY_TO_DATE(ch.DUE_DATE), IFF(SETTLEMENT_TYPE = 'Serviços técnicos', DATEADD(day, 30, ps.SETTLEMENT_DATE::DATE), NULL)) AS DUE_DATE,
            COALESCE(ch.STATUS, IFF(COALESCE(pd.PAID_DATE, oi.PAID_DATE) IS NOT NULL, 'Liquidado', 'Faturado')) AS STATUS,
            COALESCE(l.RECEIVABLE, 0) AS RECEIVABLE, COALESCE(l.PAYABLE, 0) AS PAYABLE, COALESCE(l.VAT, 0) AS VAT,
            TRY_TO_NUMBER(ch.SALES) AS SALES, TRY_TO_NUMBER(ch.CLAWBACKS) AS CLAWBACKS, COALESCE(pd.PAID_DATE, oi.PAID_DATE) AS PAID_DATE
@@ -639,7 +650,7 @@ FROM s CROSS JOIN cal;
 CREATE OR REPLACE TABLE SID_ANALYTICS.SEMANTIC.FCT_SETTLEMENT_LINE (
     LINE_ID           NUMBER(38,0)  NOT NULL COMMENT 'SID AppliedPartyBillingRate ID',
     SETTLEMENT_ID     NUMBER(38,0)  NOT NULL,
-    SETTLEMENT_TYPE   VARCHAR       NOT NULL COMMENT 'Roaming internacional, Interligação nacional, Comissões de agência or Contact center',
+    SETTLEMENT_TYPE   VARCHAR       NOT NULL COMMENT 'Roaming internacional, Interligação nacional, Comissões de agência, Contact center or Serviços técnicos (the field contractors'' invoices)',
     PARTNER_ID        NUMBER(38,0)  NOT NULL,
     SERVICE_MONTH     DATE          COMMENT 'Month of service settled; NULL outside the reporting calendar',
     LINE_KIND         VARCHAR       NOT NULL COMMENT 'A receber (receivable traffic), A pagar (payable), Estorno (clawback charged back) or IVA',

@@ -21,11 +21,13 @@ FROM months m CROSS JOIN cust
 GROUP BY 1, 2 ORDER BY 1, 2;
 
 -- 2. Where churners went: port-out requests by recipient operator per month, mobile and
---    fixed numbers apart (telephonyType; DIGI from Nov 2024, NOWO's fixed base before).
+--    fixed numbers apart (telephonyType; DIGI from Nov 2024, NOWO's fixed base before). Only the
+--    ports carried out (a porting date): since data release V5 SID also holds refused and withdrawn ones.
 SELECT DATE_TRUNC(month, bi.END_DATE)::DATE AS MONTH, npr.TELEPHONY_TYPE, npr.SOURCE AS RECIPIENT, COUNT(*) AS PORT_OUTS
 FROM SID_CORE.RESOURCE.NUMBER_PORT_OUT_REQUEST o
 JOIN SID_CORE.RESOURCE.NUMBER_PORTABILITY_REQUEST npr ON npr.NUMBER_PORTABILITY_REQUEST_ID = o.NUMBER_PORT_OUT_REQUEST_ID
 JOIN SID_CORE.COMMON.BUSINESS_INTERACTION bi ON bi.BUSINESS_INTERACTION_ID = o.NUMBER_PORT_OUT_REQUEST_ID
+WHERE npr.PROGRAM_DATE IS NOT NULL
 GROUP BY 1, 2, 3 ORDER BY 1, 2, 4 DESC;
 
 -- 3. Net revenue per offering per month (bill charge lines -> product price -> offering instance -> offering).

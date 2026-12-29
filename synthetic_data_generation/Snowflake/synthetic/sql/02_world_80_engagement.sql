@@ -87,7 +87,7 @@ FROM (
 );
 
 -- Care contacts per customer-month: base rate by type, more with network pain, and
--- spikes after price-rise letters, after the blackout and in the month before churning.
+-- spikes after a price-update letter, after the blackout and in the month before churning.
 -- The channel follows the digital profile (02_world_45): the App Snow only for app users,
 -- chat (app or customer area) for account holders, e-mail for customers with an address,
 -- shops for all but Floco customers (a digital-only brand); each scaled by the share of
@@ -97,19 +97,22 @@ FROM (
 CREATE OR REPLACE TABLE W_CONTACT AS
 WITH cm AS (
   SELECT c.CUST_N, c.CUST_TYPE, c.IS_SIM_SWAP_VICTIM, c.ACQ_DATE, t.NETWORK_PAIN, m.MONTH_START, m.MONTH_IDX, cl.CHURN_DATE,
+         lt.SENT_DATE AS LETTER_SENT, lt.EFFECTIVE_DATE AS LETTER_EFFECTIVE,
          -- The part of the month the customer is with SnowTelco (contacts only fall inside it).
          GREATEST(m.MONTH_START, c.ACQ_DATE) AS LIFE_FROM,
          LEAST(LAST_DAY(m.MONTH_START), COALESCE(cl.CHURN_DATE, '9999-12-31'), (SELECT END_DATE FROM W_PARAM)) AS LIFE_TO,
          CASE c.CUST_TYPE WHEN 'RES_PREPAID' THEN 0.04 WHEN 'RES_BUNDLE' THEN 0.11 ELSE 0.08 END
          * (0.6 + 1.2 * t.NETWORK_PAIN)
-         -- Price-update letters (30 Dec 2024, 2 Dec 2025, for 1 Feb) drive extra calls until the
-         -- first bill at the new price.
-         * IFF(m.MONTH_START IN ('2025-01-01', '2025-02-01', '2025-12-01', '2026-01-01', '2026-02-01'), 1.5, 1.0)
+         -- A price-update letter (W_PRICE_LETTER: 30 Dec 2024, 2 Dec 2025, for 1 Feb; it arrives
+         -- about three days after posting, est.) drives extra calls until the first bill at the
+         -- new price.
+         * IFF(lt.CUST_N IS NOT NULL AND m.MONTH_START >= DATE_TRUNC(month, DATEADD(day, 3, lt.SENT_DATE)), 1.5, 1.0)
          * IFF(cl.CHURN_DATE IS NOT NULL AND DATEDIFF(month, m.MONTH_START, cl.CHURN_DATE) BETWEEN 0 AND 1, 2.5, 1.0) AS RATE
   FROM W_CUSTOMER c
   JOIN W_CUST_TRAIT t USING (CUST_N)
   JOIN W_CUST_LIFE cl USING (CUST_N)
   JOIN W_MONTH m ON m.MONTH_START >= DATE_TRUNC(month, c.ACQ_DATE) AND m.MONTH_START <= COALESCE(cl.CHURN_DATE, '9999-12-31')
+  LEFT JOIN W_PRICE_LETTER lt ON lt.CUST_N = c.CUST_N AND m.MONTH_START BETWEEN DATE_TRUNC(month, lt.SENT_DATE) AND lt.EFFECTIVE_DATE
 ), k0 AS (
   SELECT cm.*, f.INDEX AS K, SYN_U2(cm.CUST_N, cm.MONTH_IDX * 10 + f.INDEX, 'cday') AS U_DAY
   -- Bernoulli(rate) plus an exponential tail for heavy contacters; at most 9 a month.
@@ -153,9 +156,10 @@ WITH cm AS (
          IFF(k.CHANNEL0 = 'Loja' AND cal.IS_SHOP_CLOSED, 'Linha de apoio', k.CHANNEL0)::VARCHAR AS CHANNEL,
          -- Written complaints (complaints book, ANACOM) are their own layer (02_world_91).
          CASE
-           -- Price complaints only after the letter announcing the update, through February.
-           WHEN (k.CONTACT_DAY BETWEEN '2024-12-31' AND '2025-02-28' OR k.CONTACT_DAY BETWEEN '2025-12-03' AND '2026-02-28')
-                AND SYN_U2(k.CUST_N, k.MONTH_IDX, 'pr') < 0.4 AND k.CUST_TYPE <> 'RES_PREPAID' THEN 'Reclamação de preço'
+           -- Price complaints only from a customer written to about the update, from the letter's
+           -- arrival through the month the new price takes effect.
+           WHEN k.LETTER_SENT IS NOT NULL AND k.CONTACT_DAY BETWEEN DATEADD(day, 3, k.LETTER_SENT) AND LAST_DAY(k.LETTER_EFFECTIVE)
+                AND SYN_U2(k.CUST_N, k.MONTH_IDX, 'pr') < 0.4 THEN 'Reclamação de preço'
            -- Cancellation requests only in the 30 days before the customer actually leaves.
            WHEN k.CHURN_DATE IS NOT NULL AND DATEDIFF(day, k.CONTACT_DAY, k.CHURN_DATE) BETWEEN 0 AND 30
                 AND SYN_U2(k.CUST_N, k.K, 'ch') < 0.5 THEN 'Pedido de cancelamento'
@@ -312,95 +316,25 @@ WHERE c.REASON IN ('Avaria técnica', 'Cobertura de rede', 'Falha de serviço (a
                    'Falha de serviço (intempérie)', 'Falha de serviço (incêndio)');
 UPDATE W_TICKET SET RESOLVED_TS = NULL WHERE RESOLVED_TS > DATEADD(day, 1, (SELECT END_DATE FROM W_PARAM));
 
--- Price-update letters to every active postpaid customer, at least a month before the update
--- takes effect on 1 February (Lei 16/2022). The 2026 letter went out the day MEO and
--- Vodafone announced theirs (2 Dec 2025, Lusa); MEO's 2025 notice came only ~2 weeks ahead.
+-- Price-update letters: each customer written to, a month or more before the update takes
+-- effect on 1 February (Lei 16/2022), because a plan they held that day was about to rise
+-- (W_PRICE_LETTER, drawn before churn in 02_world_30 so that the letter can change who leaves).
 CREATE OR REPLACE TABLE W_NOTIFICATION AS
-SELECT c.CUST_N * 10 + y.K AS NOTIF_N, c.CUST_N, y.SENT AS SENT_DATE, y.TEXT AS SUBJECT
-FROM W_CUSTOMER c
-JOIN W_CUST_LIFE cl USING (CUST_N)
-CROSS JOIN (SELECT 1 AS K, '2024-12-30'::DATE AS SENT, 'Atualização de preços a partir de 1 de fevereiro de 2025' AS TEXT
-            UNION ALL SELECT 2, '2025-12-02'::DATE, 'Atualização de preços a partir de 1 de fevereiro de 2026') y
-WHERE c.ACQ_DATE < y.SENT AND COALESCE(cl.CHURN_DATE, '9999-12-31') > y.SENT AND c.CUST_TYPE <> 'RES_PREPAID'
-  -- Floco keeps its launch prices in 2026, so its customers get no letter that year.
-  AND NOT (y.K = 2 AND c.BRAND = 'Floco');
+SELECT NOTIF_N, CUST_N, SENT_DATE, SUBJECT FROM W_PRICE_LETTER;
 
--- Marketing campaigns and targeted contacts.
-CREATE OR REPLACE TABLE W_CAMPAIGN AS
-SELECT column1 AS CAMPAIGN_N, column2 AS NAME, column3::DATE AS START_DATE, column4::DATE AS END_DATE, column5 AS CAMPAIGN_TYPE,
-       column6 AS TARGET, column7 AS OFFER_CODE
-FROM VALUES
-  (1, 'Black Friday 2024 - Snow 4 1 Giga', '2024-11-22', '2024-12-02', 'Aquisição', 'RES_MOBILE', 'SC_4_1G'),
-  (2, 'Retenção pós-entrada DIGI', '2024-11-15', '2025-03-31', 'Retenção', 'OUT_OF_TERM', 'SC_4_500'),
-  (3, 'Lançamento Floco', '2025-02-03', '2025-04-30', 'Aquisição', 'ALL', 'FL_MOV50'),
-  (4, 'Upgrade Fibra 1 Giga', '2025-05-15', '2025-07-15', 'Upsell', 'RES_BUNDLE', 'SC_CASA1G'),
-  (5, 'Verão em roaming', '2025-07-01', '2025-08-31', 'Fidelização', 'RES_MOBILE', 'SC_MOVUNL'),
-  (6, 'Regresso às aulas - Móvel Ilimitado 5G', '2025-09-01', '2025-10-15', 'Upsell', 'RES_MOBILE', 'SC_MOVUNL'),
-  (7, 'Black Friday 2025 - Snow 5 Max', '2025-11-21', '2025-12-01', 'Aquisição', 'RES_BUNDLE', 'SC_5_MAX'),
-  (8, 'Retenção fim de fidelização 2026', '2026-01-15', '2026-06-30', 'Retenção', 'OUT_OF_TERM', 'SC_4_1G'),
-  (9, 'Empresas: Frota 5G', '2026-03-01', '2026-05-31', 'Upsell', 'SME', 'SB_MOVUNL'),
-  (10, 'Regresso às aulas 2026', '2026-09-01', '2026-10-15', 'Upsell', 'RES_MOBILE', 'SC_MOVUNL');
-
--- Campaign contacts respect GDPR consent (W_CONSENT_BASE): each targeted customer is
--- reached on the first channel, in a random preference order (e-mail first 60%, SMS
--- first 30%, phone first 10%), that they consented to on the contact date; no consent,
--- no contact. A contact can trigger an opt-out (unsubscribe link, STOP reply, "do not
--- call": e-mail 2.5%, SMS 4%, phone 6%, est.), after which that channel is never used again.
--- Retention campaigns (OUT_OF_TERM) are for residential postpaid customers out of commitment:
--- none of their subscriptions is still within its minimum term (W_SUBSCRIPTION.LOYALTY_MONTHS,
--- the contracts SID records) on the campaign's first day.
+-- Campaign contacts (the plan, its target and control groups and who would respond are drawn
+-- before churn: W_CAMPAIGN_PLAN, 02_world_30). A planned target is reached on the planned day on
+-- the channel the plan chose, if still with us that day. A contact can trigger an opt-out, after
+-- which the plan never uses that channel again; the opt-out is processed 1-4 days later.
 CREATE OR REPLACE TABLE W_CAMPAIGN_TARGET AS
-WITH in_term AS (
-  SELECT DISTINCT cp.CAMPAIGN_N, s.CUST_N
-  FROM W_CAMPAIGN cp
-  JOIN W_SUBSCRIPTION s ON s.LOYALTY_MONTHS > 0 AND s.START_DATE <= cp.START_DATE
-   AND cp.START_DATE < LEAST(DATEADD(month, s.LOYALTY_MONTHS, s.START_DATE), COALESCE(s.END_DATE, '9999-12-31'))
-  WHERE cp.TARGET = 'OUT_OF_TERM'
-), cand AS (
-  -- Contact day within the campaign, and before the customer leaves.
-  SELECT cp.CAMPAIGN_N, c.CUST_N,
-         DATEADD(day, FLOOR(SYN_U2(c.CUST_N, cp.CAMPAIGN_N, 'ctday')
-                            * DATEDIFF(day, cp.START_DATE, LEAST(cp.END_DATE, DATEADD(day, -1, COALESCE(cl.CHURN_DATE, '9999-12-31'))))),
-                 cp.START_DATE) AS CONTACT_DATE,
-         SYN_U2(c.CUST_N, cp.CAMPAIGN_N, 'ctch') AS U_CH
-  FROM W_CAMPAIGN cp
-  JOIN W_CUSTOMER c ON (cp.TARGET = 'ALL' OR cp.TARGET = c.CUST_TYPE OR (cp.TARGET = 'OUT_OF_TERM' AND c.CUST_TYPE IN ('RES_BUNDLE', 'RES_MOBILE')))
-  JOIN W_CUST_LIFE cl ON cl.CUST_N = c.CUST_N
-  LEFT JOIN in_term it ON it.CAMPAIGN_N = cp.CAMPAIGN_N AND it.CUST_N = c.CUST_N
-  WHERE c.ACQ_DATE < cp.START_DATE AND COALESCE(cl.CHURN_DATE, '9999-12-31') > cp.START_DATE AND it.CUST_N IS NULL
-    AND SYN_U2(c.CUST_N, cp.CAMPAIGN_N, 'target') < 0.47 AND cp.START_DATE <= (SELECT END_DATE FROM W_PARAM)
-), ok AS (
-  -- Consent for each channel on the contact date (initial choice, then any later change).
-  SELECT cand.CAMPAIGN_N, cand.CUST_N, cand.CONTACT_DATE, cand.U_CH,
-         BOOLOR_AGG(b.PURPOSE_K = 1 AND IFF(b.CHANGE_DATE <= cand.CONTACT_DATE, b.CHANGE_TO_GIVEN, b.INITIAL_GIVEN)) AS OK_EMAIL,
-         BOOLOR_AGG(b.PURPOSE_K = 2 AND IFF(b.CHANGE_DATE <= cand.CONTACT_DATE, b.CHANGE_TO_GIVEN, b.INITIAL_GIVEN)) AS OK_SMS,
-         BOOLOR_AGG(b.PURPOSE_K = 3 AND IFF(b.CHANGE_DATE <= cand.CONTACT_DATE, b.CHANGE_TO_GIVEN, b.INITIAL_GIVEN)) AS OK_PHONE
-  FROM cand JOIN W_CONSENT_BASE b ON b.CUST_N = cand.CUST_N AND b.PURPOSE_K IN (1, 2, 3)
-  GROUP BY 1, 2, 3, 4
-), ch AS (
-  SELECT ok.*,
-         CASE WHEN ok.U_CH < 0.6 THEN CASE WHEN ok.OK_EMAIL THEN 'E-mail' WHEN ok.OK_SMS THEN 'SMS' WHEN ok.OK_PHONE THEN 'Telemarketing' END
-              WHEN ok.U_CH < 0.9 THEN CASE WHEN ok.OK_SMS THEN 'SMS' WHEN ok.OK_EMAIL THEN 'E-mail' WHEN ok.OK_PHONE THEN 'Telemarketing' END
-              ELSE CASE WHEN ok.OK_PHONE THEN 'Telemarketing' WHEN ok.OK_SMS THEN 'SMS' WHEN ok.OK_EMAIL THEN 'E-mail' END
-         END AS CHANNEL
-  FROM ok
-), opt AS (
-  SELECT ch.*,
-         SYN_U2(ch.CUST_N, ch.CAMPAIGN_N, 'optout') < CASE ch.CHANNEL WHEN 'E-mail' THEN 0.025 WHEN 'SMS' THEN 0.04 ELSE 0.06 END AS OPTS_OUT
-  FROM ch WHERE ch.CHANNEL IS NOT NULL
-), seq AS (
-  SELECT opt.*,
-         COUNT_IF(opt.OPTS_OUT) OVER (PARTITION BY opt.CUST_N, opt.CHANNEL ORDER BY opt.CONTACT_DATE, opt.CAMPAIGN_N
-                                      ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS EARLIER_OPT_OUTS
-  FROM opt
-)
-SELECT CAMPAIGN_N, CUST_N, CONTACT_DATE, CHANNEL::VARCHAR AS CHANNEL,
-       SYN_U2(CUST_N, CAMPAIGN_N, 'resp') < 0.03 AS RESPONDED,
-       OPTS_OUT AS OPTED_OUT,
-       -- The opt-out is processed 1-4 days after the contact that triggered it.
-       IFF(OPTS_OUT, DATEADD(day, 1 + FLOOR(SYN_U2(CUST_N, CAMPAIGN_N, 'optd') * 4)::INT, CONTACT_DATE), NULL) AS OPT_OUT_DATE
-FROM seq
-WHERE COALESCE(EARLIER_OPT_OUTS, 0) = 0;
+SELECT p.CAMPAIGN_N, p.CUST_N, p.PLANNED_CONTACT_DATE AS CONTACT_DATE, p.CHANNEL,
+       p.RESPONDS_IF_CONTACTED AS RESPONDED,
+       p.OPTS_OUT_IF_CONTACTED AS OPTED_OUT,
+       IFF(p.OPTS_OUT_IF_CONTACTED, DATEADD(day, 1 + FLOOR(SYN_U2(p.CUST_N, p.CAMPAIGN_N, 'optd') * 4)::INT, p.PLANNED_CONTACT_DATE), NULL) AS OPT_OUT_DATE
+FROM W_CAMPAIGN_PLAN p
+JOIN W_CUST_LIFE cl ON cl.CUST_N = p.CUST_N
+WHERE p.IS_PLANNED_CONTACT AND COALESCE(cl.CHURN_DATE, '9999-12-31') > p.PLANNED_CONTACT_DATE
+  AND p.PLANNED_CONTACT_DATE <= (SELECT END_DATE FROM W_PARAM);
 
 -- Consent history per customer and purpose: the initial choice, a later change of mind
 -- (unless a campaign opt-out came first) and opt-outs after a campaign contact.
@@ -437,15 +371,18 @@ LEFT JOIN W_CONSENT_EVENT e ON e.CUST_N = t.CUST_N AND e.PURPOSE_K = p.PURPOSE_K
      AND e.EVENT_DATE <= t.CONTACT_DATE AND COALESCE(e.VALID_TO, '9999-12-31') > t.CONTACT_DATE
 WHERE NOT COALESCE(e.GIVEN, FALSE);
 
--- Retention campaigns reach only residential postpaid customers out of commitment.
+-- Retention campaigns reach only residential postpaid customers out of commitment as the churn
+-- model reads it for the campaign's first month (W_CHURN_MONTH.IN_TERM, silent renewals
+-- included; a customer who joined that month is in their first term if their plan has one).
 SELECT IFF(COUNT(*) > 0, 'CHECK FAILED (campaigns): ' || COUNT(*) || ' retention contacts with prepaid customers or customers still in commitment',
            'campaign targets OK: retention contacts are all with postpaid customers out of commitment')
 FROM W_CAMPAIGN_TARGET t
 JOIN W_CAMPAIGN cp ON cp.CAMPAIGN_N = t.CAMPAIGN_N AND cp.TARGET = 'OUT_OF_TERM'
 JOIN W_CUSTOMER c ON c.CUST_N = t.CUST_N
+LEFT JOIN W_CHURN_MONTH m ON m.CUST_N = t.CUST_N AND m.MONTH_START = DATE_TRUNC(month, cp.START_DATE)
+LEFT JOIN W_ANCHOR_SUB a ON a.CUST_N = t.CUST_N
 WHERE c.CUST_TYPE NOT IN ('RES_BUNDLE', 'RES_MOBILE')
-   OR EXISTS (SELECT 1 FROM W_SUBSCRIPTION s WHERE s.CUST_N = t.CUST_N AND s.LOYALTY_MONTHS > 0 AND s.START_DATE <= cp.START_DATE
-              AND cp.START_DATE < LEAST(DATEADD(month, s.LOYALTY_MONTHS, s.START_DATE), COALESCE(s.END_DATE, '9999-12-31')));
+   OR COALESCE(m.IN_TERM, a.LOYALTY_MONTHS > 0);
 
 -- Fraud incidents.
 CREATE OR REPLACE TABLE W_FRAUD AS

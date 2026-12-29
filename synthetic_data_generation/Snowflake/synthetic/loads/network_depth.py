@@ -71,14 +71,19 @@ WO = f"""(SELECT w.*, s.SITE_CODE, cb.CABINET_CODE, ch.CO_SITE_N AS OLT_SITE_N, 
              WHEN 'ARMARIO' THEN 'Intervenção no armário de rua' WHEN 'XGS_PON' THEN 'Instalação de placa XGS-PON'
              WHEN 'FIRMWARE_OLT' THEN 'Atualização de software do OLT' WHEN 'DESVIO_CABO' THEN 'Desvio de cabo por obras de terceiros'
              ELSE 'Reparação de cabo' END AS ACTION,
-        pw.SLOT_NO
+        pw.SLOT_NO,
+        -- the project task the work carries out: the upgrade's installation night (projects' code 296, V5)
+        CASE w.KIND WHEN 'CAPACIDADE' THEN rw.REF_N WHEN 'BACKHAUL' THEN 100000 + rw.REF_N END AS PROJECT_N
  FROM {W}.W_NETWORK_WORK_ORDER w
  LEFT JOIN {W}.W_SITE s ON s.SITE_N = w.SITE_N
  LEFT JOIN {W}.W_CABINET cb ON cb.CABINET_N = w.CABINET_N
  LEFT JOIN {W}.W_OLT_CHASSIS ch ON w.KIND = 'FIRMWARE_OLT' AND ch.OLT_N = w.OLT_N
- LEFT JOIN {W}.W_PLANNED_WORK rw ON w.DOMAIN = 'RADIO' AND w.KIND = 'BACKHAUL' AND rw.WORK_N = w.SRC_N
- LEFT JOIN {W}.W_BACKHAUL_UPGRADE bu ON bu.BH_UPGRADE_N = rw.REF_N
+ LEFT JOIN {W}.W_PLANNED_WORK rw ON w.DOMAIN = 'RADIO' AND w.KIND IN ('CAPACIDADE', 'BACKHAUL') AND rw.WORK_N = w.SRC_N
+ LEFT JOIN {W}.W_BACKHAUL_UPGRADE bu ON w.KIND = 'BACKHAUL' AND bu.BH_UPGRADE_N = rw.REF_N
  LEFT JOIN {W}.W_PLANT_WORK pw ON w.DOMAIN = 'FIBRA' AND w.IS_PLANNED AND pw.PLANT_WORK_N = w.SRC_N) w"""
+# An upgrade's work order and its item carry out its project's installation task (projects.py, W6:
+# PROJECT_N * 10 + 5).
+PROJECT_TASK = f"IFF(w.PROJECT_N IS NULL, NULL, {W}.SYN_ID(296, w.PROJECT_N * 10 + 5))"
 NOTICES = f"""(SELECT n.*, c.IS_ORGANIZATION, w.NWO_N
  FROM {W}.W_WORK_NOTICE n
  JOIN {W}.W_CUSTOMER c ON c.CUST_N = n.CUST_N
@@ -161,9 +166,11 @@ def specs() -> list:
          "BUSINESS_INTERACTION.DESCRIPTION": "'Título de direitos de utilização de frequências da SnowTelco (ficcional)'",
          "ROOT_ENTITY.NAME": "'Título de direitos de utilização de frequências'"},
         label="spectrum licence"))
+    # Each right (and each microwave hop below) is an item of the legally binding licence (V5).
     s.append(Entity(
-        "AGREEMENT_ITEM", f"{W}.W_SPECTRUM_RIGHT r", sid("SPECTRUM_RIGHT", "r.RIGHT_N"),
+        "LEGALY_BINDING_AGREEMENT_ITEM", f"{W}.W_SPECTRUM_RIGHT r", sid("SPECTRUM_RIGHT", "r.RIGHT_N"),
         {"AGREEMENT_ID": sid("SPECTRUM_LICENCE", "1"), "BUSINESS_INTERACTION_ID": sid("SPECTRUM_LICENCE", "1"),
+         "LEGALY_BINDING_AGREEMENT_ID": sid("SPECTRUM_LICENCE", "1"),
          "ACTION": "'Atribuição'", "QUANTITY": "r.MHZ_TOTAL::INT || ' MHz'",
          "ROOT_ENTITY.ID": "r.BLOCK_CODE", "ROOT_ENTITY.NAME": "r.BAND || ' (' || r.BAND_CODE || ')'",
          "ROOT_ENTITY.DESCRIPTION": "r.DUPLEX || IFF(r.DUPLEX = 'TDD', ' ' || r.UPLINK_MHZ, ' UL ' || r.UPLINK_MHZ || ' / DL ' || r.DOWNLINK_MHZ) || ' MHz'"
@@ -252,8 +259,9 @@ def specs() -> list:
          "ROOT_ENTITY.NAME": "'Licença de rede do serviço fixo (feixes hertzianos)'"},
         label="microwave network licence"))
     s.append(Entity(
-        "AGREEMENT_ITEM", hops, sid("SPECTRUM_RIGHT", "1000000 + h.LINK_N"),
+        "LEGALY_BINDING_AGREEMENT_ITEM", hops, sid("SPECTRUM_RIGHT", "1000000 + h.LINK_N"),
         {"AGREEMENT_ID": sid("SPECTRUM_LICENCE", "2"), "BUSINESS_INTERACTION_ID": sid("SPECTRUM_LICENCE", "2"),
+         "LEGALY_BINDING_AGREEMENT_ID": sid("SPECTRUM_LICENCE", "2"),
          "ACTION": "'Consignação'", "QUANTITY": "h.CHANNEL_MHZ || ' MHz'", "RESOURCE_ID": sid("PHYS_LINK", "h.LINK_N"),
          "ROOT_ENTITY.ID": "'FH-' || h.SITE_CODE", "ROOT_ENTITY.NAME": "'Feixe hertziano ' || h.SITE_CODE || ' - ' || h.CO_CODE || ' (' || h.BAND || ')'",
          "ROOT_ENTITY.DESCRIPTION": "'Canal de ' || h.CHANNEL_MHZ || ' MHz, bidirecional' "
@@ -269,10 +277,13 @@ def specs() -> list:
     # --- passive fibre plant ----------------------------------------------------------------------
     # Street cabinets as outdoor racks (rack type 3 = street cabinet of the ODN), with their place.
     cabs = f"""{W}.W_CABINET cb JOIN {W}.W_MUNI m ON m.DICOFRE = cb.DICOFRE"""
+    # A cabinet's point is a simple location of type street cabinet (interactions_links' GEOGRAPHIC_LOCATION_TYPE
+    # 3, code 281; V5).
     s.append(Entity(
-        "GEOGRAPHIC_LOCATION", cabs, sid("CABINET_PLACE", "cb.CABINET_N"),
+        "SIMPLE_GEOGRAPHIC_LOCATION", cabs, sid("CABINET_PLACE", "cb.CABINET_N"),
         {"GEOMETRY": "'POINT(' || TO_VARCHAR(ROUND(cb.LONGITUDE, 6)) || ' ' || TO_VARCHAR(ROUND(cb.LATITUDE, 6)) || ')'",
          "ACCURACY": "'5 m (WGS84)'", "PLACE.ID": "'LOC-' || cb.CABINET_CODE",
+         "GEOGRAPHIC_LOCATION_TYPE_ID": f"{W}.SYN_ID(281, 2000000000000 + 3)",
          "PLACE.VALID_FOR_START_DATE_TIME": "cb.BUILT_DATE::TIMESTAMP_NTZ"},
         label="street cabinet locations"))
     s.append(Entity(
@@ -492,12 +503,12 @@ def specs() -> list:
                                              "' | reparação na sequência de corte')",
          "START_DATE": "w.START_TS", "END_DATE": f"IFF({done}, w.END_TS, NULL)",
          "BUSINESS_INTERACTION.STATUS": "w.STATUS",
-         "REQUESTED_DELIVERY_DATE": "w.START_TS", "POSSIBLE_DELIVERY_DATE": "w.END_TS"},
+         "REQUESTED_DELIVERY_DATE": "w.START_TS", "POSSIBLE_DELIVERY_DATE": "w.END_TS", "PROJECT_ELEMENT_ID": PROJECT_TASK},
         label="network work orders"))
     s.append(Entity(
         "WORK_ORDER_ITEM", WO, sid("NET_WO_ITEM", "w.NWO_N"),
         {"WORK_ORDER_ID": sid("NET_WO", "w.NWO_N"), "BUSINESS_INTERACTION_ID": sid("NET_WO", "w.NWO_N"),
-         "ACTION": "w.ACTION", "QUANTITY": "'1'",
+         "ACTION": "w.ACTION", "QUANTITY": "'1'", "WORK_ORDER_ITEM.PROJECT_ELEMENT_ID": PROJECT_TASK,
          "RESOURCE_ID": f"CASE WHEN w.KIND = 'BACKHAUL' THEN {sid('PHYS_LINK', 'w.LINK_N')} WHEN w.DOMAIN = 'RADIO' THEN {sid('RACK', 'w.SITE_N')} "
                         f"WHEN w.KIND = 'ARMARIO' THEN {sid('CABINET', 'w.CABINET_N')} WHEN w.KIND = 'XGS_PON' THEN {sid('CARD', 'w.OLT_N * 100 + w.SLOT_NO')} "
                         f"WHEN w.KIND = 'FIRMWARE_OLT' THEN {sid('OLT_EQUIPMENT', 'w.OLT_N')} ELSE {sid('FIBRE_CABLE', 'w.CABLE_N')} END"},

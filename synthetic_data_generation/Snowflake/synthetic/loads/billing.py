@@ -8,6 +8,7 @@ from __future__ import annotations
 from sidload import Entity, Link
 
 from .catalog import vals
+from .catalog_links import discount_alteration, ext, financial_charge
 from .ids import W, sid
 
 # SnowTelco's Multibanco entity (as on the customers' payment methods, parties.py).
@@ -56,10 +57,13 @@ RATE_SPECS = [(1, "RS-MENS", "Mensalidades de serviços", "7211000", "Mensalidad
               (10, "RS-PENAL", "Encargos de cessação antecipada", "7215000",
                "Encargos pela cessação do contrato durante o período de fidelização, dentro dos limites da Lei 16/2022 (art. 136.º)"),
               (11, "RS-SOBRETAXA", "Sobretaxas de roaming na UE/EEE", "7213100",
-               "Sobretaxas de utilização razoável e de roaming permanente na UE/EEE (Regulamento de Execução (UE) 2016/2286)")]
+               "Sobretaxas de utilização razoável e de roaming permanente na UE/EEE (Regulamento de Execução (UE) 2016/2286)"),
+              # the municipal rights-of-way fee, collected for the municipality (02_world_70; account est.)
+              (12, "RS-TMDP", "Taxa Municipal de Direitos de Passagem", "2438000",
+               "TMDP cobrada nas faturas de serviços em local fixo e entregue ao município (Lei 5/2004, art. 106.º)")]
 RATE_SPEC_K = ("CASE c.CHARGE_TYPE WHEN 'RECORRENTE' THEN 1 WHEN 'ATIVACAO' THEN 2 WHEN 'USO_ROAMING' THEN 3 "
                "WHEN 'DESCONTO' THEN 4 WHEN 'CREDITO' THEN 5 WHEN 'USO_DADOS' THEN 7 WHEN 'AJUSTE' THEN 8 WHEN 'BONIFICACAO' THEN 9 "
-               "WHEN 'PENALIZACAO' THEN 10 WHEN 'USO_ROAMING_UE' THEN 11 END")
+               "WHEN 'PENALIZACAO' THEN 10 WHEN 'USO_ROAMING_UE' THEN 11 WHEN 'TMDP' THEN 12 END")
 
 # Dunning rules (policy rules) applied to a case: reminder, suspension, write-off.
 DUNNING_RULES = [(1, "DR-LEMBRETE", "Lembrete de pagamento",
@@ -97,6 +101,8 @@ RATE = {  # APPLIED_CUSTOMER_BILLING_RATE level, shared by every charge type
     "APPLIED_CUSTOMER_BILLING_RATE.CUSTOMER_BILLING_ACCOUNT_ID": sid("BILLING_ACCOUNT", "c.ACCOUNT_N"),
     "CUSTOMER_BILL_ID": sid("BILL", "c.BILL_N"),
     "APPLIED_CUSTOMER_BILLING_RATE_SPEC_ID": sid("RATE_SPEC", RATE_SPEC_K),
+    # every charge line adds up into the financial charge of its bill and revenue code
+    "ATOMIC_APPLIED_CUSTOMER_BILLING_RATE.FINANCIAL_CHARGE_ID": financial_charge("c.BILL_N", f"({RATE_SPEC_K})"),
 }
 
 PAYMENTS = f"""(SELECT p.*, b.INVOICE_NO, b.MONTH_IDX, b.BILL_DATE
@@ -201,8 +207,15 @@ def specs() -> list:
         "APPLIED_CUSTOMER_BILLING_PRODUCT_ONE_TIME_CHARGE", CHARGES, sid("CHARGE", "c.CHARGE_N"),
         dict(RATE, N_1_ID=sid("PRODUCT_PRICE", "7000000000000 + c.SUB_N")),
         where="c.CHARGE_TYPE = 'PENALIZACAO'", label="early-termination charges (Lei 16/2022 art. 136.º)"))
+    # A discount line applies the product's price alteration in force (catalog_links.py): the
+    # e-invoice or sign-up discount of the subscription, or the loyalty discount of the renewed
+    # term its customer's main contract is in that month (W_CHURN_MONTH, as 02_world_70 bills it).
+    disc = (f"{CHARGES} LEFT JOIN {W}.W_CHURN_MONTH m ON c.DESCRIPTION LIKE 'Desconto de fideliza%' "
+            "AND m.CUST_N = c.CUST_N AND m.MONTH_START = c.MONTH_START")
     s.append(Entity(
-        "APPLIED_CUSTOMER_BILLING_DISCOUNT", CHARGES, sid("CHARGE", "c.CHARGE_N"), dict(RATE),
+        "APPLIED_CUSTOMER_BILLING_DISCOUNT", disc, sid("CHARGE", "c.CHARGE_N"),
+        dict(RATE, DISCOUNT_PROD_PRICE_ALTERATION_ID=discount_alteration("c", "m"),
+             PROD_PRICE_ALTERATION_ID=discount_alteration("c", "m")),
         where="c.CHARGE_TYPE = 'DESCONTO'", label="discounts (negative amounts)"))
     s.append(Entity(
         "APPLIED_CUSTOMER_BILLING_CREDIT", CHARGES, sid("CHARGE", "c.CHARGE_N"), dict(RATE),
@@ -223,8 +236,15 @@ def specs() -> list:
          "PARTY_BILLING_CYCLE_ID": sid("BILL_CYCLE", "t.BILL_CYCLE * 100 + t.MONTH_IDX"),
          "APPLIED_CUSTOMER_BILLING_RATE.CUSTOMER_BILLING_ACCOUNT_ID": sid("BILLING_ACCOUNT", "t.ACCOUNT_N"),
          "CUSTOMER_BILL_ID": sid("BILL", "t.BILL_N"),
-         "APPLIED_CUSTOMER_BILLING_RATE_SPEC_ID": sid("RATE_SPEC", "6")},
+         "APPLIED_CUSTOMER_BILLING_RATE_SPEC_ID": sid("RATE_SPEC", "6"),
+         "ATOMIC_APPLIED_CUSTOMER_BILLING_RATE.FINANCIAL_CHARGE_ID": financial_charge("t.BILL_N", "6")},
         label="VAT lines (one per bill)"))
+    # TMDP lines (02_world_70: CHARGE_N = -BILL_N, one per bill that carries it, no invoice line of
+    # their own): a tax rate of the municipal levy (payments.py's TMDP_DEF), next to the VAT line.
+    s.append(Entity(
+        "APPLIED_CUSTOMER_BILLING_TAX_RATE", CHARGES, sid("TAX_CHARGE", "1000000000000 + c.BILL_N"),
+        dict(RATE, **{"APPLIED_CUSTOMER_BILLING_RATE.ID": "c.INVOICE_NO || '/TMDP'", "TAX_DEFINITION_ID": sid("TMDP_DEF", "1")}),
+        where="c.CHARGE_TYPE = 'TMDP'", label="TMDP lines (the municipal rights-of-way fee, one per bill that carries it)"))
 
     # --- payments ---------------------------------------------------------------------------------
     # One receipt per payment (gap-free per year, W_PAYMENT.RECEIPT_NO); a Multibanco payment
@@ -244,7 +264,9 @@ def specs() -> list:
          "DIRECTION": "'Recebimento'", "PARTY_PAYMENT.ID": "p.RECEIPT_NO",
          "PARTY_PAYMENT.STATUS": "'Confirmado'",
          "PARTY_ROLE_ID": sid("CUSTOMER", "p.CUST_N"), "PARTY_ROLE_ID_2": sid("SERVICE_PROVIDER", "1"),
-         "BANK_ACCOUNT_ID": f"IFF(p.PAYMENT_METHOD = 'DEBITO_DIRETO', {sid('BANK_ACCOUNT', 'p.CUST_N')}, NULL)"},
+         "BANK_ACCOUNT_ID": f"IFF(p.PAYMENT_METHOD = 'DEBITO_DIRETO', {sid('BANK_ACCOUNT', 'p.CUST_N')}, NULL)",
+         # SIBS (accounts_links.py) runs the Multibanco network and MB WAY
+         "THIRD_PARTY_PAYMENT_AGENCY_ID": f"IFF(p.PAYMENT_METHOD IN ('MULTIBANCO', 'MBWAY'), {ext(194, '1000000000001')}, NULL)"},
         label="bill payments"))
     s.append(Link(
         "CUSTOMER_PAYMENT_ITEM", PAYMENTS,
@@ -263,7 +285,9 @@ def specs() -> list:
          "PARTY_PAYMENT.DESCRIPTION": "'Carregamento de saldo pré-pago'", "DIRECTION": "'Recebimento'",
          "PARTY_PAYMENT.ID": "'CAR-' || TO_VARCHAR(t.TOPUP_DATE, 'YYYYMMDD') || '-' || t.LINE_SEQ",
          "PARTY_PAYMENT.STATUS": "'Confirmado'",
-         "PARTY_ROLE_ID": sid("CUSTOMER", "t.CUST_N"), "PARTY_ROLE_ID_2": sid("SERVICE_PROVIDER", "1")},
+         "PARTY_ROLE_ID": sid("CUSTOMER", "t.CUST_N"), "PARTY_ROLE_ID_2": sid("SERVICE_PROVIDER", "1"),
+         # SIBS for Multibanco and MB WAY, Payshop (CTT) for its agents
+         "THIRD_PARTY_PAYMENT_AGENCY_ID": f"IFF(t.CHANNEL IN ('MULTIBANCO', 'MBWAY'), {ext(194, '1000000000001')}, {ext(194, '1000000000002')})"},
         label="prepaid top-ups"))
 
     # --- collections ---------------------------------------------------------------------------------

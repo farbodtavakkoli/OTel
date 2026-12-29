@@ -182,11 +182,14 @@ JOIN {W}.W_MUNI m ON m.DICOFRE = a.DICOFRE"""
          "PLACE.ID": "'MOR-' || c.CUST_N", "PLACE.VALID_FOR_START_DATE_TIME": "c.ACQ_DATE::TIMESTAMP_NTZ"},
         label="postal addresses"))
     # Where the address is: its point on the street (02_world_20, inside its municipality), as an
-    # operator geocodes addresses for coverage, serviceability and field visits.
+    # operator geocodes addresses for coverage, serviceability and field visits. A single point: SID's
+    # simple geographic location (until V5 a plain GEOGRAPHIC_LOCATION row), of interactions_links'
+    # location type 1, address point.
     s.append(Entity(
-        "GEOGRAPHIC_LOCATION", addr, sid("HOME_LOCATION", "c.CUST_N"),
+        "SIMPLE_GEOGRAPHIC_LOCATION", addr, sid("HOME_LOCATION", "c.CUST_N"),
         {"GEOMETRY": "'POINT(' || TO_VARCHAR(ROUND(a.LONGITUDE, 6)) || ' ' || TO_VARCHAR(ROUND(a.LATITUDE, 6)) || ')'",
          "ACCURACY": "'10 m (WGS84, geocodificação da morada)'", "GEOGRAPHIC_ADDRESS_ID": sid("ADDRESS", "c.CUST_N"),
+         "GEOGRAPHIC_LOCATION_TYPE_ID": sid("GEO_LINK", str(2 * 10**12 + 1)),
          "PLACE.ID": "'LOC-MOR-' || c.CUST_N", "PLACE.VALID_FOR_START_DATE_TIME": "c.ACQ_DATE::TIMESTAMP_NTZ"},
         label="address points"))
     s.append(Entity(

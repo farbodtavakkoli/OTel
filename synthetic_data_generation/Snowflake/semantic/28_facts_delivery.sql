@@ -171,7 +171,7 @@ CREATE OR REPLACE TABLE SID_ANALYTICS.SEMANTIC.FCT_FIELD_WORK_ORDER (
     IS_ON_TARGET        BOOLEAN       NOT NULL COMMENT 'TRUE when finished by the target day',
     VISITS              NUMBER(2,0)   NOT NULL COMMENT 'Technician visits it took (1 or 2)',
     IS_FIRST_TIME_FIX   BOOLEAN       NOT NULL COMMENT 'TRUE when the first visit finished the work',
-    FIRST_VISIT_FAILURE VARCHAR       COMMENT 'Why the first visit failed: Cliente ausente, Infraestrutura em falta (necessita obra) or Sem acesso ao PT do edifício',
+    FIRST_VISIT_FAILURE VARCHAR       COMMENT 'Why the first visit failed: Cliente ausente, Infraestrutura em falta (necessita obra), Sem acesso ao PT do edifício or Técnico sem material ou equipamento',
     STATUS              VARCHAR       NOT NULL COMMENT 'Concluída (every work order in SID)',
     CONSTRAINT PK_FCT_FIELD_WORK_ORDER PRIMARY KEY (WORK_ORDER_ID) RELY
 ) COMMENT = 'Installation and repair work orders at customers'' addresses (WorkOrder): contractor, technicians, target, visits, first-time fix'
@@ -242,7 +242,7 @@ CREATE OR REPLACE TABLE SID_ANALYTICS.SEMANTIC.FCT_VISIT (
     IS_ARRIVED_IN_SLOT  BOOLEAN       COMMENT 'TRUE when the technician arrived within the slot',
     DONE_TS             TIMESTAMP_NTZ COMMENT 'When the visit ended',
     OUTCOME             VARCHAR       NOT NULL COMMENT 'Concluída (the work was finished) or Sem sucesso (failed, a new visit booked)',
-    FAILURE_REASON      VARCHAR       COMMENT 'Why it failed: Cliente ausente, Infraestrutura em falta (necessita obra) or Sem acesso ao PT do edifício',
+    FAILURE_REASON      VARCHAR       COMMENT 'Why it failed: Cliente ausente, Infraestrutura em falta (necessita obra), Sem acesso ao PT do edifício or Técnico sem material ou equipamento',
     H3_R7               VARCHAR       COMMENT 'H3 cell (resolution 7, about 5 km2) of the address visited (DIM_CUSTOMER.HOME_H3_R7), for maps',
     CONSTRAINT PK_FCT_VISIT PRIMARY KEY (VISIT_ID) RELY
 ) COMMENT = 'Technician visits (Appointment and its calendar event): slot, booking, arrival, outcome and the reason a visit failed'
