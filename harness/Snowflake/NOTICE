@@ -16,8 +16,9 @@ Third-party content
 -------------------
 
 The benchmark (data/) is built from the semantic views and the synthetic data of
-synthetic_data_generation/Snowflake: its prompts carry the views' descriptions, and its reference answers are
-results of the views' verified queries on that data. synthetic_data_generation/Snowflake/NOTICE lists the
+synthetic_data_generation/Snowflake, as of its release V3.1: its prompts carry the views' descriptions, and its
+reference answers are results of the views' verified queries on that data. views/ holds copies of that
+release's semantic view files. synthetic_data_generation/Snowflake/NOTICE lists the
 third-party content that folder draws on, such as the TM Forum SID model and the reference data the synthetic
 data is calibrated to, with the owners' terms, and those terms apply here as they apply there.
 

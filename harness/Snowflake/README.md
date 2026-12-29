@@ -11,6 +11,8 @@ This folder tests models and data against SnowTelco, the SID-compliant telecom d
 
 No one needs access to anyone else's account. The training data, the reference answers and the baselines' answers are in this folder, and each user scores against their own install, or with no install.
 
+**Which data.** The benchmark's reference answers come from SnowTelco's release V3.1, the load of 5 December 2026, and its prompts from that release's semantic views, kept in [`views/`](views). The data folder now builds release V5 (29 December 2026), whose figures differ, so a model scored live on a new install is marked down wherever V5's data differs. On such an install, score structurally, or [rebuild the benchmark](#rebuild-the-benchmark) from it.
+
 ## Contents
 
 - [Test your own model](#test-your-own-model)
@@ -410,7 +412,7 @@ Read `unseen` and `synthetic_unseen` first. A gain there is a gain at reading a 
 
 ## Rebuild the benchmark
 
-After you change the semantic views' verified queries or the spec, rebuild the curated files:
+After you change the semantic views' verified queries or the spec, or to score live on an install of a later release, rebuild the curated files. For a later release, first point `SEMANTIC` in [`prompts.py`](prompts.py) at `../../synthetic_data_generation/Snowflake/semantic`; the spec covers the thirteen views of release V3.1, so the export stops on any new verified query until the spec has an entry for it:
 
 ```bash
 python export_benchmark.py --connection <name> [--prompt compact|full] [--out <folder>]
@@ -560,6 +562,7 @@ harness/Snowflake/
 ├── results/                the baselines' answers and scores, one folder per model and split
 ├── grpo/judge_reward.py    the reward under the name OTel's GRPO recipe imports
 ├── tests/                  tests of the structural score, the statistics, the comparison and the reward
+├── views/                  release V3.1's semantic view files, which the prompts and the catalog are built from
 ├── check_data.py           report the checks stored on an install, read-only
 ├── compare.py              compare models on the same questions, with intervals and paired tests
 ├── export_benchmark.py     build data/ from the semantic views' verified queries and spec/

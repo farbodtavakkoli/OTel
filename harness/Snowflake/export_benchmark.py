@@ -6,8 +6,8 @@ Usage:
     python export_benchmark.py --no-answers            # build the files without connecting
     python export_benchmark.py --prompt full --out data_full --connection <name>   # whole-view prompts
 
-Each verified query of the semantic views in ../../synthetic_data_generation/Snowflake/semantic is one
-question, and its SQL the answer. The question asked is the benchmark's, from spec/<view>.json: the view's
+Each verified query of the semantic views in views/ (release V3.1's view files, pinned; see prompts.SEMANTIC)
+is one question, and its SQL the answer. The question asked is the benchmark's, from spec/<view>.json: the view's
 question made precise, so that it states every filter and grouping its answer applies and the outputs it
 must return (the spec's "required" columns; the answer's other columns are optional context). When the
 SQL keeps only its first N rows, the question ends "Show the first N.". prompts.py builds the prompt:

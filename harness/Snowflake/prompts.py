@@ -21,7 +21,10 @@ import re
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SEMANTIC = os.path.join(os.path.dirname(os.path.dirname(HERE)), "synthetic_data_generation", "Snowflake", "semantic")
+# The semantic view files the benchmark was built from: those of release V3.1, pinned in views/ so that a later
+# release of synthetic_data_generation/Snowflake does not change its prompts or its catalog. To build a benchmark
+# for your own install, point this at ../../synthetic_data_generation/Snowflake/semantic and run export_benchmark.py.
+SEMANTIC = os.path.join(HERE, "views")
 
 CLAUSE = re.compile(r"^  (TABLES|RELATIONSHIPS|FACTS|DIMENSIONS|METRICS) \($", re.M)
 COMMENT = re.compile(r"COMMENT\s*=\s*'((?:[^']|'')*)'", re.S)
