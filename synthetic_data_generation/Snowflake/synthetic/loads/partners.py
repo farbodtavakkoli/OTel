@@ -78,6 +78,10 @@ ORGS = f"{W}.L_PARTNERS_ORG o"
 # What each manufacturer supplies, from the scope of its supply agreement (catalog resource specs).
 PROVIDES = [("%SIM%", 1), ("%telemóve%", 2), ("%routers de fibra%", 3), ("%ADSL%", 4), ("%boxes de TV%", 5),
             ("%rádio 4G%", 6), ("%rádio 4G/5G%", 7), ("%OLT%", 8)]
+# Supplier and resource specification pairs (also the items of the supply frameworks, parties_links.py).
+SUPPLIED = f"""(SELECT o.ORG_N, k.SPEC_N FROM {ORGS}
+       JOIN (SELECT * FROM {vals(["PATTERN", "SPEC_N"], PROVIDES)}) k ON o.SUPPLIES ILIKE k.PATTERN WHERE o.IS_VENDOR
+ UNION SELECT o.ORG_N, sp.SPEC_N FROM {ORGS} JOIN {W}.L_TOPOLOGY_SPEC sp ON sp.VENDOR = o.NAME WHERE o.IS_VENDOR) x"""
 
 AGR_SPECS = [  # n, W_EXT_ORG.AGREEMENT_TYPE, specification, agreement type, partner's role, document prefix, description
     (1, "ROAMING", "Acordo de roaming internacional (GSMA AA.12)", "Acordo de roaming internacional", "Parceiro de roaming", "AR",
@@ -290,27 +294,31 @@ def specs() -> list:
         "PARTY_ROLE_SPECIFICATION", f"{W}.L_PARTNERS_ROLE_SPEC r", sid("PARTNER_ROLE_SPEC", "r.SPEC_N"),
         {"STATUS": "'Ativo'", "ROOT_ENTITY.ID": "'PAP-' || r.CODE", "ROOT_ENTITY.NAME": "r.NAME", "ROOT_ENTITY.DESCRIPTION": "r.DESCRIPTION"},
         label="role specifications for partners, suppliers and sales agents"))
-    s.append(Entity("REGULATOR", ORGS, sid("REGULATOR_ROLE", "o.ORG_N"), _role("o.ROLE_SPEC_N", "o.SCOPE"),
+    # ANACOM and CNPD oversee SnowTelco's compliance (they receive its incident notifications): SID's
+    # regulatory bodies. Until V5 they were ENTERPRISE.REGULATOR rows.
+    s.append(Entity("REGULATORY_BODY", ORGS, sid("REGULATOR_ROLE", "o.ORG_N"), _role("o.ROLE_SPEC_N", "o.SCOPE"),
                     where="o.ORG_KIND IN ('REGULADOR', 'AUTORIDADE_CONTROLO')",
-                    label="regulators: the sector regulator (ANACOM) and the data protection authority (CNPD)"))
+                    label="regulatory bodies: the sector regulator (ANACOM) and the data protection authority (CNPD)"))
     s.append(Entity("PARTNER", ORGS, sid("PARTNER_ROLE", "o.ORG_N"), _role("o.ROLE_SPEC_N", "o.SCOPE"),
                     where="o.ORG_KIND IN ('OPERADOR_ROAMING', 'OPERADOR_NACIONAL')",
                     label="roaming partners and interconnected national operators"))
-    # Dealers promote and close sales in SnowTelco's name; the customer relationship stays SnowTelco's.
-    s.append(Entity("AGENT", ORGS, sid("PARTNER_ROLE", "o.ORG_N"), _role("o.ROLE_SPEC_N", "o.SCOPE"),
+    # Dealers sell SnowTelco's offers under its brand and hand the customer over once the sale is
+    # made: SID's distributors (an agent only helps reach customers). Until V5 they were AGENT rows.
+    s.append(Entity("DISTRIBUTOR", ORGS, sid("PARTNER_ROLE", "o.ORG_N"), _role("o.ROLE_SPEC_N", "o.SCOPE"),
                     where="o.ORG_KIND IN ('AGENTE_AUTORIZADO', 'VENDA_DIRETA')",
-                    label="dealers: authorised agents and door-to-door firms (channel partners)"))
+                    label="dealers: authorised agents and door-to-door firms (distributors)"))
     s.append(Entity("SUPPLIER", ORGS, sid("SUPPLIER_ROLE", "o.ORG_N"), _role("o.ROLE_SPEC_N", "o.SCOPE"),
-                    where="o.ORG_KIND IN ('FORNECEDOR_REDE', 'FORNECEDOR_EQUIPAMENTO', 'FABRICANTE_TERMINAIS', 'LOGISTICA', 'INSTALADOR', 'CONTACT_CENTER')",
-                    label="suppliers: network and customer equipment, handsets, courier, field-service contractors, contact centre"))
+                    where="o.ORG_KIND IN ('FORNECEDOR_REDE', 'FORNECEDOR_EQUIPAMENTO', 'FABRICANTE_TERMINAIS', 'INSTALADOR', 'CONTACT_CENTER')",
+                    label="suppliers: network and customer equipment, handsets, field-service contractors, contact centre"))
+    # The courier delivers the equipment and SIM cards sold online or by phone: a supplier in charge of
+    # shipping goods (SID's shipping carrier). Until V5 it was a plain SUPPLIER row.
+    s.append(Entity("SHIPPING_CARRIER", ORGS, sid("SUPPLIER_ROLE", "o.ORG_N"), _role("o.ROLE_SPEC_N", "o.SCOPE"),
+                    where="o.ORG_KIND = 'LOGISTICA'", label="the courier delivering online and phone orders (shipping carrier)"))
     s.append(Entity("VENDOR", ORGS, sid("VENDOR_ROLE", "o.ORG_N"),
                     _role("12", "'Fabricante - ' || o.SCOPE", "'VND-' || LPAD(o.ORG_N::VARCHAR, 4, '0')"),
                     where="o.IS_VENDOR", label="manufacturers whose equipment SnowTelco installs or sells"))
     s.append(Link(
-        "SUPPLIER_PROVIDES",
-        f"""(SELECT o.ORG_N, k.SPEC_N FROM {ORGS}
-       JOIN (SELECT * FROM {vals(["PATTERN", "SPEC_N"], PROVIDES)}) k ON o.SUPPLIES ILIKE k.PATTERN WHERE o.IS_VENDOR
- UNION SELECT o.ORG_N, sp.SPEC_N FROM {ORGS} JOIN {W}.L_TOPOLOGY_SPEC sp ON sp.VENDOR = o.NAME WHERE o.IS_VENDOR) x""",
+        "SUPPLIER_PROVIDES", SUPPLIED,
         {"SUPPLIER_ID": sid("SUPPLIER_ROLE", "x.ORG_N"), "RESOURCE_SPECIFICATION_ID": sid("RESOURCE_SPEC", "x.SPEC_N")},
         label="supplier -> resource specifications (catalog equipment; OLT chassis and cards of topology.py)"))
 
@@ -572,4 +580,118 @@ JOIN (SELECT * FROM {vals(CHAR_COLS, CHAR_SPECS)}) c ON c.K = v.K"""
     s.append(Link("PARTY_ROLE_INVOLVED_IN_CUSTOMER_PRODUCT_ORDER", f"{W}.W_ORDER_SALE o",
                   {"CUSTOMER_PRODUCT_ORDER_ID": sid("ORDER", "o.ORDER_N"), "PARTY_ROLE2_ID": sid("SALES_AGENT", "o.AGENT_N")},
                   label="dealer order -> sales agent"))
+    s += contractor_invoices()
+    return s
+
+
+# --- field contractors' monthly invoices (02_world_86 W_CONTRACTOR_INVOICE) -------------------------------
+# One invoice per contractor and month, issued on the fifth working day of the next month (est., as the
+# contact-centre outsourcer's), with VAT at 23% (a service to SnowTelco, established in Lisbon) and paid by
+# transfer at 30 days; its lines are the installs and repairs completed and the visits that failed for a
+# reason not the contractor's own, at the contract prices. Settlements 3000000 + contractor * 1000 + month,
+# lines 32000000 + line, VAT 34000000 + settlement, rates 400 + contractor * 10 + kind of visit.
+CONTRACTOR_ORG = "200 + b.CONTRACTOR_N"   # W_EXT_ORG.ORG_N of a contractor (02_world_89)
+CONTRACTOR_SERVICES = [(1, "INSTALACAO", "Instalação concluída", "INSTALL_EUR"), (2, "REPARACAO", "Reparação concluída", "REPAIR_EUR"),
+                       (3, "DESLOCACAO", "Deslocação sem sucesso (motivo alheio ao prestador)", "CALLOUT_EUR")]
+PRELUDE_CONTRACTOR = f"""
+CREATE OR REPLACE TABLE {W}.L_PARTNERS_CONTRACTOR_BILL AS
+WITH m AS (
+  SELECT CONTRACTOR_N, MONTH_START, SUM(AMOUNT_NET) AS NET, SUM(VISITS) AS VISITS FROM {W}.W_CONTRACTOR_INVOICE GROUP BY 1, 2
+), d AS (
+  SELECT x.MONTH_START, c.D FROM {W}.W_CAL c JOIN (SELECT DISTINCT DATEADD(month, 1, MONTH_START) AS MONTH_START FROM m) x
+    ON DATE_TRUNC(month, c.D) = x.MONTH_START AND c.IS_OFFICE_DAY
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY x.MONTH_START ORDER BY c.D) = 5
+)
+SELECT 3000000 + m.CONTRACTOR_N * 1000 + DATEDIFF(month, '2024-01-01', m.MONTH_START) AS SK, m.CONTRACTOR_N, m.MONTH_START,
+       m.NET::NUMBER(18, 2) AS NET, ROUND(m.NET * 0.23, 2)::NUMBER(18, 2) AS VAT, m.VISITS, d.D AS INVOICE_DATE,
+       DATEADD(day, 30, d.D) AS DUE_DATE, IFF(DATEADD(day, 30, d.D) <= '<% end_date %>'::DATE, DATEADD(day, 30, d.D), NULL) AS PAID_DATE,
+       'FT PST' || LPAD(m.CONTRACTOR_N::VARCHAR, 2, '0') || ' ' || YEAR(d.D) || '/' || LPAD(MONTH(m.MONTH_START)::VARCHAR, 3, '0') AS NUMBER
+FROM m JOIN d ON d.MONTH_START = DATEADD(month, 1, m.MONTH_START)
+-- from the first month of the data, as the other partners' settlements (the visits of late September
+-- 2024 are the work in flight when the data begins; their invoice falls before it)
+WHERE d.D <= '<% end_date %>'::DATE AND m.MONTH_START >= '<% start_date %>'::DATE;
+CREATE OR REPLACE TABLE {W}.L_PARTNERS_CONTRACTOR_RATE AS
+SELECT 400 + c.CONTRACTOR_N * 10 + v.K AS RATE_N, c.CONTRACTOR_N, c.NAME AS CONTRACTOR_NAME, v.K, v.SERVICE, v.NAME,
+       CASE v.K WHEN 1 THEN c.INSTALL_EUR WHEN 2 THEN c.REPAIR_EUR ELSE c.CALLOUT_EUR END AS EUR_VISIT
+FROM {W}.W_CONTRACTOR c CROSS JOIN (SELECT * FROM {vals(["K", "SERVICE", "NAME", "COL"], CONTRACTOR_SERVICES)}) v;
+"""
+
+
+def contractor_invoices() -> list:
+    s: list = [PRELUDE_CONTRACTOR]
+    s.append(Link("PARTY_SETTLEMENT_SPECIFICATION", f"(SELECT MIN(SINCE_DATE) AS SINCE_DATE FROM {W}.W_EXT_ORG WHERE ORG_KIND = 'INSTALADOR') o",
+                  {"PARTY_SETTLEMENT_SPECIFICATION_ID": sid("SETTLEMENT_SPEC", "5"),
+                   "NAME": "'Fatura mensal de serviços técnicos de instalação e reparação'",
+                   "DESCRIPTION": "'Instalações e reparações concluídas e deslocações sem sucesso por motivo alheio ao prestador, ao preço do contrato, "
+                                  "acrescidas de IVA e pagas a 30 dias; visitas falhadas por falta de material não são faturadas'",
+                   "SPEC_TYPE": "'Fatura de fornecedor'", "VALID_FOR_START_DATE_TIME": "o.SINCE_DATE::TIMESTAMP_NTZ"},
+                  label="settlement specification of the field contractors' invoices"))
+    rates = f"{W}.L_PARTNERS_CONTRACTOR_RATE r"
+    s.append(Entity(
+        "APPLIED_PARTY_BILLING_RATE_SPEC", rates, sid("PARTNER_RATE_SPEC", "r.RATE_N"),
+        {"STATUS": "'Em vigor'", "ENTITY_SPECIFICATION.VALID_FOR_START_DATE_TIME": "'<% start_date %>'::TIMESTAMP_NTZ",
+         "ROOT_ENTITY.ID": "'PST-' || LPAD(r.CONTRACTOR_N::VARCHAR, 2, '0') || '-' || r.SERVICE",
+         "ROOT_ENTITY.NAME": "r.NAME || ': ' || TO_VARCHAR(r.EUR_VISIT, 'FM990.00') || ' EUR por visita'",
+         "ROOT_ENTITY.DESCRIPTION": "'Preço do contrato de prestação de serviços com ' || r.CONTRACTOR_NAME"},
+        label="field contractors' prices per visit"))
+    bills = f"{W}.L_PARTNERS_CONTRACTOR_BILL b"
+    s.append(Entity(
+        "BUSINESS_PARTNER_ACCOUNT", f"(SELECT DISTINCT CONTRACTOR_N FROM {W}.L_PARTNERS_CONTRACTOR_BILL) b JOIN {W}.W_EXT_ORG o ON o.ORG_N = {CONTRACTOR_ORG}",
+        sid("BP_ACCOUNT", "o.ORG_N"),
+        {"ACCOUNT.ID": "'CP' || LPAD(o.ORG_N::VARCHAR, 8, '0')", "ACCOUNT.NAME": "o.NAME", "ACCOUNT.STATUS": "'Ativa'",
+         "ACCOUNT.TYPE": "'Conta de fornecedor'", "PAYMENT_METHOD_ID": sid("PARTNER_PM", "1"), "SERVICE_PROVIDER_ID": sid("SERVICE_PROVIDER", "1")},
+        label="supplier accounts of the field contractors"))
+    s.append(Link("PARTY_ROLE_POSSESES_BP_ACCOUNT", f"(SELECT DISTINCT CONTRACTOR_N FROM {W}.L_PARTNERS_CONTRACTOR_BILL) b",
+                  {"PARTY_ROLE_ID": sid("SUPPLIER_ROLE", CONTRACTOR_ORG), "PARTY_ACCOUNT_ID": sid("BP_ACCOUNT", CONTRACTOR_ORG)},
+                  label="contractor (supplier role) -> its account"))
+    s.append(Link(
+        "PARTY_SETTLEMENT", bills,
+        {"PARTY_SETTLEMENT_ID": sid("SETTLEMENT", "b.SK"), "AMOUNT": "-(b.NET + b.VAT)", "AMOUNT_CURRENCY": "'EUR'",
+         "SETTLEMENT_DATE": "b.INVOICE_DATE::TIMESTAMP_NTZ", "SETTLEMENT_NUMBER": "b.NUMBER",
+         "PARTY_ACCOUNT_ID": sid("BP_ACCOUNT", CONTRACTOR_ORG), "AGREEMENT_ID": sid("PARTNER_AGREEMENT", CONTRACTOR_ORG),
+         "PARTY_SETTLEMENT_SPECIFICATION_ID": sid("SETTLEMENT_SPEC", "5")},
+        label="field contractors' monthly invoices (SnowTelco's view: negative, SnowTelco pays)"))
+    s.append(Link(
+        "PARTY_SETTLEMENT_ROLE", f"{bills} CROSS JOIN (SELECT 1 AS K UNION ALL SELECT 2) k",
+        {"PARTY_SETTLEMENT_ROLE_ID": sid("SETTLEMENT_ROLE", "b.SK * 10 + k.K"),
+         "PARTY_SETTLEMENT_ROLE_TYPE": "IFF(k.K = 1, 'Responsável pelo pagamento', 'Beneficiário do pagamento')",
+         "PARTY_ROLE_ID": f"IFF(k.K = 1, {sid('SERVICE_PROVIDER', '1')}, {sid('SUPPLIER_ROLE', CONTRACTOR_ORG)})",
+         "PARTY_SETTLEMENT_ID": sid("SETTLEMENT", "b.SK")},
+        label="who pays the invoice (SnowTelco) and who is paid (the contractor)"))
+    lines = f"""(SELECT i.*, b.SK, b.INVOICE_DATE, 400 + i.CONTRACTOR_N * 10 + DECODE(i.SERVICE, 'INSTALACAO', 1, 'REPARACAO', 2, 3) AS RATE_N
+ FROM {W}.W_CONTRACTOR_INVOICE i
+ JOIN {W}.L_PARTNERS_CONTRACTOR_BILL b ON b.CONTRACTOR_N = i.CONTRACTOR_N AND b.MONTH_START = i.MONTH_START) l"""
+    s.append(Entity(
+        "APPLIED_PARTY_BILLING_CREDIT", lines, sid("SETTLEMENT_RATE", "32000000 + l.INVOICE_LINE_N"),
+        {"APPLIED_PARTY_BILLING_RATE.DATE": "l.INVOICE_DATE::TIMESTAMP_NTZ",
+         "APPLIED_PARTY_BILLING_RATE.DESCRIPTION": "DECODE(l.SERVICE, 'INSTALACAO', 'Instalações concluídas', 'REPARACAO', 'Reparações concluídas', "
+                                                   "'Deslocações sem sucesso') || ' - ' || TO_VARCHAR(l.MONTH_START, 'YYYY-MM') || ' (' || l.VISITS "
+                                                   "|| ' x ' || TO_VARCHAR(l.EUR_VISIT, 'FM990.00') || ' EUR)'",
+         "QUANTITY": "-l.AMOUNT_NET", "QUANTITY_CURRENCY": "'EUR'", "PARTY_SETTLEMENT_ID": sid("SETTLEMENT", "l.SK"),
+         "APPLIED_PARTY_BILLING_RATE_SPEC_ID": sid("PARTNER_RATE_SPEC", "l.RATE_N")},
+        label="invoice lines: visits by kind (payable, negative)"))
+    s.append(Entity(
+        "APPLIED_PARTY_BILLING_TAX_RATE", f"{bills} JOIN {W}.L_VAT v ON v.REGION_TYPE = 'mainland' AND v.VAT_RATE = 0.23",
+        sid("SETTLEMENT_RATE", "34000000 + b.SK"),
+        {"APPLIED_PARTY_BILLING_RATE.DATE": "b.INVOICE_DATE::TIMESTAMP_NTZ",
+         "APPLIED_PARTY_BILLING_RATE.DESCRIPTION": "'IVA 23% - ' || b.NUMBER", "QUANTITY": "-b.VAT", "QUANTITY_CURRENCY": "'EUR'",
+         "PARTY_SETTLEMENT_ID": sid("SETTLEMENT", "b.SK"), "TAX_DEFINITION_ID": sid("TAX_DEFINITION", "v.TAX_N")},
+        label="VAT on the field contractors' invoices"))
+    paid = "b.PAID_DATE IS NOT NULL"
+    s.append(Entity(
+        "BUSINESS_PARTNER_PAYMENT", f"{bills} JOIN {W}.W_EXT_ORG o ON o.ORG_N = {CONTRACTOR_ORG}", sid("PARTNER_PAYMENT", "b.SK"),
+        {"BUSINESS_PARTNER_PAYMENT.PAYMENT_METHOD_ID": sid("PARTNER_PM", "1"), "PARTY_PAYMENT.PAYMENT_METHOD_ID": sid("PARTNER_PM", "1"),
+         "AMOUNT": "b.NET + b.VAT", "AMOUNT_CURRENCY": "'EUR'", "REMAINING_AMOUNT": "0", "REMAINING_AMOUNT_CURRENCY": "'EUR'",
+         "PARTY_PAYMENT.DATE": "b.PAID_DATE::TIMESTAMP_NTZ",
+         "PARTY_PAYMENT.DESCRIPTION": "'Pagamento a ' || o.NAME || ' - fatura ' || b.NUMBER",
+         "DIRECTION": "'Pagamento'", "PARTY_PAYMENT.ID": "'TRF-' || TO_VARCHAR(b.PAID_DATE, 'YYYYMMDD') || '-' || LPAD(b.SK::VARCHAR, 7, '0')",
+         "PARTY_PAYMENT.STATUS": "'Confirmado'",
+         "PARTY_ROLE_ID": sid("SUPPLIER_ROLE", CONTRACTOR_ORG), "PARTY_ROLE_ID_2": sid("SERVICE_PROVIDER", "1")},
+        where=paid, label="payments of the field contractors' invoices (bank transfer at 30 days)"))
+    s.append(Link("PARTY_SETTLEMENT_PAYMENT", bills,
+                  {"PARTY_SETTLEMENT_PAYMENT_ID": sid("PARTNER_PAYMENT", "b.SK"), "PARTY_SETTLEMENT_ID": sid("SETTLEMENT", "b.SK")},
+                  where=paid, label="payment -> invoice it pays"))
+    s.append(Link("BP_PAYMENT_MADE_TO_BP_ACC", bills,
+                  {"PARTY_PAYMENT_ID": sid("PARTNER_PAYMENT", "b.SK"), "PARTY_ACCOUNT_ID": sid("BP_ACCOUNT", CONTRACTOR_ORG)},
+                  where=paid, label="payment -> the contractor's account"))
     return s

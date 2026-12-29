@@ -256,8 +256,7 @@ JOIN {W}.L_TOPOLOGY_SPEC sp ON sp.SPEC_N = {card_spec('c.CARD_TYPE', 'ch')}"""
     serial = (f"IFF({huawei}, '2102', 'FH') || TO_VARCHAR(c.INSTALL_DATE, 'YYMM') || LPAD(c.OLT_N::VARCHAR, 4, '0') "
               "|| LPAD(c.SLOT_NO::VARCHAR, 2, '0')")
     control = "c.CARD_TYPE = 'CONTROL'"
-    s.append(Entity(
-        "CARD", cards, sid("CARD", "c.OLT_N * 100 + c.SLOT_NO"),
+    card = (
         {"SLOTS_REQUIRED": "1", "MANUFACTURER": "sp.VENDOR", "INSTALLED_EQUIPMENT_TYPE": "sp.MODEL", "EXPECTED_EQUIPMENT_TYPE": "sp.MODEL",
          "INSTALLED_SERIAL_NUMBER": serial, "INSTALL_STATUS": "2", "IS_REPORTING_ALARMS": "TRUE",
          "RESOURCE_FULFILLMENT_STATE": "'Em serviço'", "EQUIPMENT_HOLDER_ID": sid("SLOT", "c.OLT_N * 100 + c.SLOT_NO"),
@@ -270,8 +269,12 @@ JOIN {W}.L_TOPOLOGY_SPEC sp ON sp.SPEC_N = {card_spec('c.CARD_TYPE', 'ch')}"""
          "POWER_STATE": "1", "PHYSICAL_RESOURCE_SPEC_ID": sid("RESOURCE_SPEC", "sp.SPEC_N"),
          "RESOURCE_SPECIFICATION_ID": sid("RESOURCE_SPEC", "sp.SPEC_N"), "USAGE_STATE": "1",
          "ROOT_ENTITY.ID": "ch.OLT_CODE || '/SB1/SL' || LPAD(c.SLOT_NO::VARCHAR, 2, '0') || '/' || sp.CODE", "ROOT_ENTITY.NAME": "sp.MODEL",
-         "ROOT_ENTITY.DESCRIPTION": "sp.NAME || ' | slot ' || c.SLOT_NO || ' | instalada em ' || TO_VARCHAR(c.INSTALL_DATE, 'YYYY-MM-DD')"},
-        label="line and control cards"))
+         "ROOT_ENTITY.DESCRIPTION": "sp.NAME || ' | slot ' || c.SLOT_NO || ' | instalada em ' || TO_VARCHAR(c.INSTALL_DATE, 'YYYY-MM-DD')"})
+    # The GPON, XGS-PON and Multi-PON line cards carry the network's ports: network cards (V5). The
+    # control cards stay plain cards.
+    s.append(Entity("NETWORK_CARD", cards, sid("CARD", "c.OLT_N * 100 + c.SLOT_NO"), card, where=f"NOT {control}",
+                    label="PON line cards (network cards)"))
+    s.append(Entity("CARD", cards, sid("CARD", "c.OLT_N * 100 + c.SLOT_NO"), card, where=control, label="control cards"))
 
     # --- ports: PON ports on line cards, four 10GE uplinks per control card ----------------------
     # Port type 1 = PON (optical point-to-multipoint), 2 = Ethernet uplink; IF_TYPE is the IANA
@@ -366,12 +369,17 @@ LEFT JOIN {W}.W_OLT_CHASSIS ch ON m.KIND = 'OLT' AND ch.OLT_N = m.N"""
     s.append(Link("RESOURCE_SPECIFICATION_IDENTIFIED_BY", vals(["N"], [(8,), (20,), (21,)]),
                   {"NETWORK_ADDRESS_SPECIFICATION_ID": sid("NET_ADDR_SPEC", "1"), "RESOURCE_SPECIFICATION_ID": sid("RESOURCE_SPEC", "v.N")},
                   label="OLT and site cabinet specifications -> management addressing"))
-    # Frequency band of every microwave hop, from its length.
+    # Frequency band of every microwave hop, from its length. Since V5 each value names its allowed
+    # value's use on the specification (catalog_links' RESOURCE_SPEC_CHAR_VALUE_USE, code 155:
+    # 1e12 + char use local n * 1000 + allowed value local n).
+    def value_use(use: str, value: str) -> str:
+        return f"{W}.SYN_ID(155, 1000000000000 + ({use}) * 1000 + {value})"
     s.append(Entity(
         "RESOURCE_CHARACTERISTIC_VALUE", f"{W}.W_BACKHAUL b", sid("TOPO_CHAR", "b.LINK_N * 10 + 1"),
         {"RESOURCE_ID": sid("PHYS_LINK", "b.LINK_N"), "RESOURCE_SPEC_CHARACTERISTIC_ID": sid("TOPO_SPEC_CHAR", "1"),
          "RESOURCE_SPEC_CHAR_USE_ID": sid("TOPO_SPEC_CHAR_USE", "37 * 10 + 1"),
          "RESOURCE_SPEC_CHARACTERISTIC_VALUE_ID": sid("TOPO_SPEC_CHAR_VALUE", f"100 + {MW_BAND_K}"),
+         "RESOURCE_SPEC_CHAR_VALUE_USE_ID": value_use("37 * 10 + 1", f"100 + {MW_BAND_K}"),
          "CHARACTERISTIC_SPECIFICATION_ID": sid("TOPO_SPEC_CHAR", "1"),
          "CHARACTERISTIC_SPEC_VALUE_ID": sid("TOPO_SPEC_CHAR_VALUE", f"100 + {MW_BAND_K}"),
          "VALUE": MW_BAND, "VALID_FOR_START_DATE_TIME": "b.IN_SERVICE_DATE::TIMESTAMP_NTZ"},
@@ -384,6 +392,7 @@ LEFT JOIN {W}.W_OLT_CHASSIS ch ON m.KIND = 'OLT' AND ch.OLT_N = m.N"""
             {"RESOURCE_ID": sid("PHYS_LINK", "x.LINK_N"), "RESOURCE_SPEC_CHARACTERISTIC_ID": sid("TOPO_SPEC_CHAR", str(n)),
              "RESOURCE_SPEC_CHAR_USE_ID": sid("TOPO_SPEC_CHAR_USE", f"IFF(x.MEDIA = 'MW', 37, 36) * 10 + {n}"),
              "RESOURCE_SPEC_CHARACTERISTIC_VALUE_ID": sid("TOPO_SPEC_CHAR_VALUE", f"{n} * 100 + {k}"),
+             "RESOURCE_SPEC_CHAR_VALUE_USE_ID": value_use(f"IFF(x.MEDIA = 'MW', 37, 36) * 10 + {n}", f"{n} * 100 + {k}"),
              "CHARACTERISTIC_SPECIFICATION_ID": sid("TOPO_SPEC_CHAR", str(n)),
              "CHARACTERISTIC_SPEC_VALUE_ID": sid("TOPO_SPEC_CHAR_VALUE", f"{n} * 100 + {k}"),
              "VALUE": value, "VALID_FOR_START_DATE_TIME": "x.FROM_D::TIMESTAMP_NTZ", "VALID_FOR_END_DATE_TIME": "x.TO_D::TIMESTAMP_NTZ"},

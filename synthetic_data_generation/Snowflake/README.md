@@ -8,10 +8,12 @@ This folder builds a telecom data model that complies with the TM Forum Informat
 SID-compliant here means the model is generated from TM Forum's own SID model: 2,726 tables, one per SID class it implements, with SID's attributes and 4,518 of its relationships as foreign keys. It is a description, not a TM Forum certification.
 
 At full scale, the data holds:
-- 2.97 million customers from 1 October 2024 to 23 November 2026;
-- 11.57 billion rows in 647 of the model's tables;
-- 1.66 million documented data defects, with their answer key;
-- thirteen semantic views for Cortex Analyst, with 160 verified queries.
+- 3.01 million customers from 1 October 2024 to 23 November 2026;
+- 12.49 billion rows in 1,132 of the model's 2,726 tables, and for every table whether SnowTelco uses it and why not (`SID_CORE.META.SID_ENTITY_USE`);
+- 1.67 million documented data defects, with their answer key;
+- nineteen semantic views for Cortex Analyst, with 234 verified queries.
+
+This is SnowTelco's data release V5 (29 December 2026). [`synthetic/DATA_GUIDE.md`](synthetic/DATA_GUIDE.md) says what V4 and V5 changed from the releases before them, such as outages that record the lines they took down, minimum terms that renew only by a signed contract, and prepaid cards that live on their credit.
 
 [`synthetic/DATA_GUIDE.md`](synthetic/DATA_GUIDE.md) describes the data for the people who use it: what is in it, how realistic it is, the semantic views and the defects.
 
@@ -51,7 +53,7 @@ It also creates:
 - **Features available in your account's region:** semantic views, the ML functions (forecasting, anomaly detection and classification) and the Model Registry.
 - **Anaconda's packages enabled.** An ORGADMIN accepts the External Offerings Terms once, under Admin » Terms. The churn and collections models are trained in Python stored procedures with `xgboost` and `snowflake-ml-python` from Snowflake's Anaconda channel, so the semantic phase needs them.
 - **A user who can use `ACCOUNTADMIN`.** The scripts switch to `SYSADMIN` and `USERADMIN` as they need them.
-- **A budget:** about 30 credits and 90 GB of storage for the data. See [Costs, pausing and removal](#costs-pausing-and-removal).
+- **A budget:** about 40 credits and 114 GB of storage for the data. See [Costs, pausing and removal](#costs-pausing-and-removal).
 
 **On your machine:** Python 3.11 or 3.12, and Git.
 
@@ -113,31 +115,31 @@ It creates:
 
 Each statement is logged to `deploy/logs/`, and the script exits with an error if any statement failed.
 
-**6. Generate the data** (about 1.5 hours and 28 credits):
+**6. Generate the data** (about 2.5 hours and 40 credits):
 
 ```bash
 python synthetic/synth.py run --connection "$SF_CONN" --scale 1
 ```
 
-- **What it does:** it runs nine phases in order: setup, reference, world, sid, quality, validate, governance, semantic and reconcile.
+- **What it does:** it runs ten phases in order: setup, reference, world, sid, quality, validate, governance, semantic, writeback and reconcile.
   - It loads the reference data and builds SnowTelco's world, then writes the world into the tables.
   - It adds the documented defects with their answer key, and checks the result.
   - It tags the personal data and adds the data metric functions.
-  - It builds the semantic layer and its models, and checks them against the realism scorecard.
-- **What it creates:** the X-Large warehouse `SID_GEN_WH` and its resource monitor `SID_GEN_RM`, whose 750-credit quota never resets.
-- **How long and how much:** the recorded full runs took 73 to 90 minutes. They used about 25 credits on `SID_GEN_WH` and about 3 more on `SID_TRANSFORM_WH` for the semantic layer, and the models about 1 more. The result is about 90 GB: 37 GB in `SID_CORE`, 28 GB in `SID_RAW` and 24 GB in `SID_ANALYTICS`.
-- **Always pass `--scale 1`:** the default is a 1% world (`0.01`), and the realism checks are calibrated for the full scale, so a smaller world is not a tested path.
+  - It builds the semantic layer and its models, writes what the semantic layer finds back into the model (the revenue-assurance findings, cases and actions, and the anomaly radar's flags, never the answer key), and checks them against the realism scorecard.
+- **What it creates:** the X-Large warehouse `SID_GEN_WH` and its resource monitor `SID_GEN_RM`, whose 850-credit quota never resets.
+- **How long and how much:** the recorded run of release V5 took 2 hours 35 minutes: 5,454 seconds from reference to validation, 3,771 for governance and the semantic layer, and 105 for the writeback and the reconciliation, not counting the statements it ran again after faults this code fixes. It used 36 credits on `SID_GEN_WH`, those statements included, and about 4 more on `SID_TRANSFORM_WH` for governance and the semantic layer. The result is about 114 GB: 51 GB in `SID_CORE`, 34 GB in `SID_RAW` and 29 GB in `SID_ANALYTICS`.
+- **`--scale` is required:** `1` builds the full SnowTelco. The realism checks are calibrated for the full scale, so a smaller world (`0.01`) is not a tested path.
 - **Reproducible:** every value is derived from IDs and a fixed seed, so another run at the same scale gives the same data.
 
 **7. Check the result:**
 
 ```sql
 SELECT * FROM SID_ANALYTICS.SEMANTIC.BUILD_INFO;          -- the load the semantic layer was built from
-SHOW SEMANTIC VIEWS IN SCHEMA SID_ANALYTICS.SEMANTIC;     -- 13 semantic views
+SHOW SEMANTIC VIEWS IN SCHEMA SID_ANALYTICS.SEMANTIC;     -- 19 semantic views
 SELECT * FROM SID_RAW.SYNTH.V_SCORECARD;                  -- 212 public benchmarks and how the data compares
 ```
 
-Then run the 160 verified queries of the semantic views. The script reports any that fail or return no rows:
+Then run the 234 verified queries of the semantic views. The script reports any that fail or return no rows:
 
 ```bash
 python semantic/check_verified_queries.py --connection "$SF_CONN"
@@ -153,7 +155,7 @@ GRANT ROLE SID_ANALYST TO USER <user>;
 
 Masking is off, so everyone with access sees the synthetic personal data in clear (see [Synthetic personal data](#synthetic-personal-data)).
 
-**Ask questions in plain language.** The semantic views in `SID_ANALYTICS.SEMANTIC` are made for Cortex Analyst: point it at a view, such as `SV_REVENUE` or `SV_NETWORK`, and ask. Each view's verified queries show the kind of question it answers. [`synthetic/DATA_GUIDE.md`](synthetic/DATA_GUIDE.md) lists the thirteen views with examples.
+**Ask questions in plain language.** The semantic views in `SID_ANALYTICS.SEMANTIC` are made for Cortex Analyst: point it at a view, such as `SV_REVENUE` or `SV_NETWORK`, and ask. Each view's verified queries show the kind of question it answers. [`synthetic/DATA_GUIDE.md`](synthetic/DATA_GUIDE.md) lists the nineteen views with examples.
 
 **Query them in SQL.** For example, the ARPU of each bundle type in 2025:
 
@@ -163,16 +165,16 @@ SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_REVENUE
   WHERE months.year = 2025 AND offerings.bundle_class IS NOT NULL);
 ```
 
-**Work with the model itself.** `SID_ANALYTICS` has one flattened view per SID entity, with its inherited attributes in one place. `SID_CORE` has the tables themselves, and `SID_CORE.META` describes the model: its entities, attributes and relationships.
+**Work with the model itself.** `SID_ANALYTICS` has one flattened view per SID entity, with its inherited attributes in one place. `SID_CORE` has the tables themselves, and `SID_CORE.META` describes the model: its entities, attributes and relationships, and in `SID_ENTITY_USE` whether SnowTelco uses each table (1,132 tables), does not (1,587), or would but the data holds none of it (7), each with its reason.
 
 **Test data-quality tools.** `SID_ANALYTICS.SEMANTIC.KNOWN_DEFECT` lists every defect the generator put in the data, with its true and recorded value, so a tool's findings can be scored against it. The data guide's "Documented imperfections" describes them.
 
 ## If a run stops
 
-`synthetic/synth.py` stops at the first phase with errors. Fix the cause, then run that phase and the ones after it, for example:
+`synthetic/synth.py` stops at the first phase with errors. Fix the cause, then run that phase and the ones after it under the same batch, which the run names on its first line (`log: ... | scale=1 batch=synth_...`), for example:
 
 ```bash
-python synthetic/synth.py run --connection "$SF_CONN" --scale 1 --phases semantic,reconcile
+python synthetic/synth.py run --connection "$SF_CONN" --scale 1 --batch <batch> --phases semantic,writeback,reconcile
 ```
 
 - A stopped `sid` phase leaves the tables half-loaded until the next full `sid` phase.
@@ -199,7 +201,7 @@ The generator splits run-together names into words with the help of `/usr/share/
   - the data product's three dynamic tables on `SID_ADMIN_WH` (a refresh with nothing new upstream costs almost nothing);
   - the two model monitors, on `SID_ADMIN_WH`;
   - the data metric functions on six `SID_CORE` tables, at 06:00 Lisbon time on serverless compute, which the resource monitors do not cover.
-- **Storage:** about 90 GB.
+- **Storage:** about 114 GB.
 
 See Snowflake's [Service Consumption Table](https://www.snowflake.com/legal-files/CreditConsumptionTable.pdf) for credit rates.
 
@@ -272,7 +274,8 @@ overrides/          reviewable renames, domain assignments, nullability fixes
 build/              generated SQL; build/synth/ holds the rendered synthetic data loads
 setup/              account objects, databases, and the governance of personal data and data quality
 deploy/             deploy.py: deploys the data platform phase by phase
-synthetic/          synth.py and its world model (sql/), table loads (loads/), reference/ and catalog/ data,
+synthetic/          synth.py and its world model (sql/), table loads (loads/, with entity_use.csv: the tables
+                    SnowTelco uses and why not), reference/ and catalog/ data,
                     fetch_geography.py (rebuilds the map files), and DATA_GUIDE.md
 semantic/           SID_ANALYTICS.SEMANTIC: dimensions, facts, the semantic views, their checks and
                     check_verified_queries.py

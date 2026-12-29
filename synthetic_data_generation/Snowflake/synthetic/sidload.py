@@ -129,6 +129,9 @@ def render_entity(model: SidModel, spec: Entity) -> str:
 
 def render_link(model: SidModel, spec: Link) -> str:
     t = model.table(spec.table)
+    parents = ancestors(model.pm, t.key)
+    if parents:  # a Link writes one table: the levels above would be left without the row
+        raise TypeError(f"{t.name} inherits from {[model.pm.tables[k].name for k in parents]}: load it with Entity")
     valid = set(model.columns(t))
     bad = [c for c in spec.values if c not in valid]
     if bad:

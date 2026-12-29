@@ -1,27 +1,11 @@
 -- =============================================================================
 -- SnowTelco world model, part 8c: field force. Installation and repair visits are
--- done by technicians of contractor firms (fictional), each serving a group of
--- districts. Teams are sized for ~3.3 visits per technician per working day.
--- Every technician has fibre skills; satellite TV and copper (ADSL/voice) jobs go
--- only to technicians who have those skills.
+-- done by technicians of contractor firms (fictional; W_CONTRACTOR, 02_world_85), each
+-- serving a group of districts. Teams are sized for ~3.3 visits per technician per
+-- working day. Every technician has fibre skills; satellite TV and copper (ADSL/voice)
+-- jobs go only to technicians who have those skills.
 -- =============================================================================
 USE SCHEMA SID_RAW.SYNTH;
-
-CREATE OR REPLACE TABLE W_CONTRACTOR AS
-SELECT column1 AS CONTRACTOR_N, column2 AS NAME, column3 AS DISTRICTS, column4 AS NIPC_BASE
-FROM VALUES
-  (1, 'Fibranorte - Instalações Técnicas, Lda.', 'Viana do Castelo|Braga|Porto', '51420331'),
-  (2, 'TecnoDouro Telecomunicações, Lda.', 'Vila Real|Bragança|Viseu', '51473812'),
-  (3, 'Centro Redes - Serviços de Telecomunicações, S.A.', 'Aveiro|Coimbra|Leiria', '50991245'),
-  (4, 'Beira Fibra, Unipessoal Lda.', 'Guarda|Castelo Branco', '51539077'),
-  (5, 'Lisboa Conecta - Instalações, S.A.', 'Lisboa|Setúbal', '51012368'),
-  (6, 'Ribatejo Telecom Serviços, Lda.', 'Santarém|Portalegre', '51366549'),
-  (7, 'Sul Redes Técnicas, Lda.', 'Évora|Beja|Faro', '51288430'),
-  (8, 'Atlântico Telecom Ilhas, Lda.', 'Região Autónoma da Madeira|Região Autónoma dos Açores', '51190782');
-
-CREATE OR REPLACE TABLE W_CONTRACTOR_DISTRICT AS
-SELECT c.CONTRACTOR_N, d.VALUE::VARCHAR AS DISTRICT
-FROM W_CONTRACTOR c, TABLE(FLATTEN(SPLIT(c.DISTRICTS, '|'))) d;
 
 -- Work specifications (one skill each).
 CREATE OR REPLACE TABLE W_WORK_SPEC AS
@@ -153,10 +137,39 @@ UNION ALL
 SELECT ov.VISIT_N, ov.WORK_ORDER_N, ov.SPEC_K, ov.DISTRICT, p.TECH_N
 FROM ov JOIN pool p ON p.DISTRICT = ov.DISTRICT AND p.DISPATCH_POOL = 'REFORCO' AND p.POOL_IDX = 1 + MOD(ov.ORN, p.POOL_SIZE);
 
-SELECT IFF((SELECT COUNT(*) FROM W_VISIT) <> COUNT(*) OR MAX(PER_DAY) > 7,
-           'CHECK FAILED (field force): visits ' || (SELECT COUNT(*) FROM W_VISIT) || ' vs dispatched ' || COUNT(*) || ', max per technician-day ' || MAX(PER_DAY),
+-- What SnowTelco owes the contractors each month at their prices (W_CONTRACTOR): the installs and
+-- repairs completed, and the visits that failed for a reason not their own (deslocação); a visit
+-- that failed for want of material is not paid. One line per contractor, month and kind of visit.
+CREATE OR REPLACE TABLE W_CONTRACTOR_INVOICE AS
+WITH v AS (
+  SELECT t.CONTRACTOR_N, DATE_TRUNC(month, v.SLOT_DATE) AS MONTH_START,
+         CASE WHEN v.FAILED THEN 'DESLOCACAO' WHEN v.WORK_TYPE = 'INSTALACAO' THEN 'INSTALACAO' ELSE 'REPARACAO' END::VARCHAR AS SERVICE
+  FROM W_VISIT v
+  JOIN W_VISIT_TECH vt ON vt.VISIT_N = v.VISIT_N
+  JOIN W_TECHNICIAN t ON t.TECH_N = vt.TECH_N
+  WHERE v.SLOT_DATE <= (SELECT END_DATE FROM W_PARAM) AND COALESCE(v.FAIL_REASON, '') <> 'Técnico sem material ou equipamento'
+)
+SELECT ROW_NUMBER() OVER (ORDER BY v.MONTH_START, v.CONTRACTOR_N, v.SERVICE) AS INVOICE_LINE_N, v.CONTRACTOR_N, v.MONTH_START, v.SERVICE,
+       COUNT(*) AS VISITS,
+       ANY_VALUE(CASE v.SERVICE WHEN 'INSTALACAO' THEN k.INSTALL_EUR WHEN 'REPARACAO' THEN k.REPAIR_EUR ELSE k.CALLOUT_EUR END) AS EUR_VISIT,
+       ROUND(COUNT(*) * ANY_VALUE(CASE v.SERVICE WHEN 'INSTALACAO' THEN k.INSTALL_EUR WHEN 'REPARACAO' THEN k.REPAIR_EUR ELSE k.CALLOUT_EUR END), 2) AS AMOUNT_NET
+FROM v JOIN W_CONTRACTOR k ON k.CONTRACTOR_N = v.CONTRACTOR_N
+GROUP BY v.CONTRACTOR_N, v.MONTH_START, v.SERVICE;
+
+-- Every visit is dispatched, nobody does more than 7 a day, and each contractor fails first
+-- visits for want of material at about its own rate (W_CONTRACTOR, within 0.6 points).
+SELECT IFF((SELECT COUNT(*) FROM W_VISIT) <> COUNT(*) OR MAX(PER_DAY) > 7
+             OR (SELECT COUNT(*) FROM (
+                   SELECT k.CONTRACTOR_N, k.OWN_FAIL_PCT,
+                          100 * AVG(IFF(v.FAIL_REASON = 'Técnico sem material ou equipamento', 1, 0)) / NULLIF(AVG(IFF(DATEDIFF(day, w.REQUESTED_ON, w.TARGET_DATE) >= 3, 1, 0)), 0) AS OWN_PCT
+                   FROM W_VISIT v JOIN W_WORK_ORDER w ON w.WORK_ORDER_N = v.WORK_ORDER_N JOIN W_CONTRACTOR k ON k.CONTRACTOR_N = w.CONTRACTOR_N
+                   WHERE v.VISIT_K = 1 GROUP BY 1, 2)
+                 WHERE ABS(OWN_PCT - OWN_FAIL_PCT * (1 - 0.12)) > 0.6) > 0,
+           'CHECK FAILED (field force): visits ' || (SELECT COUNT(*) FROM W_VISIT) || ' vs dispatched ' || COUNT(*) || ', max per technician-day ' || MAX(PER_DAY)
+             || ', or a contractor''s own failures off its rate',
            'field force OK: ' || (SELECT COUNT(*) FROM W_TECHNICIAN) || ' technicians (' || (SELECT COUNT_IF(IS_REINFORCEMENT) FROM W_TECHNICIAN)
              || ' reinforcement) in ' || (SELECT COUNT(*) FROM W_CONTRACTOR) || ' contractors; ' || COUNT(*)
-             || ' visits dispatched; per technician-day median ' || MEDIAN(PER_DAY) || ', max ' || MAX(PER_DAY))
+             || ' visits dispatched; per technician-day median ' || MEDIAN(PER_DAY) || ', max ' || MAX(PER_DAY)
+             || '; contractor invoices EUR ' || (SELECT ROUND(SUM(AMOUNT_NET) / 1e6, 2) FROM W_CONTRACTOR_INVOICE) || 'M')
 FROM (SELECT vt.TECH_N, v.SLOT_DATE, COUNT(*) OVER (PARTITION BY vt.TECH_N, v.SLOT_DATE) AS PER_DAY
       FROM W_VISIT_TECH vt JOIN W_VISIT v ON v.VISIT_N = vt.VISIT_N);

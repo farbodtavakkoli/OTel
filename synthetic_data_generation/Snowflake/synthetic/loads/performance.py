@@ -60,6 +60,13 @@ KPIS = [  # n, code, name, unit, managed object, category, collection type, desc
      "Tempo a tratar chamadas a dividir pelo tempo dos assistentes em turno na fila"),
     (19, "CC-AGENTES", "Assistentes em turno", "n.º", "Fila de atendimento", 6, "Medidor (WFM)",
      "Assistentes em turno na fila no intervalo, fora da pausa para refeição"),
+    # Site energy (02_world_95b_energy): the energy management system's daily meter readings.
+    (20, "ENE-KWH", "Energia consumida pelo site", "kWh", "Sistema de energia", 7, "Contador cumulativo (contador de energia)",
+     "Energia consumida pelo site no período, da rede elétrica e do gerador"),
+    (21, "ENE-KWHGB", "Intensidade energética do site", "kWh/GB", "Sistema de energia", 7, "Calculado (energia e tráfego)",
+     "Energia consumida pelo site a dividir pelo tráfego de dados das suas células (ITU-T L.1331)"),
+    (22, "ENE-GASOLEO", "Gasóleo consumido pelo gerador", "l", "Sistema de energia", 7, "Medidor (nível do depósito)",
+     "Gasóleo queimado pelo gerador do site, ou por um gerador móvel, quando falhou a rede elétrica"),
 ]
 KPI = {k[0]: k for k in KPIS}
 CATEGORIES = [  # n, name, description, reference
@@ -69,17 +76,20 @@ CATEGORIES = [  # n, name, description, reference
     (4, "Utilização", "Ocupação dos recursos face à capacidade instalada", "3GPP TS 28.554"),
     (5, "Tráfego", "Volume de tráfego transportado", "3GPP TS 32.425 / TS 28.552"),
     (6, "Atendimento", "Acessibilidade e eficiência do atendimento telefónico ao cliente", "DL 134/2009; EN 15838"),
+    (7, "Energia", "Consumo e eficiência energética dos sites da rede", "ITU-T L.1331 / ETSI ES 203 228"),
 ]
 # Measure group n is also performance specification n (4 is the SLAs', which have no KPI measures).
 DEF_GROUPS = [(1, "KPI diários de célula rádio (LTE/NR)"), (2, "KPI horários de célula rádio (LTE/NR)"),
               (3, "KPI diários de OLT GPON"), (5, "KPI diários de backhaul"),
-              (6, "KPI de meia hora das filas de atendimento"), (7, "KPI diários das filas de atendimento")]
+              (6, "KPI de meia hora das filas de atendimento"), (7, "KPI diários das filas de atendimento"),
+              (8, "KPI diários de energia dos sites")]
 CAPTURE = {1: "Agregação dos contadores PM de 15 min (ficheiros XML 3GPP TS 32.435) do Ericsson ENM e do Nokia NetAct",
            3: "Agregação dos contadores de 15 min do Huawei iMaster NCE e do Nokia Altiplano e das sondas TWAMP"}
 CAPTURE[2] = CAPTURE[1]
 CAPTURE[5] = "Agregação dos contadores de 15 min das interfaces de backhaul (rádios dos feixes hertzianos e portas de fibra), recolhidos por SNMP"
 CAPTURE[6] = "Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)"
 CAPTURE[7] = CAPTURE[6]
+CAPTURE[8] = "Leituras diárias dos contadores de energia dos sites e do nível de gasóleo dos geradores (sistema de gestão de energia)"
 MEASURES = [  # def measure n (= KPI * 10 + 1 daily, 2 hourly), KPI, group, frequency, period, accuracy, value type
     (11, 1, 1, "Diária", "P1D", 0.001, "decimal"), (21, 2, 1, "Diária", "P1D", 0.001, "decimal"),
     (31, 3, 1, "Diária", "P1D", 0.1, "decimal"), (41, 4, 1, "Diária", "P1D", 0.1, "decimal"),
@@ -97,6 +107,9 @@ MEASURES = [  # def measure n (= KPI * 10 + 1 daily, 2 hourly), KPI, group, freq
     (141, 14, 7, "Diária", "P1D", 0.01, "decimal"), (151, 15, 7, "Diária", "P1D", 0.1, "decimal"),
     (161, 16, 7, "Diária", "P1D", 1, "integer"), (171, 17, 7, "Diária", "P1D", 0.01, "decimal"),
     (181, 18, 7, "Diária", "P1D", 0.01, "decimal"),
+    # site energy: daily
+    (201, 20, 8, "Diária", "P1D", 0.01, "decimal"), (211, 21, 8, "Diária", "P1D", 0.0001, "decimal"),
+    (221, 22, 8, "Diária", "P1D", 0.1, "decimal"),
 ]
 # Threshold rules (est., typical operator KPI targets), most severe first within each set.
 # Sources: 1 cell-day, 2 cell-hour, 3 OLT-day, 4 backhaul link-day, 5 queue half-hour, 6 queue-day. Consequences: 1 NOC P1,
@@ -145,7 +158,8 @@ def rule_row(r: tuple) -> tuple:
 
 
 # The resource specifications of each kind of measured object (a queue is a team, not a resource).
-MEASURED_SPECS = vals(["MO", "RS"], [("Célula", 6), ("Célula", 7), ("OLT", 8), ("Ligação de backhaul", 36), ("Ligação de backhaul", 37)])
+MEASURED_SPECS = vals(["MO", "RS"], [("Célula", 6), ("Célula", 7), ("OLT", 8), ("Ligação de backhaul", 36), ("Ligação de backhaul", 37),
+                                      ("Sistema de energia", 49)])
 
 PRELUDE = f"""
 -- Load-time threshold rules (also used to find the crossings in the measured KPIs).
@@ -182,6 +196,11 @@ METHODS = [  # def measure, derivation formula, prose formula, exception action
      "x 100; uma ligação saturada regista 100", SUSPECT),
     (111, "max por hora(octetos transmitidos x 8 / 3600) / 10^6", "Débito médio transmitido na hora de maior tráfego do dia, em Mbit/s",
      SUSPECT),
+    (201, "soma(energia ativa do contador do site, rede e gerador)", "Energia consumida pelo site no dia, da rede elétrica e do gerador, em kWh",
+     SUSPECT),
+    (211, "energia do dia (kWh) / tráfego de dados das células do site no dia (GB)",
+     "Energia consumida pelo site a dividir pelo tráfego de dados das suas células, em kWh/GB", "Não calculado num dia sem tráfego"),
+    (221, "nível do depósito no início do dia - nível no fim + abastecimentos", "Gasóleo consumido pelo gerador no dia, em litros", SUSPECT),
 ] + [(n + d, formula, prose, CC_EXCEPTION) for d in (1, 3) for n, formula, prose in (
     (120, "contagem(chamadas em espera na fila)", "Chamadas que entraram em espera na fila no período"),
     (130, "contagem(chamadas atendidas)", "Chamadas atendidas por um assistente no período"),
@@ -223,6 +242,8 @@ JOBS = [  # n, kind (collection/production/threshold), job id, granularity, outp
     (14, "C", "PM-CC-ACD", "PT30M", "CSV", "Plataforma de contact center (ACD/IVR)", "SnowTelco PMS", None, None),
     (15, "P", "KPI-CC-30M", "PT30M", None, "SnowTelco PMS", "Planeamento do contact center (WFM)", 14, 6),
     (16, "P", "KPI-CC-DIA", "P1D", None, "SnowTelco PMS", "Direção de Apoio ao Cliente", 14, 7),
+    (17, "C", "PM-ENE-EMS", "P1D", "CSV", "Sistema de gestão de energia (EMS)", "SnowTelco PMS", None, None),
+    (18, "P", "KPI-ENE-DIA", "P1D", None, "SnowTelco PMS", "Engenharia de energia e ambiente", 17, 8),
 ]
 PERF_SPECS = [  # n, code, name, description, interval
     (1, "PS-RAN-DIA", "Desempenho diário de célula rádio (LTE/NR)",
@@ -238,12 +259,20 @@ PERF_SPECS = [  # n, code, name, description, interval
     # 8: agent months, measured as PERFORMANCE in care.py
     (8, "PS-CC-ASSIST-MES", "Desempenho mensal dos assistentes de contact center",
      "Turnos, horas, contactos tratados, tempo médio de atendimento, ocupação e ausências por assistente e mês", 3),
+    (9, "PS-ENE-DIA", "Desempenho energético diário do site", "Energia consumida, intensidade energética e gasóleo por site e dia", 1),
 ]
 NOT_RESOURCES = (4, 6, 7, 8)   # performance specifications whose measured object is not a resource
+# Since V5 the SLA months' specification is a service performance specification, and those measured
+# on a resource are resource performance specifications, naming the resource specification when it
+# is one (the OLT, the site power system; cells and backhaul links have two each).
+SERVICE_PERF_SPEC = 4
+RESOURCE_PERF_SPEC = {1: None, 2: None, 3: 8, 5: None, 9: 49}
+TWAMP_MEASURE = 81   # KPI-OLT-LAT daily: the TWAMP test measure (network_links.py)
 INTERVALS = [(1, "DIA", "Diário", "P1D", "Período de 24 horas (00:00-24:00, hora legal de Portugal)"),
              (2, "HORA", "Horário", "PT1H", "Período de uma hora"), (3, "MES", "Mensal", "P1M", "Mês civil"),
              (4, "MEIA_HORA", "Meia hora", "PT30M", "Período de 30 minutos (intervalo de planeamento do contact center)")]
 SLA_SINCE = f"DATE_TRUNC(month, (SELECT MIN(START_DATE) FROM {W}.W_SLA))::TIMESTAMP_NTZ"   # first SLA signed
+NEG = "1000000000000"   # local numbers of a negotiated SLA's specification and terms: NEG + SLA_N (* 10 + k)
 
 # Measured KPIs per source (1 cell-day, 2 cell-hour on 28-29 April 2025, 3 OLT-day, 4 backhaul
 # link-day): the value stored and tested against the thresholds. Ratios are not computed for a
@@ -266,6 +295,8 @@ KPI_VALUES = {
         (18, "IFF(k.ON_SHIFT > 0, ROUND(LEAST(100, 100 * k.HANDLE_S_SUM / (k.ON_SHIFT * 1800)), 1), NULL)"), (19, "k.ON_SHIFT")],
     6: [(12, "k.OFFERED"), (13, "k.ANSWERED"), (14, "k.SERVICE_LEVEL_PCT"), (15, "k.ASA_S"), (16, "ROUND(k.AHT_S)"),
         (17, "k.ABANDON_PCT"), (18, "k.OCCUPANCY_PCT")],
+    # site energy: diesel only on the days a generator ran
+    7: [(20, "k.KWH"), (21, "k.KWH_PER_GB"), (22, "IFF(k.DIESEL_L > 0, k.DIESEL_L, NULL)")],
 }
 # Per source: FROM (alias k), measure ID code and local number (x 10 + KPI; x 100 for the
 # backhaul and the queues, whose KPIs are 10 and above), measure group, measured object (a resource;
@@ -298,6 +329,10 @@ SOURCES = {
         "code": "METRIC_MEASURE_CC", "n": "100000000000 + (k.QUEUE_K * 1000 + d.DAY_IDX) * 100", "group": "6000000 + d.DAY_IDX",
         "res": sid("WF_ORG_ROLE", "300 + k.QUEUE_K"), "obj": "k.QUEUE_K", "join": f"JOIN {W}.W_CARE_QUEUE q ON q.QUEUE_K = k.QUEUE_K",
         "obj_name": "'FILA-' || q.CODE", "tech": "'VOZ'", "period": "d.DAY_IDX", "start": "k.D::TIMESTAMP_NTZ", "suffix": 1},
+    7: {"from": f"{W}.W_SITE_ENERGY_DAY k JOIN {W}.W_DAY d ON d.D = k.D", "code": "METRIC_MEASURE_ENE", "n": "(k.SITE_N * 1000 + d.DAY_IDX) * 100",
+        "group": "7000000 + d.DAY_IDX", "res": sid("POWER_SUPPLY", "k.SITE_N * 10 + 1"), "obj": "k.SITE_N",
+        "join": f"JOIN {W}.W_SITE si ON si.SITE_N = k.SITE_N", "obj_name": "'ENE-' || si.SITE_CODE", "tech": "si.SITE_KIND",
+        "period": "d.DAY_IDX", "start": "k.D::TIMESTAMP_NTZ", "suffix": 1},
 }
 MEASURE_GROUPS = f"""(SELECT 1 AS DG, 1000000 + DAY_IDX AS GROUP_N, D::TIMESTAMP_NTZ AS T FROM (SELECT DISTINCT D, DAY_IDX FROM {W}.W_CELL_KPI_DAY)
  UNION ALL SELECT 3, 2000000 + DAY_IDX, D::TIMESTAMP_NTZ FROM (SELECT DISTINCT D, DAY_IDX FROM {W}.W_OLT_KPI_DAY)
@@ -307,7 +342,8 @@ MEASURE_GROUPS = f"""(SELECT 1 AS DG, 1000000 + DAY_IDX AS GROUP_N, D::TIMESTAMP
  UNION ALL SELECT 6, 5000000 + d.DAY_IDX * 100 + i.IV, i.INTERVAL_START
             FROM (SELECT DISTINCT D, IV, INTERVAL_START FROM {W}.W_CARE_QUEUE_INTERVAL WHERE OFFERED > 0 OR ON_SHIFT > 0) i
             JOIN {W}.W_DAY d ON d.D = i.D
- UNION ALL SELECT 7, 6000000 + d.DAY_IDX, d.D::TIMESTAMP_NTZ FROM (SELECT DISTINCT D FROM {W}.W_CARE_QUEUE_DAY) q JOIN {W}.W_DAY d ON d.D = q.D) g"""
+ UNION ALL SELECT 7, 6000000 + d.DAY_IDX, d.D::TIMESTAMP_NTZ FROM (SELECT DISTINCT D FROM {W}.W_CARE_QUEUE_DAY) q JOIN {W}.W_DAY d ON d.D = q.D
+ UNION ALL SELECT 8, 7000000 + d.DAY_IDX, d.D::TIMESTAMP_NTZ FROM (SELECT DISTINCT D FROM {W}.W_SITE_ENERGY_DAY) e JOIN {W}.W_DAY d ON d.D = e.D) g"""
 
 
 def crossing_sql() -> str:
@@ -372,7 +408,8 @@ SLA_INDICATORS = [  # k, code, name, KQI/KPI, type, unit, perspective, indicator
      "Maior duração de um incidente imputável no mês"),
     (8, "SLA-DISP-MOVEL", "Disponibilidade móvel no site principal", "KPI", "Disponibilidade", "%", "Serviço", 1,
      "100 x (1 - minutos sem serviço do site que serve a maioria das linhas móveis / minutos do período); informativo"),
-    (9, "SLA-CREDITO", "Crédito calculado", "KPI", "Compensação", "% da mensalidade", "Cliente", 3, CREDIT_RULE),
+    (9, "SLA-CREDITO", "Crédito calculado", "KPI", "Compensação", "% da mensalidade", "Cliente", 3,
+     CREDIT_RULE + " (SLA Ouro e Prata; nos SLA negociados, as condições do próprio acordo)"),
 ]
 SLS_PARAMS = (1, 3, 5, 6, 7, 8)   # indicators that are parameters of the service level specification
 IND_GROUPS = [(1, "Disponibilidade"), (2, "Reposição do serviço"), (3, "Compensação")]
@@ -385,20 +422,27 @@ TERM_TEXT = ("CASE v.K WHEN 1 THEN 'A SnowTelco garante uma disponibilidade mens
              "|| TO_VARCHAR(s.TARGET_PCT) || '%, medida por mês civil.' "
              "WHEN 2 THEN 'Reposição do serviço até ' || s.RESTORE_TARGET_H || ' horas após a abertura do incidente, 24 horas por dia "
              "e 7 dias por semana.' "
-             f"WHEN 3 THEN 'Crédito de {CREDIT_RULE}.' "
+             "WHEN 3 THEN 'Crédito de ' || s.CREDIT_RULE_TXT || '.' "
              "ELSE 'Os períodos de força maior, como uma falha geral da rede elétrica nacional, não contam para a disponibilidade "
              "e são reportados ao cliente.' END")
 
 SLA_PRELUDE = f"""
 -- Load-time SLA keys: tiers (from the world model), each SLA with the first fibre line it is
--- measured on, and each SLA-month with its notice date and the credit billed for it.
+-- measured on, and each SLA-month with its notice date and the credit billed for it. A tier's
+-- template terms are those of its SLAs that did not negotiate their own (02_world_67, V5).
 CREATE OR REPLACE TABLE {W}.L_PERFORMANCE_TIER AS
-SELECT TIER, IFF(TIER = 'OURO', 1, 2) AS TIER_N, INITCAP(TIER) AS TIER_NAME, TARGET_PCT, RESTORE_TARGET_H,
-       DATE_TRUNC(month, MIN(START_DATE)) AS SINCE
-FROM {W}.W_SLA GROUP BY TIER, TARGET_PCT, RESTORE_TARGET_H;
+SELECT t.TIER, IFF(t.TIER = 'OURO', 1, 2) AS TIER_N, INITCAP(t.TIER) AS TIER_NAME, t.TARGET_PCT, t.RESTORE_TARGET_H, a.SINCE
+FROM (SELECT DISTINCT TIER, TARGET_PCT, RESTORE_TARGET_H FROM {W}.W_SLA WHERE NOT IS_NEGOTIATED) t
+JOIN (SELECT TIER, DATE_TRUNC(month, MIN(START_DATE)) AS SINCE FROM {W}.W_SLA GROUP BY TIER) a ON a.TIER = t.TIER;
+-- SLS_N: the SLA's service level specification (the tier's template, or its negotiated one);
+-- THR_BASE + k: its thresholds and credits (k 1 availability, 2 restore).
 CREATE OR REPLACE TABLE {W}.L_PERFORMANCE_SLA AS
 SELECT s.*, t.TIER_N, t.TIER_NAME, c.IS_ORGANIZATION, mf.LINE_SEQ, cn.COMP_N, cn.NAME AS COMP_NAME, o.OFFER_N, o.NAME AS OFFER_NAME,
-       cf.SPEC_N AS CFS_SPEC_N, org.LEGAL_NAME, olt.OLT_CODE, IFF(s.END_DATE <= '<% end_date %>', s.END_DATE, NULL) AS ENDED_ON
+       cf.SPEC_N AS CFS_SPEC_N, org.LEGAL_NAME, olt.OLT_CODE, IFF(s.END_DATE <= '<% end_date %>', s.END_DATE, NULL) AS ENDED_ON,
+       IFF(s.IS_NEGOTIATED, {NEG} + s.SLA_N, t.TIER_N) AS SLS_N, IFF(s.IS_NEGOTIATED, {NEG} + s.SLA_N * 10, t.TIER_N * 10) AS THR_BASE,
+       IFF(s.IS_NEGOTIATED, ROUND(100 * s.CREDIT_STEP_PCT) || '% da mensalidade do serviço por cada 0.1 p.p. (ou fração) abaixo do objetivo '
+                            || 'de disponibilidade, mais ' || ROUND(100 * s.RESTORE_CREDIT_PCT) || '% se a reposição exceder ' || s.RESTORE_TARGET_H
+                            || ' h, até ' || ROUND(100 * s.CREDIT_CAP_PCT) || '%, na fatura do período seguinte', '{CREDIT_RULE}') AS CREDIT_RULE_TXT
 FROM {W}.W_SLA s
 JOIN {W}.L_PERFORMANCE_TIER t ON t.TIER = s.TIER
 JOIN {W}.W_CUSTOMER c ON c.CUST_N = s.CUST_N
@@ -413,7 +457,7 @@ LEFT JOIN {W}.W_ORG org ON org.ORG_N = s.CUST_N
 LEFT JOIN {W}.W_OLT olt ON olt.OLT_N = s.OLT_N;
 CREATE OR REPLACE TABLE {W}.L_PERFORMANCE_SLA_MONTH AS
 SELECT sm.*, s.TIER_N, s.TIER_NAME, s.OLT_N, s.IS_ORGANIZATION, m.IS_PARTIAL, sm.SLA_N * 100 + sm.MONTH_IDX AS PERF_N,
-       nd.D AS NOTICE_DATE, cr.CREDIT_EUR, lb.LABEL AS FM_LABEL
+       nd.D AS NOTICE_DATE, cr.CREDIT_EUR, lb.LABEL AS FM_LABEL, s.IS_NEGOTIATED, s.THR_BASE
 FROM {W}.W_SLA_MONTH sm
 JOIN {W}.L_PERFORMANCE_SLA s ON s.SLA_N = sm.SLA_N
 JOIN {W}.W_MONTH m ON m.MONTH_START = sm.MONTH_START
@@ -443,6 +487,7 @@ GROUP BY t.EVENT_KEY, lb.LABEL;
 
 
 def specs() -> list:
+    from .network_links import HIERARCHY  # also registers network_links' codes, which some links below name
     s: list = [PRELUDE]
     # --- KPI catalogue: metric definitions, categories, measures and thresholds ----------------
     s.append(Link("METRIC_DEFINITION_CATEGORY", vals(["N", "NAME", "DESCR", "REF"], CATEGORIES),
@@ -450,11 +495,13 @@ def specs() -> list:
                    "LINKAGE_REFERENCE": "v.REF"},
                   label="KPI categories"))
     kpis = vals(["N", "CODE", "NAME", "UNIT", "MO", "CAT", "COLL", "DESCR"], KPIS)
+    # A daily KPI the annual plan's target rolls up is a member of the plan's calculation hierarchy.
+    member = "CASE v.N " + " ".join(f"WHEN {low} THEN {sid('NL_PM', f'3000000000000 + {k}')}" for k, _, low in HIERARCHY) + " END"
     s.append(Entity(
         "PERFORMANCE_METRIC_DEFINITION", kpis, sid("METRIC_DEF", "v.N"),
         {"ID": "'KPI-' || v.CODE", "NAME": "v.NAME", "DESCRIPTION": "v.DESCR || ' [' || v.UNIT || ']'", "COLLECTION_TYPE": "v.COLL",
          "METRIC_LEVEL": "v.MO", "PERSPECTIVE": "IFF(v.CAT = 6, 'Cliente', 'Rede')", "STATUS": "'Ativo'", "ENTRY_DATE": PM_SINCE,
-         "LAST_USED": "'<% end_date %>'::TIMESTAMP_NTZ", "VALID_FOR_START_DATE_TIME": PM_SINCE},
+         "LAST_USED": "'<% end_date %>'::TIMESTAMP_NTZ", "VALID_FOR_START_DATE_TIME": PM_SINCE, "METRIC_DEFINITION_HIERARCHY_MEMBER_ID": member},
         label="KPI definitions (network, contact-centre queues)"))
     s.append(Link("METRIC_DEFINITION_CATEGORIZED_BY", kpis,
                   {"MERTIC_DEFINITION_CATEGORY_ID": sid("METRIC_CATEGORY", "v.CAT"), "METRIC_DEFINITION_ID": sid("METRIC_DEF", "v.N")},
@@ -469,12 +516,14 @@ def specs() -> list:
                   label="KPI measure groups"))
     measures = vals(["N", "KPI", "GRP", "FREQ", "PERIOD", "ACC", "VTYPE", "UNIT", "METHOD"],
                     [m + (KPI[m[1]][3], CAPTURE[m[2]]) for m in MEASURES])
-    s.append(Link("METRIC_DEF_MEASURE", measures,
-                  {"METRIC_DEF_MEASURE_ID": sid("METRIC_DEF_MEASURE", "v.N"), "ACCURACY": "v.ACC", "CAPTURE_FREQUENCY": "v.FREQ",
-                   "CAPTURE_METHOD": "v.METHOD", "CAPTURE_PERIOD": "v.PERIOD", "UNIT_OF_MEASURE": "v.UNIT", "VALUE_TYPE": "v.VTYPE",
-                   "VALID_FOR_START_DATE_TIME": PM_SINCE, "METRIC_DEFINITION_ID": sid("METRIC_DEF", "v.KPI"),
-                   "METRIC_DEF_MEASURE_GROUP_ID": sid("METRIC_DEF_MEASURE_GROUP", "v.GRP")},
-                  label="KPI measures (daily, hourly, half-hourly)"))
+    measure = {"ACCURACY": "v.ACC", "CAPTURE_FREQUENCY": "v.FREQ", "CAPTURE_METHOD": "v.METHOD", "CAPTURE_PERIOD": "v.PERIOD",
+               "UNIT_OF_MEASURE": "v.UNIT", "VALUE_TYPE": "v.VTYPE", "VALID_FOR_START_DATE_TIME": PM_SINCE,
+               "METRIC_DEFINITION_ID": sid("METRIC_DEF", "v.KPI"), "METRIC_DEF_MEASURE_GROUP_ID": sid("METRIC_DEF_MEASURE_GROUP", "v.GRP")}
+    s.append(Link("METRIC_DEF_MEASURE", measures, dict(measure, METRIC_DEF_MEASURE_ID=sid("METRIC_DEF_MEASURE", "v.N")),
+                  where=f"v.N <> {TWAMP_MEASURE}", label="KPI measures (daily, hourly, half-hourly)"))
+    # The OLT-BNG latency is what each OLT's TWAMP test measures (network_links.py): a test measure definition.
+    s.append(Entity("TEST_MEASURE_DEFINITION", measures, sid("METRIC_DEF_MEASURE", "v.N"), measure,
+                    where=f"v.N = {TWAMP_MEASURE}", label="KPI-OLT-LAT daily measure (TWAMP test measure)"))
     rules = f"{W}.L_PERFORMANCE_RULE r"
     sets = f"(SELECT DISTINCT SET_N, SRC, KPI_NAME FROM {rules}) t"
     s.append(Link("METRIC_DEF_MEASURE_THRESHOLD_SET", sets,
@@ -554,10 +603,16 @@ def specs() -> list:
 
     # --- performance specifications and measurement intervals ------------------------------------
     pspecs = vals(["N", "CODE", "NAME", "DESCR", "IV"], PERF_SPECS)
-    s.append(Link("PERFORMANCE_SPECIFICATION", pspecs,
-                  {"PERFORMANCE_SPECIFICATION_ID": sid("PERF_SPEC", "v.N"), "ID": "v.CODE", "NAME": "v.NAME", "DESCRIPTION": "v.DESCR",
-                   "VALID_FOR_START_DATE_TIME": f"IFF(v.N = 4, {SLA_SINCE}, {PM_SINCE})"},
-                  label="performance specifications"))
+    pspec = {"ID": "v.CODE", "NAME": "v.NAME", "DESCRIPTION": "v.DESCR",
+             "VALID_FOR_START_DATE_TIME": f"IFF(v.N = 4, {SLA_SINCE}, {PM_SINCE})"}
+    on_resource = "CASE v.N " + " ".join(f"WHEN {n} THEN {sid('RESOURCE_SPEC', str(rs))}" for n, rs in RESOURCE_PERF_SPEC.items() if rs) + " END"
+    s.append(Entity("SERVICE_PERFORMANCE_SPEC", pspecs, sid("PERF_SPEC", "v.N"), pspec,
+                    where=f"v.N = {SERVICE_PERF_SPEC}", label="service performance specification (SLA months)"))
+    s.append(Entity("RESOURCE_PERFORMANCE_SPEC", pspecs, sid("PERF_SPEC", "v.N"),
+                    dict(pspec, RESOURCE_SPECIFICATION_ID=on_resource),
+                    where=f"v.N IN {tuple(RESOURCE_PERF_SPEC)}", label="resource performance specifications"))
+    s.append(Link("PERFORMANCE_SPECIFICATION", pspecs, dict(pspec, PERFORMANCE_SPECIFICATION_ID=sid("PERF_SPEC", "v.N")),
+                  where=f"v.N NOT IN {tuple(RESOURCE_PERF_SPEC) + (SERVICE_PERF_SPEC,)}", label="performance specifications (queues, agents)"))
     s.append(Link("PERFORMANCE_SPECIFICATION_INTERVAL", vals(["N", "CODE", "NAME", "IV", "DESCR"], INTERVALS),
                   {"PERFORMANCE_SPECIFICATION_INTERVAL_ID": sid("PERF_INTERVAL", "v.N"), "ID": "v.CODE", "NAME": "v.NAME",
                    "INTERVAL": "v.IV", "DESCRIPTION": "v.DESCR", "VALID_FOR_START_DATE_TIME": PM_SINCE},
@@ -568,7 +623,8 @@ def specs() -> list:
                   label="performance specification -> interval"))
     s.append(Link("RESOURCE_SPECIFICATION_PERF_ROLE",
                   f"{pspecs} JOIN (SELECT * FROM {MEASURED_SPECS}) r "
-                  "ON r.MO = CASE v.N WHEN 3 THEN 'OLT' WHEN 5 THEN 'Ligação de backhaul' WHEN 1 THEN 'Célula' WHEN 2 THEN 'Célula' END",
+                  "ON r.MO = CASE v.N WHEN 3 THEN 'OLT' WHEN 5 THEN 'Ligação de backhaul' WHEN 1 THEN 'Célula' WHEN 2 THEN 'Célula' "
+                  "WHEN 9 THEN 'Sistema de energia' END",
                   {"RESOURCE_SPECIFICATION_PERF_ROLE_ID": sid("RESOURCE_SPEC_PERF_ROLE", "v.N * 100 + r.RS"),
                    "ROLE_TYPE": "'Recurso medido'", "VALID_FOR_START_DATE_TIME": PM_SINCE,
                    "RESOURCE_SPECIFICATION_ID": sid("RESOURCE_SPEC", "r.RS"), "PERFORMANCE_SPECIFICATION_ID": sid("PERF_SPEC", "v.N")},
@@ -585,7 +641,8 @@ def specs() -> list:
                    "MEASURE_DATE_TIME": "TO_VARCHAR(g.T, 'YYYY-MM-DD\"T\"HH24:MI:SS')",
                    "NAME": "CASE g.DG WHEN 1 THEN 'KPI diários de célula rádio - ' WHEN 2 THEN 'KPI horários de célula rádio - ' "
                            "WHEN 5 THEN 'KPI diários de backhaul - ' WHEN 6 THEN 'KPI de meia hora das filas de atendimento - ' "
-                           "WHEN 7 THEN 'KPI diários das filas de atendimento - ' ELSE 'KPI diários de OLT GPON - ' END "
+                           "WHEN 7 THEN 'KPI diários das filas de atendimento - ' WHEN 8 THEN 'KPI diários de energia dos sites - ' "
+                           "ELSE 'KPI diários de OLT GPON - ' END "
                            "|| IFF(g.DG IN (2, 6), TO_VARCHAR(g.T, 'YYYY-MM-DD HH24:MI'), TO_VARCHAR(g.T, 'YYYY-MM-DD'))"},
                   label="KPI measure groups (one per source and period)"))
     s.append(Link("METRIC_DEF_MEASURE_GROUP_DEFINES", MEASURE_GROUPS,
@@ -597,15 +654,22 @@ def specs() -> list:
                        (4, "daily backhaul KPIs (busy-hour utilisation and throughput)"),
                        (2, "hourly cell KPIs on 28-29 April 2025 (availability, drops, traffic)"),
                        (5, "half-hourly contact-centre queue KPIs (calls, service level, waits, abandonment, occupancy, agents)"),
-                       (6, "daily contact-centre queue KPIs")):
+                       (6, "daily contact-centre queue KPIs"),
+                       (7, "daily site energy KPIs (energy, energy per GB, generator diesel)")):
         so = SOURCES[src]
         suffix = so.get("suffix", 2 if src == 2 else 1)
-        s.append(Link("METRIC_MEASURE", f"{so['from']},\n{measure_rows(KPI_VALUES[src])}",
-                      {"METRIC_MEASURE_ID": sid(so["code"], f"{so['n']} + x.VALUE:k::INT"), "VALUE": "x.VALUE:v::VARCHAR",
-                       "ROOT_ENTITY_ID": so["res"],
-                       "METRIC_DEF_MEASURE_ID": sid("METRIC_DEF_MEASURE", f"x.VALUE:k::INT * 10 + {suffix}"),
-                       "METRIC_MEASURE_GROUP_ID": sid("METRIC_MEASURE_GROUP", so["group"])},
-                      where="x.VALUE:v IS NOT NULL", label=label))
+        value = {"METRIC_MEASURE_ID": sid(so["code"], f"{so['n']} + x.VALUE:k::INT"), "VALUE": "x.VALUE:v::VARCHAR",
+                 "ROOT_ENTITY_ID": so["res"],
+                 "METRIC_DEF_MEASURE_ID": sid("METRIC_DEF_MEASURE", f"x.VALUE:k::INT * 10 + {suffix}"),
+                 "METRIC_MEASURE_GROUP_ID": sid("METRIC_MEASURE_GROUP", so["group"])}
+        kpis = [kv for kv in KPI_VALUES[src] if kv[0] * 10 + suffix != TWAMP_MEASURE]
+        s.append(Link("METRIC_MEASURE", f"{so['from']},\n{measure_rows(kpis)}", value, where="x.VALUE:v IS NOT NULL", label=label))
+        twamp = [kv for kv in KPI_VALUES[src] if kv[0] * 10 + suffix == TWAMP_MEASURE]
+        if twamp:  # each OLT's daily round-trip time is the result of its TWAMP test (network_links.py)
+            rest = {c: v for c, v in value.items() if c != "METRIC_MEASURE_ID"}
+            s.append(Entity("TEST_MEASURE", f"{so['from']},\n{measure_rows(twamp)}", value["METRIC_MEASURE_ID"],
+                            dict(rest, TEST_ID=sid("NL_TEST", "k.OLT_N")),
+                            where="x.VALUE:v IS NOT NULL", label="daily OLT-BNG latency (TWAMP test measures)"))
 
     # --- threshold crossings: crossing -> consequence -> NOC alert (alert at onset only) ---------
     s.append(crossing_sql())
@@ -731,6 +795,70 @@ def specs() -> list:
                   {"SERVICE_LEVEL_SPECIFICATION_ID": sid("SLA_SPEC", "o.TIER_N"), "PRODUCT_OFFERING_ID": sid("OFFER_SPEC", "o.OFFER_N")},
                   label="business fibre offerings -> service level specifications"))
 
+    # --- negotiated service level specifications (V5): one per SLA whose holder negotiated its own --
+    # terms (02_world_67: companies with 250 lines or more, municipalities by tender), with the
+    # template's parameters and its own objectives, credits and força maior exclusion.
+    neg = f"(SELECT * FROM {W}.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n"
+    nobj = f"{neg} CROSS JOIN (SELECT 1 AS K, 1 AS PARAM UNION ALL SELECT 2, 7) o"
+    nspec = sid("SLA_SPEC", "n.SLS_N")
+    n_since, n_until = "n.START_DATE::TIMESTAMP_NTZ", "n.ENDED_ON::TIMESTAMP_NTZ"
+    n_name = "'SLA ' || n.TIER_NAME || ' negociado - ' || COALESCE(n.LEGAL_NAME, 'cliente ' || n.CUST_N)"
+
+    def nk(code: str, k: str) -> str:
+        return sid(code, f"n.THR_BASE + {k}")
+    s.append(Entity("NEGOTIATED_SERVICE_LEVEL_SPEC", neg, nspec,
+                    {"VALID_FOR_START_DATE_TIME": n_since, "VALID_FOR_END_DATE_TIME": n_until},
+                    label="negotiated service level specifications (largest accounts)"))
+    for leaf, cat in (("KEY_QUALITY_INDICATOR_SLS_PARM", "KQI"), ("KEY_PERFORMANCE_INDICATOR_SLS_PARM", "KPI")):
+        param = {"CATEGORY": "v.NAME || ' (' || v.UNIT || ')'", "PERSPECTIVE": "v.PERSP", "VALID_FOR_START_DATE_TIME": n_since,
+                 "VALID_FOR_END_DATE_TIME": n_until, "SERVICE_LEVEL_SPECIFICATION_ID": nspec}
+        if cat == "KQI":
+            param["TRANSFORMATION_ALGORITHM"] = "v.ALG"
+        s.append(Entity(leaf, f"{ind} CROSS JOIN {neg}", nk("SLA_SPEC_PARAM", "v.K"), param,
+                        where=f"v.CAT = '{cat}' AND v.K IN {SLS_PARAMS}", label=f"negotiated service level parameters ({cat})"))
+    s.append(Link("SERVICE_LEVEL_OBJECTIVE", nobj,
+                  {"SERVICE_LEVEL_OBJECTIVE_ID": nk("SLA_OBJECTIVE", "o.K"),
+                   "CONFORMANCE_COMPARATOR": "IFF(o.K = 1, '>=', '<=')",
+                   "CONFORMANCE_TARGET": "IFF(o.K = 1, TO_VARCHAR(n.TARGET_PCT), TO_VARCHAR(n.RESTORE_TARGET_H))",
+                   "CONFORMANCE_PERIOD": "'Mês civil'", "GRACE_PERIODS": "0", "VALID_FOR_START_DATE_TIME": n_since,
+                   "VALID_FOR_END_DATE_TIME": n_until, "SERVICE_LEVEL_SPECIFICATION_ID": nspec,
+                   "SERVICE_LEVEL_SPEC_PARAMETER_ID": nk("SLA_SPEC_PARAM", "o.PARAM")},
+                  label="negotiated service level objectives (availability, restore time)"))
+    s.append(Link("SERVICE_LEVEL_SPEC_CONSEQUENCE", nobj,
+                  {"SERVICE_LEVEL_SPEC_CONSEQUENCE_ID": nk("SLA_CONSEQUENCE", "o.K"),
+                   "PRESCRIBED_ACTION": "IFF(o.K = 1, 'Crédito de ' || ROUND(100 * n.CREDIT_STEP_PCT) || '% da mensalidade por cada 0.1 p.p. (ou fração) abaixo de ' "
+                                        "|| TO_VARCHAR(n.TARGET_PCT) || '%', 'Crédito adicional de ' || ROUND(100 * n.RESTORE_CREDIT_PCT) "
+                                        "|| '% da mensalidade se a reposição exceder ' || n.RESTORE_TARGET_H || ' h') || ' (máximo de ' "
+                                        "|| ROUND(100 * n.CREDIT_CAP_PCT) || '%, na fatura do período seguinte)'",
+                   "VALID_FOR_START_DATE_TIME": n_since, "VALID_FOR_END_DATE_TIME": n_until, "SERVICE_LEVEL_SPECIFICATION_ID": nspec},
+                  label="negotiated service level consequences (credits)"))
+    s.append(Link("SERVICE_LEVEL_OBJECTIVE_UNMET_RESULT_IN", nobj,
+                  {"SERVICE_LEVEL_OBJECTIVE_ID": nk("SLA_OBJECTIVE", "o.K"), "SERVICE_LEVEL_SPEC_CONSEQUENCE_ID": nk("SLA_CONSEQUENCE", "o.K")},
+                  label="negotiated: unmet objective -> credit"))
+    s.append(Link("SERVICE_LEVEL_SPEC_APPLICABILITY", neg,
+                  {"SERVICE_LEVEL_SPEC_APPLICABILITY_ID": sid("SLA_APPLICABILITY", "n.SLS_N"),
+                   "UNAPPLICABLE_APPLICABLE_CODE": "'Não aplicável (força maior)'", "UNAPP_APP_DAYS": "'Dias declarados de força maior'",
+                   "UNAPP_APP_DURATION": "'Duração do evento de força maior'", "SERVICE_LEVEL_SPECIFICATION_ID": nspec},
+                  label="negotiated: force majeure exclusion"))
+    s.append(Link("SERVICE_LEVEL_OBJECTIVE_IMPACTED_BY", nobj,
+                  {"SERVICE_LEVEL_SPEC_APPLICABILITY_ID": sid("SLA_APPLICABILITY", "n.SLS_N"),
+                   "SERVICE_LEVEL_OBJECTIVE_ID": nk("SLA_OBJECTIVE", "o.K")},
+                  label="negotiated: force majeure -> objectives"))
+    s.append(Link("SERVICE_LEVEL_SPEC_CONSEQUENCE_IMPACTED_BY", nobj,
+                  {"SERVICE_LEVEL_SPEC_APPLICABILITY_ID": sid("SLA_APPLICABILITY", "n.SLS_N"),
+                   "SERVICE_LEVEL_SPEC_CONSEQUENCE_ID": nk("SLA_CONSEQUENCE", "o.K")},
+                  label="negotiated: force majeure -> credits"))
+    s.append(Link("SERVICE_LEVEL_SPEC_EXPRESSION", nobj,
+                  {"SERVICE_LEVEL_SPEC_EXPRESSION_ID": nk("SLA_EXPRESSION", "o.K"),
+                   "SERVICE_LEVEL_OBJECTIVE": "TRUE", "SERVICE_LEVEL_SPEC_APPLICABILITY": "TRUE", "SERVICE_LEVEL_SPEC_CONSEQUENCE": "TRUE",
+                   "SERVICE_LEVEL_SPEC_PARAMETER": "TRUE", "VALID_FOR_START_DATE_TIME": n_since, "VALID_FOR_END_DATE_TIME": n_until,
+                   "SERVICE_LEVEL_OBJECTIVE1_ID": nk("SLA_OBJECTIVE", "o.K"),
+                   "SERVICE_LEVEL_SPEC_APPLICABILITY1_ID": sid("SLA_APPLICABILITY", "n.SLS_N"),
+                   "SERVICE_LEVEL_SPEC_CONSEQUENCE1_ID": nk("SLA_CONSEQUENCE", "o.K"),
+                   "SERVICE_LEVEL_SPEC_PARAMETER1_ID": nk("SLA_SPEC_PARAM", "o.PARAM"),
+                   "SERVICE_LEVEL_SPECIFICATION_ID": nspec},
+                  label="negotiated: parameter + objective + exclusion + credit"))
+
     # --- SLA monthly performance catalogue: indicators, contractual thresholds, força maior, credits ---
     groups = vals(["N", "NAME"], IND_GROUPS)
     s.append(Link("PERFORMANCE_INDICATOR_GROUP_SPECIFICATION", groups,
@@ -762,14 +890,21 @@ def specs() -> list:
                    "NAME": "'SLA ' || t.TIER_NAME || IFF(o.K = 1, ' - disponibilidade mensal mínima de ' || TO_VARCHAR(t.TARGET_PCT) || '%', "
                            "' - reposição em ' || t.RESTORE_TARGET_H || ' h')",
                    "DESCRIPTION": "'Objetivo contratual avaliado no fecho de cada mês civil'", "THRESHOLD_TYPE": "'Objetivo contratual'",
-                   "VALID_FOR_START_DATE_TIME": tier_since},
+                   "VALID_FOR_START_DATE_TIME": tier_since,
+                   # the fibre accesses under the tier's SLAs (interactions_links' class criteria, code 289)
+                   "MONITORED_CLASS_CRITERIA_ID": f"{W}.SYN_ID(289, 3000000000000 + t.TIER_N)"},
                   label="SLA contractual thresholds"))
-    s.append(Link("PERFORMANCE_THRESHOLD_RULE", obj,
-                  {"PERFORMANCE_THRESHOLD_RULE_ID": sid("PERF_THRESHOLD_RULE", "t.TIER_N * 10 + o.K"),
-                   "THRESHOLD_RULE_CONDITION": "IFF(o.K = 1, 'Disponibilidade mensal < ' || TO_VARCHAR(t.TARGET_PCT) || '%', "
-                                               "'Tempo máximo de reposição > ' || t.RESTORE_TARGET_H || ' h')",
-                   "THRESHOLD_RULE_SEVERITY": "'major'", "PERFORMANCE_THRESHOLD_ID": sid("PERF_THRESHOLD", "t.TIER_N * 10 + o.K")},
-                  label="SLA threshold rules"))
+    # The rules are explicit comparisons: the conformance region is above the availability objective
+    # and below the restore time, over the calendar month, with no grace period (V5: rule definitions).
+    s.append(Entity("PERFORMANCE_THRESHOLD_RULE_DEFINITION", obj, sid("PERF_THRESHOLD_RULE", "t.TIER_N * 10 + o.K"),
+                    {"THRESHOLD_RULE_CONDITION": "IFF(o.K = 1, 'Disponibilidade mensal < ' || TO_VARCHAR(t.TARGET_PCT) || '%', "
+                                                 "'Tempo máximo de reposição > ' || t.RESTORE_TARGET_H || ' h')",
+                     "THRESHOLD_RULE_SEVERITY": "'major'", "PERFORMANCE_THRESHOLD_ID": sid("PERF_THRESHOLD", "t.TIER_N * 10 + o.K"),
+                     "CONFORMANCE_COMPARATOR_LOWER": "IFF(o.K = 1, '>=', NULL)", "CONFORMANCE_TARGET_LOWER": "IFF(o.K = 1, TO_VARCHAR(t.TARGET_PCT), NULL)",
+                     "CONFORMANCE_COMPARATOR_UPPER": "IFF(o.K = 2, '<=', NULL)",
+                     "CONFORMANCE_TARGET_UPPER": "IFF(o.K = 2, TO_VARCHAR(t.RESTORE_TARGET_H), NULL)",
+                     "CONFORMANCE_PERIOD": "'P1M'", "GRACE_PERIODS": "0"},
+                    label="SLA threshold rules (explicit comparisons)"))
     s.append(Link("PERFORMANCE_INDICATOR_SPEC_MEASURED_BY", obj,
                   {"PERFORMANCE_THRESHOLD_ID": sid("PERF_THRESHOLD", "t.TIER_N * 10 + o.K"),
                    "PERFORMANCE_INDICATOR_SPECIFICATION_ID": sid("PERF_INDICATOR_SPEC", "o.PARAM")},
@@ -812,6 +947,48 @@ def specs() -> list:
                    "VALID_FOR_START_DATE_TIME": tier_since,
                    "CONSEQUENCE_PERFORMANCE_NOTIFICATION_SPEC_ID": sid("PERF_NOTIFICATION_SPEC", "1")},
                   label="SLA credit consequences"))
+    # The negotiated SLAs' own thresholds, rules and credits, evaluated like the tier's.
+    s.append(Link("PERFORMANCE_THRESHOLD", nobj,
+                  {"PERFORMANCE_THRESHOLD_ID": nk("PERF_THRESHOLD", "o.K"),
+                   "ID": "'OBJ-SLA-N' || n.SLA_N || IFF(o.K = 1, '-DISP', '-REP')",
+                   "NAME": f"{n_name} || IFF(o.K = 1, ' - disponibilidade mensal mínima de ' || TO_VARCHAR(n.TARGET_PCT) || '%', "
+                           "' - reposição em ' || n.RESTORE_TARGET_H || ' h')",
+                   "DESCRIPTION": "'Objetivo contratual negociado, avaliado no fecho de cada mês civil'", "THRESHOLD_TYPE": "'Objetivo contratual'",
+                   "VALID_FOR_START_DATE_TIME": n_since, "VALID_FOR_END_DATE_TIME": n_until,
+                   "MONITORED_CLASS_CRITERIA_ID": f"{W}.SYN_ID(289, 3000000000000 + n.TIER_N)"},
+                  label="negotiated SLA contractual thresholds"))
+    s.append(Entity("PERFORMANCE_THRESHOLD_RULE_DEFINITION", nobj, nk("PERF_THRESHOLD_RULE", "o.K"),
+                    {"THRESHOLD_RULE_CONDITION": "IFF(o.K = 1, 'Disponibilidade mensal < ' || TO_VARCHAR(n.TARGET_PCT) || '%', "
+                                                 "'Tempo máximo de reposição > ' || n.RESTORE_TARGET_H || ' h')",
+                     "THRESHOLD_RULE_SEVERITY": "'major'", "PERFORMANCE_THRESHOLD_ID": nk("PERF_THRESHOLD", "o.K"),
+                     "CONFORMANCE_COMPARATOR_LOWER": "IFF(o.K = 1, '>=', NULL)", "CONFORMANCE_TARGET_LOWER": "IFF(o.K = 1, TO_VARCHAR(n.TARGET_PCT), NULL)",
+                     "CONFORMANCE_COMPARATOR_UPPER": "IFF(o.K = 2, '<=', NULL)",
+                     "CONFORMANCE_TARGET_UPPER": "IFF(o.K = 2, TO_VARCHAR(n.RESTORE_TARGET_H), NULL)",
+                     "CONFORMANCE_PERIOD": "'P1M'", "GRACE_PERIODS": "0"},
+                    label="negotiated SLA threshold rules"))
+    s.append(Link("PERFORMANCE_INDICATOR_SPEC_MEASURED_BY", nobj,
+                  {"PERFORMANCE_THRESHOLD_ID": nk("PERF_THRESHOLD", "o.K"),
+                   "PERFORMANCE_INDICATOR_SPECIFICATION_ID": sid("PERF_INDICATOR_SPEC", "o.PARAM")},
+                  label="SLA indicator -> negotiated thresholds"))
+    # Força maior periods while the negotiated SLA was in force (FM_N stays below 100).
+    s.append(Link("PERFORMANCE_THRESHOLD_APPLICABILITY",
+                  f"{nobj} JOIN {fm_src} ON f.FM_TO > n.START_DATE::TIMESTAMP_NTZ AND (n.ENDED_ON IS NULL OR f.FM_FROM <= n.ENDED_ON::TIMESTAMP_NTZ)",
+                  {"PERFORMANCE_THRESHOLD_APPLICABILITY_ID": sid("PERF_THRESHOLD_APPLICABILITY", f"{NEG} + (n.SLA_N * 100 + f.FM_N) * 10 + o.K"),
+                   "VALID_FOR_START_DATE_TIME": "f.FM_FROM", "VALID_FOR_END_DATE_TIME": "f.FM_TO",
+                   "PERFORMANCE_THRESHOLD_ID": nk("PERF_THRESHOLD", "o.K"),
+                   "PERFORMANCE_APPLICABILITY_ID": sid("PERF_APPLICABILITY", "f.FM_N")},
+                  label="negotiated thresholds not applicable during force majeure"))
+    s.append(Link("PERFORMANCE_CONSEQUENCE", nobj,
+                  {"PERFORMANCE_CONSEQUENCE_ID": nk("PERF_CONSEQUENCE", "o.K"),
+                   "ID": "'CRED-SLA-N' || n.SLA_N || IFF(o.K = 1, '-DISP', '-REP')",
+                   "NAME": "IFF(o.K = 1, 'Crédito por disponibilidade abaixo do objetivo', 'Crédito por reposição fora do prazo')",
+                   "DESCRIPTION": n_name, "PRESCRIBED_ACTION": "'Crédito de ' || n.CREDIT_RULE_TXT",
+                   "VALID_FOR_START_DATE_TIME": n_since, "VALID_FOR_END_DATE_TIME": n_until,
+                   "CONSEQUENCE_PERFORMANCE_NOTIFICATION_SPEC_ID": sid("PERF_NOTIFICATION_SPEC", "1")},
+                  label="negotiated SLA credit consequences"))
+    s.append(Link("PERFORMANCE_THRESHOLD_RULE_RESULTS_IN", nobj,
+                  {"PERFORMANCE_CONSEQUENCE_ID": nk("PERF_CONSEQUENCE", "o.K"), "PERFORMANCE_RULE_ID": nk("PERF_THRESHOLD_RULE", "o.K")},
+                  label="negotiated threshold rule -> its credit"))
 
     # --- SLAs of business customers: agreement, item (the fibre access it covers), clauses ----------
     slas = f"{W}.L_PERFORMANCE_SLA s"
@@ -824,7 +1001,8 @@ def specs() -> list:
          "DOCUMENT_NUMBER": doc, "AGREEMENT.STATUS": "IFF(s.ENDED_ON IS NULL, 'Em vigor', 'Cessado')",
          "AGREEMENT.TYPE": "'Acordo de nível de serviço'",
          "STATEMENT_OF_INTENT": "'SLA ' || s.TIER_NAME || ': disponibilidade mensal mínima de ' || TO_VARCHAR(s.TARGET_PCT) "
-                                "|| '% e reposição em ' || s.RESTORE_TARGET_H || ' h do acesso de fibra (' || s.OFFER_NAME || ')'",
+                                "|| '% e reposição em ' || s.RESTORE_TARGET_H || ' h do acesso de fibra (' || s.OFFER_NAME || ')'"
+                                "|| IFF(s.IS_NEGOTIATED, ', em condições negociadas', '')",
          "AGREEMENT.VALID_FOR_START_DATE_TIME": "s.START_DATE::TIMESTAMP_NTZ",
          "AGREEMENT.VALID_FOR_END_DATE_TIME": "s.ENDED_ON::TIMESTAMP_NTZ",
          "BUSINESS_INTERACTION.ID": "'SLA-' || s.SLA_N", "BUSINESS_INTERACTION.START_DATE": "s.START_DATE::TIMESTAMP_NTZ",
@@ -848,8 +1026,8 @@ def specs() -> list:
                   {"AGREEMENT_ID": sid("SLA", "s.SLA_N"), "AGREEMENT_ROLE_ID": sid("AGREEMENT_ROLE", "s.CUST_N")},
                   label="SLA -> contract holder"))
     s.append(Link("SERV_LEVEL_AGREEMENT_ITEM_QUALITY_MEASURED_USING", slas,
-                  {"SERVICE_LEVEL_SPECIFICATION_ID": sid("SLA_SPEC", "s.TIER_N"), "SERVICE_LEVEL_AGREEMENT_ITEM_ID": sid("SLA_ITEM", "s.SLA_N")},
-                  label="SLA item -> service level specification"))
+                  {"SERVICE_LEVEL_SPECIFICATION_ID": sid("SLA_SPEC", "s.SLS_N"), "SERVICE_LEVEL_AGREEMENT_ITEM_ID": sid("SLA_ITEM", "s.SLA_N")},
+                  label="SLA item -> service level specification (the tier's template or its negotiated one)"))
     clauses = f"{slas} CROSS JOIN {terms}"
     s.append(Entity(
         "AGREEMENT_TERM_OR_CONDITION", clauses, sid("SLA_TERM", "s.SLA_N * 10 + v.K"),
@@ -866,9 +1044,11 @@ def specs() -> list:
     # --- monthly SLA performance: one PERFORMANCE per SLA-month with its KQI/KPI values -------------
     perf = f"{W}.L_PERFORMANCE_SLA_MONTH p"
     pid = sid("PERFORMANCE", "p.PERF_N")
-    s.append(Link("PERFORMANCE", perf,
-                  {"PERFORMANCE_ID": pid, "INTERVAL_TIME": "p.MONTH_START::TIMESTAMP_NTZ", "PARTY_ROLE_ID": sid("CUSTOMER", "p.CUST_N")},
-                  label="monthly SLA performance (the last month is provisional)"))
+    # Each SLA month measures the fibre service its SLA item names (V5: a service performance).
+    s.append(Entity("SERVICE_PERFORMANCE", f"{perf} JOIN {W}.L_PERFORMANCE_SLA sl ON sl.SLA_N = p.SLA_N", pid,
+                    {"INTERVAL_TIME": "p.MONTH_START::TIMESTAMP_NTZ", "PARTY_ROLE_ID": sid("CUSTOMER", "p.CUST_N"),
+                     "SERVICE_ID": sid("CFS", "sl.LINE_SEQ")},
+                    label="monthly SLA performance of the fibre service (the last month is provisional)"))
     s.append(Link("PERFORMANCE_SPECIFICATION_DEFINES", perf,
                   {"PERFORMANCE_ID": pid, "PERFORMANCE_SPECIFICATION_ID": sid("PERF_SPEC", "4")},
                   label="performance -> specification"))
@@ -891,10 +1071,10 @@ def specs() -> list:
     checked = f"{perf} CROSS JOIN (SELECT 1 AS K, 1 AS IND UNION ALL SELECT 2, 7) o"
     s.append(Link("PERFORMANCE_INDICATOR_MEASURED_USING", checked,
                   {"PERFORMANCE_INDICATOR_ID": sid("PERF_INDICATOR", "p.PERF_N * 10 + o.IND"),
-                   "PERFORMANCE_THRESHOLD_ID": sid("PERF_THRESHOLD", "p.TIER_N * 10 + o.K")},
-                  label="availability and restore indicators -> contractual thresholds"))
+                   "PERFORMANCE_THRESHOLD_ID": sid("PERF_THRESHOLD", "p.THR_BASE + o.K")},
+                  label="availability and restore indicators -> contractual thresholds (the tier's or the negotiated ones)"))
     s.append(Link("PERFORMANCE_INDICATOR_RESULTS_IN", checked,
-                  {"PERFORMANCE_CONSEQUENCE_ID": sid("PERF_CONSEQUENCE", "p.TIER_N * 10 + o.K"),
+                  {"PERFORMANCE_CONSEQUENCE_ID": sid("PERF_CONSEQUENCE", "p.THR_BASE + o.K"),
                    "PERFORMANCE_INDICATOR_ID": sid("PERF_INDICATOR", "p.PERF_N * 10 + o.IND")},
                   where="NOT p.IS_PARTIAL AND IFF(o.K = 1, p.AVAILABILITY_BREACH, p.RESTORE_BREACH)",
                   label="breached indicators -> credits (força maior already excluded)"))
@@ -906,7 +1086,7 @@ def specs() -> list:
     month = "TO_VARCHAR(p.MONTH_START, 'MM/YYYY')"
     s.append(Entity(
         "CONSEQUENCE_PERFORMANCE_NOTIFICATION", perf, sid("PERF_NOTIFICATION", "p.PERF_N"),
-        {"PERFORMANCE_CONSEQUENCE_ID": sid("PERF_CONSEQUENCE", "p.TIER_N * 10 + IFF(p.AVAILABILITY_BREACH, 1, 2)"),
+        {"PERFORMANCE_CONSEQUENCE_ID": sid("PERF_CONSEQUENCE", "p.THR_BASE + IFF(p.AVAILABILITY_BREACH, 1, 2)"),
          "PERFORMANCE_INDICATOR_ID": sid("PERF_INDICATOR", "p.PERF_N * 10 + IFF(p.AVAILABILITY_BREACH, 1, 7)"),
          "ID": "'AV-SLA-' || TO_VARCHAR(p.MONTH_START, 'YYYYMM') || '-' || p.SLA_N",
          "START_DATE": sent, "END_DATE": sent, "STATUS": "'Enviada'",

@@ -188,6 +188,8 @@ def specs() -> list:
         "ATOMIC_WORK", WORK_ORDERS, sid("WORK", "w.WORK_ORDER_N"),
         {"QUANTITY": "'1'", "APPOINTMENT_ID": sid("APPOINTMENT", "w.LAST_VISIT_N"),
          "WORK_SPECIFICATION_ID": sid("WORK_SPEC", "w.SPEC_K"),
+         # the visit step of the work order's process that did the work (projects.py, data release V5)
+         "ACTIVITY_ID": sid("WO_STEP", "w.WORK_ORDER_N * 100 + 20 + w.N_VISITS"),
          "ROOT_ENTITY.ID": "'TRB-' || SUBSTR(w.WO_REF, 4)", "ROOT_ENTITY.NAME": "w.SPEC_NAME",
          "ROOT_ENTITY.DESCRIPTION": f"'Executado em ' || TO_VARCHAR(w.LAST_ARRIVED_TS, 'YYYY-MM-DD') || ', das ' "
                                     f"|| TO_VARCHAR(w.LAST_ARRIVED_TS, {HM}) || ' às ' || TO_VARCHAR(w.DONE_TS, {HM}) "

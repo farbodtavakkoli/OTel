@@ -7,6 +7,13 @@
 -- força maior: reported, never credited under the SLA (the legal 24-hour credit still applies).
 -- Credits (5% of the monthly fee per started 0.1 point below target, +10% for a
 -- late restore, max 30%) are applied on the next bill by the billing layer.
+-- Since data release V5 the largest accounts negotiate their own terms (est.): corporate
+-- customers with 250 lines or more, and municipalities and municipal services with 100 or
+-- more, which buy by public tender. They keep the 99.9% availability objective (each SLA
+-- covers one fibre access with a 4G backup; a higher objective needs a second, diverse
+-- access) and negotiate a faster restore and larger credits. A restore over an hour already
+-- breaches 99.9% in any month, so a faster restore objective changes what a credited month
+-- earns, never which months earn one: the billing layer adds no line and renumbers nothing.
 -- =============================================================================
 USE SCHEMA SID_RAW.SYNTH;
 
@@ -24,19 +31,39 @@ WITH main_fixed AS (
   WHERE l.LINE_TYPE = 'MOBILE'
   GROUP BY l.CUST_N, ls.SITE_N
   QUALIFY ROW_NUMBER() OVER (PARTITION BY l.CUST_N ORDER BY COUNT(*) DESC, ls.SITE_N) = 1
+), neg AS (
+  -- Negotiated terms (est.). Companies: restore in 2 h (60%) or 3 h, 10% of the fee per
+  -- started 0.1 point below the objective, +20% for a late restore, up to 50% of the fee.
+  -- Municipal tenders: restore in 3 h, 10% per 0.1 point, +15% for a late restore, up to 20%
+  -- of the fee, so a year of credits stays within the 20% of the contract price the Código dos
+  -- Contratos Públicos allows for accumulated penalties (art. 329.º, n.º 2; not checked
+  -- against the text). Templates: 5% per 0.1 point, +10%, up to 30%.
+  SELECT c.CUST_N,
+         CASE WHEN c.CUST_TYPE = 'CORP' AND c.BUSINESS_LINES >= 250 THEN 'EMPRESA'
+              WHEN c.CUST_TYPE = 'PUB' AND c.BUSINESS_LINES >= 100
+                   AND (o.LEGAL_NAME LIKE 'Câmara Municipal %' OR o.LEGAL_NAME LIKE 'Serviços Municipalizados %') THEN 'CONCURSO_PUBLICO' END AS NEG_KIND
+  FROM W_CUSTOMER c LEFT JOIN W_ORG o ON o.ORG_N = c.CUST_N
+  WHERE c.CUST_TYPE IN ('CORP', 'PUB')
 )
 SELECT c.CUST_N AS SLA_N, c.CUST_N, c.CUST_TYPE,
        IFF(c.CUST_TYPE IN ('CORP', 'PUB'), 'OURO', 'PRATA')::VARCHAR AS TIER,
        IFF(c.CUST_TYPE IN ('CORP', 'PUB'), 99.9, 99.5) AS TARGET_PCT,
-       IFF(c.CUST_TYPE IN ('CORP', 'PUB'), 4, 8) AS RESTORE_TARGET_H,
+       CASE WHEN n.NEG_KIND = 'EMPRESA' THEN IFF(SYN_U(c.CUST_N, 'slaneg_rest') < 0.6, 2, 3)
+            WHEN n.NEG_KIND = 'CONCURSO_PUBLICO' THEN 3
+            WHEN c.CUST_TYPE IN ('CORP', 'PUB') THEN 4 ELSE 8 END AS RESTORE_TARGET_H,
        -- SLAs are signed with the business contract, or at the yearly review for older customers,
        -- and never before the fibre access they cover is in service.
        GREATEST(c.ACQ_DATE, f.LINE_START, DATEADD(day, -FLOOR(SYN_U(c.CUST_N, 'slastart') * 700)::INT, (SELECT START_DATE FROM W_PARAM))) AS START_DATE,
-       cl.CHURN_DATE AS END_DATE, f.OLT_N, s.SITE_N AS MOBILE_SITE_N
+       cl.CHURN_DATE AS END_DATE, f.OLT_N, s.SITE_N AS MOBILE_SITE_N,
+       n.NEG_KIND IS NOT NULL AS IS_NEGOTIATED, n.NEG_KIND::VARCHAR AS NEG_KIND,
+       IFF(n.NEG_KIND IS NOT NULL, 0.10, 0.05)::FLOAT AS CREDIT_STEP_PCT,
+       CASE n.NEG_KIND WHEN 'EMPRESA' THEN 0.20 WHEN 'CONCURSO_PUBLICO' THEN 0.15 ELSE 0.10 END::FLOAT AS RESTORE_CREDIT_PCT,
+       CASE n.NEG_KIND WHEN 'EMPRESA' THEN 0.50 WHEN 'CONCURSO_PUBLICO' THEN 0.20 ELSE 0.30 END::FLOAT AS CREDIT_CAP_PCT
 FROM W_CUSTOMER c
 JOIN W_CUST_LIFE cl ON cl.CUST_N = c.CUST_N
 JOIN main_fixed f ON f.CUST_N = c.CUST_N
 LEFT JOIN main_site s ON s.CUST_N = c.CUST_N
+LEFT JOIN neg n ON n.CUST_N = c.CUST_N
 WHERE c.CUST_TYPE IN ('CORP', 'PUB') OR (c.CUST_TYPE = 'SME' AND SYN_U(c.CUST_N, 'slabuy') < 0.06);
 
 -- One row per SLA and month of the window it was in force.
@@ -102,20 +129,31 @@ SELECT y.SLA_N, y.CUST_N, y.TIER, y.TARGET_PCT, y.RESTORE_TARGET_H, y.MONTH_STAR
        y.AVAILABILITY_PCT, y.RAW_AVAILABILITY_PCT, y.MOBILE_AVAILABILITY_PCT,
        y.AVAILABILITY_PCT < y.TARGET_PCT AS AVAILABILITY_BREACH,
        y.MAX_RESTORE_H > y.RESTORE_TARGET_H AS RESTORE_BREACH,
-       LEAST(0.30, IFF(y.AVAILABILITY_PCT < y.TARGET_PCT, 0.05 * CEIL((y.TARGET_PCT - y.AVAILABILITY_PCT) / 0.1), 0)
-                   + IFF(y.MAX_RESTORE_H > y.RESTORE_TARGET_H, 0.10, 0)) AS CREDIT_PCT,
+       -- on each SLA's own terms (template or negotiated, W_SLA)
+       LEAST(y.CREDIT_CAP_PCT, IFF(y.AVAILABILITY_PCT < y.TARGET_PCT, y.CREDIT_STEP_PCT * CEIL((y.TARGET_PCT - y.AVAILABILITY_PCT) / 0.1), 0)
+                               + IFF(y.MAX_RESTORE_H > y.RESTORE_TARGET_H, y.RESTORE_CREDIT_PCT, 0)) AS CREDIT_PCT,
        -- The real event behind the month's força maior minutes (REF_EVENT).
        IFF(y.FM_DOWN_MIN > 0, y.FM_EVENT_KEY, NULL) AS FM_EVENT_KEY
 FROM y;
 
--- The breach-rate band is statistical, so it only applies at full scale.
-SELECT IFF(COUNT(*) = 0 OR ((SELECT SCALE FROM W_PARAM) >= 0.5 AND COUNT_IF(CREDIT_PCT > 0) / COUNT(*) > 0.05)
-             OR COUNT_IF(FM_DOWN_MIN > 0 AND FM_EVENT_KEY IS NULL) > 0,
-           'CHECK FAILED (sla): ' || COUNT(*) || ' SLA-months, breached ' || COUNT_IF(CREDIT_PCT > 0)
-             || ', força maior without an event ' || COUNT_IF(FM_DOWN_MIN > 0 AND FM_EVENT_KEY IS NULL),
-           'sla OK: ' || (SELECT COUNT(*) FROM W_SLA) || ' SLAs (' || (SELECT COUNT_IF(TIER = 'OURO') FROM W_SLA) || ' Ouro), '
-             || COUNT(*) || ' SLA-months, ' || ROUND(100 * COUNT_IF(CREDIT_PCT > 0) / COUNT(*), 2) || '% breached; força maior minutes '
-             || SUM(FM_DOWN_MIN) || ' in ' || COUNT_IF(FM_DOWN_MIN > 0) || ' SLA-months (blackout '
-             || SUM(IFF(FM_EVENT_KEY = 'BLACKOUT_2025_04_28', FM_DOWN_MIN, 0)) || ', Kristin '
-             || SUM(IFF(FM_EVENT_KEY = 'STORM_KRISTIN_2026', FM_DOWN_MIN, 0)) || '), never credited')
-FROM W_SLA_MONTH;
+-- The breach-rate band is statistical, so it only applies at full scale. A restore breach must
+-- also breach availability, or the bills would gain a credit line for a negotiated restore time
+-- and 02_world_70 would renumber its charges; negotiated SLAs are Ouro SLAs with a faster restore.
+SELECT CASE
+         WHEN COUNT(*) = 0 OR ((SELECT SCALE FROM W_PARAM) >= 0.5 AND COUNT_IF(m.CREDIT_PCT > 0) / COUNT(*) > 0.05)
+              OR COUNT_IF(m.FM_DOWN_MIN > 0 AND m.FM_EVENT_KEY IS NULL) > 0
+           THEN 'CHECK FAILED (sla): ' || COUNT(*) || ' SLA-months, breached ' || COUNT_IF(m.CREDIT_PCT > 0)
+                || ', força maior without an event ' || COUNT_IF(m.FM_DOWN_MIN > 0 AND m.FM_EVENT_KEY IS NULL)
+         WHEN COUNT_IF(m.RESTORE_BREACH AND NOT m.AVAILABILITY_BREACH) > 0
+              OR (SELECT COUNT_IF(IS_NEGOTIATED AND (TIER <> 'OURO' OR TARGET_PCT <> 99.9 OR RESTORE_TARGET_H >= 4)) FROM W_SLA) > 0
+           THEN 'CHECK FAILED (sla): ' || COUNT_IF(m.RESTORE_BREACH AND NOT m.AVAILABILITY_BREACH)
+                || ' restore breaches within the availability objective, or a negotiated SLA off its terms'
+         ELSE 'sla OK: ' || (SELECT COUNT(*) FROM W_SLA) || ' SLAs (' || (SELECT COUNT_IF(TIER = 'OURO') FROM W_SLA) || ' Ouro, '
+              || (SELECT COUNT_IF(NEG_KIND = 'EMPRESA') FROM W_SLA) || ' negotiated by companies and '
+              || (SELECT COUNT_IF(NEG_KIND = 'CONCURSO_PUBLICO') FROM W_SLA) || ' by municipal tender), '
+              || COUNT(*) || ' SLA-months, ' || ROUND(100 * COUNT_IF(m.CREDIT_PCT > 0) / COUNT(*), 2) || '% breached ('
+              || COUNT_IF(s.IS_NEGOTIATED AND m.CREDIT_PCT > 0) || ' on negotiated terms); força maior minutes '
+              || SUM(m.FM_DOWN_MIN) || ' in ' || COUNT_IF(m.FM_DOWN_MIN > 0) || ' SLA-months (blackout '
+              || SUM(IFF(m.FM_EVENT_KEY = 'BLACKOUT_2025_04_28', m.FM_DOWN_MIN, 0)) || ', Kristin '
+              || SUM(IFF(m.FM_EVENT_KEY = 'STORM_KRISTIN_2026', m.FM_DOWN_MIN, 0)) || '), never credited' END
+FROM W_SLA_MONTH m JOIN W_SLA s ON s.SLA_N = m.SLA_N;

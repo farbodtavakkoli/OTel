@@ -213,7 +213,10 @@ JOIN SID_ANALYTICS.PRODUCT.SHIPMENT_TRACKING t ON t.STOCK_ITEM_SHIPMENT_ID = s.S
 LEFT JOIN cp ON cp.SHIPMENT_TRACKING_ID = t.SHIPMENT_TRACKING_ID
 LEFT JOIN it ON it.STOCK_ITEM_SHIPMENT_ID = s.STOCK_ITEM_SHIPMENT_ID
 LEFT JOIN SID_ANALYTICS.SEMANTIC.DIM_CUSTOMER c ON c.CUSTOMER_ID = s.PARTY_ROLE_ID
-CROSS JOIN cal;
+CROSS JOIN cal
+-- Parcels to customers only: since V5 SID also holds SnowTelco's own stock movements (supplier
+-- deliveries to the central warehouse, REC-, and transfers between stock locations, TRF-).
+WHERE s.REQUEST_TYPE LIKE 'Envio por transportadora%';
 
 -- -----------------------------------------------------------------------------
 -- FCT_DEVICE: one row per piece of customer equipment (PhysicalDevice), with the line it

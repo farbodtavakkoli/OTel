@@ -11,6 +11,7 @@ from __future__ import annotations
 from sidload import Entity, Link
 
 from .catalog import vals
+from .catalog_links import ext, usage_char_use, uv_service_spec
 from .engagement import party_sid
 from .ids import W, register, sid, ucv
 from .usage import measure_rows
@@ -82,7 +83,9 @@ def specs() -> list:
         "COUNTRY", f"{W}.W_COUNTRY c LEFT JOIN {W}.REF_COUNTRY_POINT p ON p.ISO2 = c.ISO2", sid("COUNTRY", "c.COUNTRY_N"),
         {"ISO2_CODE": "c.ISO2", "ISO3_CODE": "c.ISO3", "NAME": "c.NAME_PT", "TYPE": "'País'", "PLACE.ID": "c.ISO2",
          "GEOMETRY": "'POINT(' || TO_VARCHAR(p.LABEL_LONGITUDE) || ' ' || TO_VARCHAR(p.LABEL_LATITUDE) || ')'",
-         "ACCURACY": "IFF(p.ISO2 IS NOT NULL, 'Ponto de rótulo do país (Natural Earth 1:50m, WGS84)', NULL)"},
+         "ACCURACY": "IFF(p.ISO2 IS NOT NULL, 'Ponto de rótulo do país (Natural Earth 1:50m, WGS84)', NULL)",
+         # interactions_links.py's location types: 6 country, 7 roaming zone
+         "GEOGRAPHIC_LOCATION_TYPE_ID": ext(281, "2000000000006")},
         label="countries (Portugal and every roaming partner country) with their label points"))
     s.append(Entity(
         "CURRENCY", f"{W}.W_CURRENCY c", sid("CURRENCY", "c.CURRENCY_N"), {"CODE": "c.CODE", "SYMBOL": "c.SYMBOL"},
@@ -105,7 +108,8 @@ def specs() -> list:
     s.append(Entity(
         "GEOGRAPHIC_AREA", f"{W}.W_ROAM_ZONE z", sid("GEO_AREA", "z.ZONE_N"),
         {"CODE": "z.ZONE_CODE", "NAME": "z.ZONE_NAME", "TYPE": "'Zona de roaming'", "PLACE.ID": "'ZR-' || z.ZONE_CODE",
-         "PLACE.VALID_FOR_START_DATE_TIME": "z.VALID_FROM::TIMESTAMP_NTZ", "PLACE.VALID_FOR_END_DATE_TIME": "z.VALID_TO::TIMESTAMP_NTZ"},
+         "PLACE.VALID_FOR_START_DATE_TIME": "z.VALID_FROM::TIMESTAMP_NTZ", "PLACE.VALID_FOR_END_DATE_TIME": "z.VALID_TO::TIMESTAMP_NTZ",
+         "GEOGRAPHIC_LOCATION_TYPE_ID": ext(281, "2000000000007")},
         label="SnowTelco roaming zones"))
     # The model keeps one end of a location relationship: the country is the location and the
     # role names the zone that contains it.
@@ -141,12 +145,14 @@ def specs() -> list:
                   label="extra data pack price -> pack purchases"))
 
     # --- rated usage: non-EU roaming per line and day, extra data packs ------------------------
+    # Rated usage is usage of one atomic product, the mobile line (a network product: products.py).
     s.append(Entity(
-        "PRODUCT_USAGE", RATED, sid("RATED_USAGE", "r.RATED_N"),
+        "PRODUCT_COMPONENT_USAGE", RATED, sid("RATED_USAGE", "r.RATED_N"),
         {"USAGE_DATE": "r.D::TIMESTAMP_NTZ", "USAGE_STATUS": "IFF(r.CHARGE_N IS NOT NULL, 3, 2)",  # 2 valorizado, 3 faturado
          "USAGE_SPECIFICATION_ID": sid("USAGE_SPEC", f"100 + {SPEC_OF_KIND}"),
          "PRODUCT_USAGE_SPEC_ID": sid("USAGE_SPEC", f"100 + {SPEC_OF_KIND}"),
-         "PRODUCT_ID": sid("PRODUCT", "r.LSEQ"),
+         "PRODUCT_ID": sid("PRODUCT", "r.LSEQ"), "PRODUCT_COMPONENT_ID": sid("PRODUCT", "r.LSEQ"),
+         "NETWORK_PRODUCT_ID": sid("PRODUCT", "r.LSEQ"),
          "USAGE_VOLUME_PRODUCT_ID": f"IFF(r.KIND = 'PACOTE', {sid('ALLOWANCE_PRODUCT', 'r.LSEQ')}, NULL)"},
         label="rated usage outside the plan (non-EU roaming days, extra data packs, EU roaming surcharges)"))
     s.append(Entity(
@@ -158,6 +164,7 @@ def specs() -> list:
         ucv("RATED", "x.VALUE:k::INT", "r.RATED_N"),
         {"USAGE_ID": sid("RATED_USAGE", "r.RATED_N"), "USAGE_SPEC_CHARACTERISTIC_ID": sid("USAGE_SPEC_CHAR", "x.VALUE:k::INT"),
          "CHARACTERISTIC_SPECIFICATION_ID": sid("USAGE_SPEC_CHAR", "x.VALUE:k::INT"),
+         "USAGE_SPEC_CHAR_USE_ID": usage_char_use(f"100 + {SPEC_OF_KIND}", "x.VALUE:k::INT"),
          "VALUE": "x.VALUE:v::VARCHAR", "VALID_FOR_START_DATE_TIME": "r.D::TIMESTAMP_NTZ"},
         where="x.VALUE:v IS NOT NULL", label="rated usage measures (country, zone, volumes, amount)"))
     s.append(Link("APPLIED_USAGE_RATE_REPRESENTS_RATED_APPLIED_CUSTOMER_BILLING_PRODUCT_USAGE_RATE", RATED,
@@ -189,6 +196,8 @@ def specs() -> list:
     s.append(Entity(
         "USAGE_VOLUME_PRODUCT_SPEC", vals(["N", "COMPONENT", "GB", "NAME"], ALLOWANCE_SPECS), sid("PRODUCT_SPEC", "500 + v.N"),
         {"IS_SHARED": "'false'", "BRAND": "'SnowTelco'", "ENTITY_SPECIFICATION.STATUS": "'Ativo'",
+         # the line's own data bucket (catalog_links.py), not shared with other lines
+         "USAGE_VOLUME_SERVICE_SPEC_ID": uv_service_spec("v.N"),
          "ENTITY_SPECIFICATION.VALID_FOR_START_DATE_TIME": "'2020-01-01'::TIMESTAMP_NTZ",
          "ROOT_ENTITY.ID": "'PLF-' || v.GB || 'GB'", "ROOT_ENTITY.NAME": "v.NAME",
          "ROOT_ENTITY.DESCRIPTION": "v.GB || ' GB por ciclo mensal, renovados no início do ciclo; valores em MB'"},
@@ -275,6 +284,7 @@ def specs() -> list:
         ucv("WHOLESALE", "x.VALUE:k::INT", "w.WDAY_N"),
         {"USAGE_ID": sid("WHOLESALE_USAGE", "w.WDAY_N"), "USAGE_SPEC_CHARACTERISTIC_ID": sid("USAGE_SPEC_CHAR", "x.VALUE:k::INT"),
          "CHARACTERISTIC_SPECIFICATION_ID": sid("USAGE_SPEC_CHAR", "x.VALUE:k::INT"),
+         "USAGE_SPEC_CHAR_USE_ID": usage_char_use("100 + w.SPEC_K", "x.VALUE:k::INT"),
          "VALUE": "x.VALUE:v::VARCHAR", "VALID_FOR_START_DATE_TIME": "w.D::TIMESTAMP_NTZ"},
         where="x.VALUE:v IS NOT NULL", label="wholesale traffic measures (country, direction and service, volume, amount)"))
     s.append(Link("USAGE_INVOLVES", WHOLESALE,

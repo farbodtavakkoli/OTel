@@ -106,6 +106,9 @@ def specs() -> list:
                   label="contact -> the dispute it opened"))
 
     # --- credits on the next bill ---------------------------------------------------------------
+    # Each credit line belongs to its bill's financial charge for its line type (catalog_links.py, code
+    # 167: local BILL_N * 12 + the rate specification's local number, 8 adjustments and 9 rebates):
+    # billing.py's RATE sets it for every charge line, these too.
     s.append(Entity(
         "APPLIED_CUSTOMER_BILLING_CHARGE_ADJUSTMENT", CREDITS, sid("CHARGE", "c.CHARGE_N"),
         dict(RATE, APPLIED_CUSTOMER_BILLING_RATE_ID=sid("CHARGE", "c.ADJUSTED_CHARGE_N")),

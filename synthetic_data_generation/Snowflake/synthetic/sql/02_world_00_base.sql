@@ -81,8 +81,10 @@ SELECT <% scale %>::FLOAT AS SCALE,
        '<% daily_from %>'::DATE AS DAILY_FROM,
        '<% events_from %>'::DATE AS EVENTS_FROM,
        ROUND(2410000 * <% scale %>) AS N_EXISTING,   -- customers already with SnowTelco on START_DATE (incl. ~0.93M prepaid)
-       ROUND(540000 * <% scale %>) AS N_NEW;         -- customers acquired up to 30 days before the end (keeps the base roughly flat vs the market);
+       ROUND(540000 * <% scale %>) AS N_NEW,         -- customers acquired up to 30 days before the end (keeps the base roughly flat vs the market);
                                                       -- 02_world_10 extends it to the last day at the same daily rate
+       ROUND(40000 * <% scale %>) AS N_FLOCO_MARKET; -- residential customers Floco wins from other operators from its launch, on top of
+                                                      -- N_NEW (est.: ~40% of its sign-ups; the rest would have joined SnowTelco)
 
 -- -----------------------------------------------------------------------------
 -- Calendars

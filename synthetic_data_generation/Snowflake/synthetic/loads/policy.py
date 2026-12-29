@@ -7,14 +7,17 @@ decided by a decision point (the system that evaluates it) and carried out at an
 point. The 16 rules already loaded (dunning, Snow Pontos, the commission clawback, the data
 allowance) keep their IDs; the customer rules (EU fair use and permanent roaming, early-exit
 fees, the 24-hour outage credit), the contact-centre rules (DL 134/2009, approval limits) and
-the labour rules are new policy rules. Values come from reference/policy_rules.csv and
-reference/care_rules.csv, or from the world layer that applies the rule.
+the labour rules are new policy rules, and so are the campaign rules (the target draw, consent per
+channel and opt-outs of 02_world_30, with the outbound-call window: MKT_CAMPAIGN_RULE). Values come
+from reference/policy_rules.csv and reference/care_rules.csv, or from the world layer that applies
+the rule; each value and variable takes the subclass of its type (Boolean, string, standard).
 
 A rule firing for a given customer is not a SID policy table; firings are the records they
 produce (dunning cases, points, charges, credits, alerts, callbacks, shifts, pay slips)."""
 from __future__ import annotations
 
 import csv
+import re
 from pathlib import Path
 
 from sidload import Entity, Link
@@ -65,6 +68,7 @@ DOMAINS = [  # k, code, name, description
     (4, "DOM-PARC", "Parceiros e comissões", "Comissões de agentes autorizados e de venda porta a porta"),
     (5, "DOM-ATEND", "Atendimento ao cliente", "Linha de apoio, chamadas de saída, respostas escritas e alçadas de aprovação"),
     (6, "DOM-RH-CC", "Recursos humanos do contact center", "Escalas, descansos e retribuição dos assistentes de apoio ao cliente"),
+    (7, "DOM-MKT", "Marketing e campanhas", "Grupos alvo e de controlo, consentimentos e oposições nas campanhas de marketing"),
 ]
 DECISION_POINTS = [  # k, code, name, description
     (1, "PDP-FAT", "Faturação (fecho de ciclo)", "Sistema de faturação: encargos, créditos e sobretaxas no fecho de cada ciclo mensal"),
@@ -76,6 +80,7 @@ DECISION_POINTS = [  # k, code, name, description
     (7, "PDP-WFM", "Planeamento de efetivos (WFM)", "Previsão, dimensionamento e escalas dos assistentes"),
     (8, "PDP-CRM", "CRM de atendimento", "Registo e decisão de pedidos, contestações e reclamações"),
     (9, "PDP-RH", "Processamento salarial", "Processamento mensal das remunerações dos colaboradores SnowTelco"),
+    (10, "PDP-CAMP", "Gestão de campanhas", "Sorteio dos grupos alvo e de controlo e listas de contactos de cada vaga"),
 ]
 ENFORCEMENT_POINTS = [  # k, code, name, description
     (1, "PEP-FATURA", "Fatura ao cliente", "Linhas da fatura mensal ou final (encargos, créditos, sobretaxas)"),
@@ -89,13 +94,14 @@ ENFORCEMENT_POINTS = [  # k, code, name, description
     (9, "PEP-ESCALA", "Escala de turnos", "Turnos, folgas e pausas publicados aos assistentes"),
     (10, "PEP-RECIBO", "Recibo de vencimento", "Componentes da remuneração mensal"),
     (11, "PEP-APROV", "Fluxo de aprovação do CRM", "Aprovação das bonificações dentro da alçada de cada perfil"),
+    (12, "PEP-LISTA", "Listas de contactos das campanhas", "Clientes a contactar em cada vaga e o canal de cada um"),
 ]
 # How each decision point directs the enforcement point: method code (1 batch file, 2 asynchronous
 # message, 3 synchronous API, 4 network signalling) and description.
 PEP_METHOD = {1: (1, "Processamento em lote no fecho do ciclo"), 2: (2, "Mensagem assíncrona"), 3: (3, "API de provisionamento"),
               4: (4, "Diameter Gx / Npcf, em tempo real"), 5: (3, "API, em tempo real"), 6: (1, "Processamento em lote mensal"),
               7: (3, "CTI, em tempo real"), 8: (3, "CTI, em tempo real"), 9: (2, "Publicação da escala"),
-              10: (1, "Processamento em lote mensal"), 11: (2, "Fluxo de trabalho do CRM")}
+              10: (1, "Processamento em lote mensal"), 11: (2, "Fluxo de trabalho do CRM"), 12: (1, "Processamento em lote por vaga")}
 OPERATORS = [(1, "=", "Igual a"), (2, ">", "Maior que"), (3, ">=", "Maior ou igual a"), (4, "<", "Menor que"),
              (5, "<=", "Menor ou igual a"), (6, "IN", "Pertence a"), (7, "DURING", "Dentro do período"), (8, ":=", "Atribuir")]
 OP = {o[1]: o[0] for o in OPERATORS}
@@ -171,6 +177,23 @@ VARIABLES = {
     "retribuicao_base": ("Retribuição base a tempo inteiro", "decimal (EUR)", "Retribuição base mensal do contrato"),
     "pagamentos_ano": ("Pagamentos por ano", "inteiro", "Meses pagos por ano, incluindo os subsídios de férias e de Natal"),
 }
+# The campaign rules' variables, numbered after the time periods so the earlier variables keep their IDs.
+CAMPAIGN_VARIABLES = {
+    "cliente_elegivel": ("Cliente elegível para a campanha", "booleano",
+                         "Cliente antes do início da campanha, do perfil que ela visa (fora do período de fidelização, nas de retenção)"),
+    "probabilidade_alvo": ("Probabilidade de ficar no grupo alvo", "percentagem",
+                           "Sorteio de cada cliente elegível; os restantes formam o grupo de controlo da campanha"),
+    "consentimento_canal": ("Consentimento para o canal", "booleano",
+                            "O cliente aceitou contactos comerciais pelo canal da vaga (e-mail, SMS ou telefone) no dia do contacto"),
+    "canal_contacto": ("Canal do contacto", "texto", "Canal pelo qual o cliente do grupo alvo é contactado"),
+    "oposicao_canal": ("Oposição ao canal", "booleano", "O cliente opôs-se aos contactos por esse canal depois de uma campanha anterior"),
+    "contacto_canal": ("Contacto pelo canal", "texto", "Se o cliente pode ser contactado pelo canal"),
+}
+# The share of a campaign's eligible customers drawn as targets: the world's value (02_world_30,
+# W_CHURN_RULE CAMPAIGN_TARGET_SHARE), read from the layer so the two cannot drift apart.
+_W30 = next((_REF.parent / "sql").glob("02_world_30_*.sql")).read_text(encoding="utf-8")
+_SHARE = re.search(r"\('CAMPAIGN_TARGET_SHARE', NULL, ([0-9.]+),", _W30)
+TARGET_SHARE_PCT = f"{100 * float(_SHARE.group(1)):g}"
 # Time-period variables (CIM PolicyTimePeriodCondition masks: time of day Thhmmss/Thhmmss; days of
 # the week as 8 bits, Sunday first, the 8th ignored; a validity period yyyymmddThhmmss/...).
 TIME_PERIODS = {
@@ -230,6 +253,8 @@ EVENTS = [
     (24, "Proposta de bonificação", "Bonificação comercial na resposta a uma contestação", "Em tempo real"),
     (25, "Publicação da escala", "Escala de turnos publicada duas semanas antes", "Semanal"),
     (26, "Processamento salarial mensal", "Cálculo dos recibos de vencimento do mês", "Mensal"),
+    (27, "Preparação de uma campanha", "Seleção dos clientes elegíveis à data de início da campanha", "Por campanha"),
+    (28, "Contacto de campanha", "Contacto planeado de um cliente do grupo alvo numa vaga", "Por vaga"),
 ]
 
 
@@ -433,7 +458,35 @@ RULES = [
          basis=basis("LAB_MIN_WAGE_EUR_2024", "LAB_MIN_WAGE_EUR_2025", "LAB_MIN_WAGE_EUR_2026", "LAB_PAY_MONTHS_PER_YEAR"),
          conds=[C("retribuicao_base", ">=", per_year("LAB_MIN_WAGE_EUR", "EUR"), "Pelo menos a retribuição mínima", code="LAB_MIN_WAGE_EUR_2025")],
          acts=[A("pagamentos_ano", num("LAB_PAY_MONTHS_PER_YEAR"), "Pagar 14 vezes por ano", code="LAB_PAY_MONTHS_PER_YEAR")]),
+    # --- campaign rules (02_world_30 W_CAMPAIGN_PLAN): the target draw, consent per channel and
+    # opt-outs honoured; with CC-SAIDA they are the campaign rules (MKT_CAMPAIGN_RULE) ---
+    dict(n=36, ref=None, code="MKT-GRUPO-CONTROLO", name="Sorteio do grupo alvo e do grupo de controlo", dom=7, pdp=10, pep=12, ev=27,
+         descr=f"Cada cliente elegível fica no grupo alvo com probabilidade de {TARGET_SHARE_PCT}%; os restantes formam o grupo "
+               "de controlo, que não é contactado e mede o efeito da campanha",
+         basis="Regra interna de medição do efeito das campanhas (grupo de controlo aleatório)",
+         conds=[C("cliente_elegivel", "=", "Sim", "Cliente elegível para a campanha")],
+         acts=[A("probabilidade_alvo", TARGET_SHARE_PCT, "Sortear o cliente para o grupo alvo")]),
+    dict(n=37, ref=None, code="MKT-CONSENTIMENTO", name="Contacto só por um canal consentido", dom=7, pdp=10, pep=12, ev=28,
+         descr="Um cliente do grupo alvo só é contactado por e-mail, SMS ou telefone se, no dia do contacto, tiver dado o seu "
+               "consentimento para esse canal; sem nenhum canal consentido, não é contactado",
+         basis="Lei 41/2004, art. 13.º-A (comunicações não solicitadas); RGPD, art. 6.º e 7.º (consentimento)",
+         conds=[C("consentimento_canal", "=", "Sim", "Consentimento para o canal no dia do contacto")],
+         acts=[A("canal_contacto", "Canal consentido (e-mail, SMS ou telemarketing)", "Contactar pelo canal consentido")]),
+    dict(n=38, ref=None, code="MKT-OPOSICAO", name="Oposição a um canal respeitada", dom=7, pdp=10, pep=12, ev=28,
+         descr="Um cliente que se opôs a um canal depois de um contacto de campanha não volta a ser contactado por esse canal",
+         basis="RGPD, art. 21.º, n.º 2 e 3 (oposição ao marketing direto); Lei 41/2004, art. 13.º-A",
+         conds=[C("oposicao_canal", "=", "Sim", "Oposição registada depois de uma campanha anterior")],
+         acts=[A("contacto_canal", "Excluído do canal", "Não contactar por esse canal")]),
 ]
+# The rules SnowTelco's campaigns follow: their SID class is the campaign rule (MKT_CAMPAIGN_RULE).
+CAMPAIGN_RULES = ("CC-SAIDA", "MKT-GRUPO-CONTROLO", "MKT-CONSENTIMENTO", "MKT-OPOSICAO")
+# The actions that set a price (the add-on pack's, the EU fair-use and permanent-roaming surcharges)
+# are product-offering-price policies, with their values and variables: variable -> the offering
+# price it sets (catalog.py OFFER_PRICE 2001 add-on pack, rating.py 3016 surcharge per MB);
+# catalog_links.py links them to those prices.
+PRICE_VARIABLES = {"preco_pacote": 2001, "preco_sobretaxa_mb": 3016}
+PRICE_ACTIONS = sorted(r["n"] * 10 + k for r in RULES for k, a in enumerate(r["acts"], start=1) if a["var"] in PRICE_VARIABLES)
+PRICE_VALUES = sorted(r["n"] * 100 + 50 + k for r in RULES for k, a in enumerate(r["acts"], start=1) if a["var"] in PRICE_VARIABLES)
 _EXISTING = {  # names and descriptions of the rules other modules load, for the catalogue's text
     1: "Lembrete de pagamento", 2: "Suspensão do serviço", 3: "Rescisão e abate ao ativo",
     4: "Pontos por fatura paga", 5: "Pontos a dobrar no mês de aniversário", 6: "Pontos por carregamento", 7: "Bónus de adesão",
@@ -449,7 +502,7 @@ def rule_id(r: dict) -> str:
 
 def _rows():
     """Flatten the catalogue into rows for the VALUES sources."""
-    var_k = {code: k for k, code in enumerate(list(VARIABLES) + list(TIME_PERIODS), start=1)}
+    var_k = {code: k for k, code in enumerate(list(VARIABLES) + list(TIME_PERIODS) + list(CAMPAIGN_VARIABLES), start=1)}
     rules, conds, acts, stmts = [], [], [], []
     for r in RULES:
         name = r.get("name") or _EXISTING[r["n"]]
@@ -463,7 +516,13 @@ def _rows():
             acts.append((r["n"], k, r["n"] * 10 + k, a["descr"]))
             stmts.append((r["n"] * 100 + 50 + k, r["n"], "A", r["n"] * 10 + k, var_k[a["var"]], OP[":="], str(a["value"]),
                           a["code"] or "", a["descr"]))
-    variables = [(var_k[c], c, *VARIABLES[c]) for c in VARIABLES]
+    # A text variable's allowed strings: the values its statements use.
+    used: dict[str, list[str]] = {}
+    for r in RULES:
+        for c in r["conds"] + r["acts"]:
+            used.setdefault(c["var"], []).append(str(c["value"]))
+    named = {**VARIABLES, **CAMPAIGN_VARIABLES}
+    variables = [(var_k[c], c, *named[c], "; ".join(dict.fromkeys(used.get(c, [])))) for c in named]
     periods = [(var_k[c], c, *TIME_PERIODS[c]) for c in TIME_PERIODS]
     return rules, conds, acts, stmts, variables, periods
 
@@ -477,7 +536,7 @@ def _sources() -> dict:
         "conds": vals(["RULE_N", "K", "N", "DESCR", "GRP", "NEG"], conds),
         "acts": vals(["RULE_N", "K", "N", "DESCR"], acts),
         "stmts": vals(["N", "RULE_N", "KIND", "PART_N", "VAR_K", "OP_K", "VALUE", "REF_CODE", "DESCR", "UNIT", "REF_BASIS"], stmts),
-        "vars": vals(["K", "CODE", "NAME", "TYPE", "DESCR"], variables),
+        "vars": vals(["K", "CODE", "NAME", "TYPE", "DESCR", "STRINGS"], variables),
         "periods": vals(["K", "CODE", "NAME", "TIME_OF_DAY", "DAYS_OF_WEEK", "PERIOD", "DESCR"], periods),
         "ops": vals(["K", "OP", "NAME"], OPERATORS),
         "events": vals(["K", "NAME", "DESCR", "PERIOD"], EVENTS),
@@ -510,15 +569,19 @@ def specs() -> list:
          "ROOT_ENTITY.DESCRIPTION": "'Um evento dispara a regra; se as condições forem verdadeiras, as ações são executadas'"},
         label="policy rule specification (event-condition-action)"))
     # --- the new rules: customer, contact-centre and labour rules ---------------------------------
-    s.append(Entity(
-        "POLICY_RULE", v["rules"], sid("POL_RULE", "v.N"),
-        {"POLICY_RULE_SPEC_ID": sid("POL_RULE_SPEC", "1"), "POLICY_SET_SPEC_ID": sid("POL_RULE_SPEC", "1"),
-         "HAS_SUB_RULES": "FALSE", "IS_CNF": "TRUE", "IS_MANDATORY_EVALUATION": "TRUE",
-         "USAGE": "CASE v.DOM WHEN 1 THEN 'Faturação' WHEN 2 THEN 'Roaming na UE/EEE' WHEN 5 THEN 'Atendimento ao cliente' "
-                  "ELSE 'Recursos humanos do contact center' END",
-         "KEY_WORDS": "v.BASIS", "ROOT_ENTITY.ID": "v.CODE", "ROOT_ENTITY.NAME": "v.NAME",
-         "ROOT_ENTITY.DESCRIPTION": "v.DESCR || ' (' || v.BASIS || ')'"},
-        where="v.IS_NEW", label="customer, contact-centre and labour rules"))
+    rule_cols = {"POLICY_RULE_SPEC_ID": sid("POL_RULE_SPEC", "1"), "POLICY_SET_SPEC_ID": sid("POL_RULE_SPEC", "1"),
+                 "HAS_SUB_RULES": "FALSE", "IS_CNF": "TRUE", "IS_MANDATORY_EVALUATION": "TRUE",
+                 "USAGE": "CASE v.DOM WHEN 1 THEN 'Faturação' WHEN 2 THEN 'Roaming na UE/EEE' WHEN 5 THEN 'Atendimento ao cliente' "
+                          "WHEN 7 THEN 'Campanhas de marketing' ELSE 'Recursos humanos do contact center' END",
+                 "KEY_WORDS": "v.BASIS", "ROOT_ENTITY.ID": "v.CODE", "ROOT_ENTITY.NAME": "v.NAME",
+                 "ROOT_ENTITY.DESCRIPTION": "v.DESCR || ' (' || v.BASIS || ')'"}
+    campaign = "v.CODE IN (" + ", ".join(f"'{c}'" for c in CAMPAIGN_RULES) + ")"
+    s.append(Entity("POLICY_RULE", v["rules"], sid("POL_RULE", "v.N"), rule_cols, where=f"v.IS_NEW AND NOT {campaign}",
+                    label="customer, contact-centre and labour rules"))
+    # The outbound-call window (telesales only with consent) and the target draw, consent and opt-out
+    # rules govern the campaigns' waves (interactions_links.py links each campaign to them).
+    s.append(Entity("MKT_CAMPAIGN_RULE", v["rules"], sid("POL_RULE", "v.N"), rule_cols, where=f"v.IS_NEW AND {campaign}",
+                    label="campaign rules (outbound calls, target draw, consent, opt-outs)"))
     s.append(Link("SPECIFIES_POLIC_RULE", v["rules"], {"POLICY_RULE_BASE_ID": rid, "POLICY_RULE_SPEC_ID": sid("POL_RULE_SPEC", "1")},
                   label="every rule -> the event-condition-action specification"))
 
@@ -539,10 +602,18 @@ def specs() -> list:
         label="when each event is evaluated for the rule"))
 
     # --- variables, time periods, operators -------------------------------------------------------
-    s.append(Entity(
-        "VARIABLE_STANDARD", v["vars"], sid("POL_VARIABLE", "v.K"),
-        {"ALLOWED_VALUE_TYPES": "v.TYPE", "ROOT_ENTITY.ID": "'VAR-' || v.CODE", "ROOT_ENTITY.NAME": "v.NAME", "ROOT_ENTITY.DESCRIPTION": "v.DESCR"},
-        label="policy variables"))
+    var_cols = {"ALLOWED_VALUE_TYPES": "v.TYPE", "ROOT_ENTITY.ID": "'VAR-' || v.CODE", "ROOT_ENTITY.NAME": "v.NAME",
+                "ROOT_ENTITY.DESCRIPTION": "v.DESCR"}
+    s.append(Entity("STRING_VARIABLE", v["vars"], sid("POL_VARIABLE", "v.K"), {**var_cols, "VARIABLE_STRING_LIST": "NULLIF(v.STRINGS, '')"},
+                    where="v.TYPE = 'texto'", label="text policy variables (string variables, with the strings their statements use)"))
+    price_vars = "(" + ", ".join(f"'{c}'" for c in PRICE_VARIABLES) + ")"
+    s.append(Entity("VARIABLE_STANDARD", v["vars"], sid("POL_VARIABLE", "v.K"), var_cols,
+                    where=f"v.TYPE <> 'texto' AND v.CODE NOT IN {price_vars}", label="the other policy variables (numbers, amounts, yes/no)"))
+    s.append(Entity("PROD_OFFER_PRICE_POLICY_VARIABLE", v["vars"], sid("POL_VARIABLE", "v.K"),
+                    {**{c: e for c, e in var_cols.items() if c != "ALLOWED_VALUE_TYPES"},
+                     "PRODUCT_OFFERING_PRICE_ID": "CASE v.CODE " + " ".join(f"WHEN '{c}' THEN {sid('OFFER_PRICE', str(n))}"
+                                                                            for c, n in PRICE_VARIABLES.items()) + " END"},
+                    where=f"v.CODE IN {price_vars}", label="price variables (the offering price each sets)"))
     s.append(Entity(
         "POLICY_CONDITION_TIME_PERIOD", v["periods"], sid("POL_VARIABLE", "v.K"),
         {"TIME_OF_DAY_MASK": "v.TIME_OF_DAY", "DAY_OF_WEEK_MASK": "v.DAYS_OF_WEEK", "TIME_PERIOD": "v.PERIOD", "IS_LOCAL_TIME": "TRUE",
@@ -566,11 +637,14 @@ def specs() -> list:
                      "POLICY_CONDITION_ID": sid("POL_CONDITION", "v.N"), "ROOT_ENTITY.ID": "'CND-' || v.RULE_N || '-' || v.K || '-G'",
                      "ROOT_ENTITY.NAME": "'Grupo ' || v.GRP || IFF(v.NEG, ' (negada)', '')"},
                     label="condition groups (CNF) and negation"))
-    s.append(Entity(
-        "POLICY_ACTION_ATOMIC", v["acts"], sid("POL_ACTION", "v.N"),
-        {"ACTION_SEQUENCE_NUMBER": "v.K", "HAS_EXECUTED": "1", "HAS_SUB_ACTIONS": "FALSE",
-         "ROOT_ENTITY.ID": "'ACT-' || v.RULE_N || '-' || v.K", "ROOT_ENTITY.NAME": "v.DESCR"},
-        label="policy actions"))
+    price_acts = "(" + ", ".join(str(n) for n in PRICE_ACTIONS) + ")"
+    for leaf, where, label in (("POLICY_ACTION_ATOMIC", f"v.N NOT IN {price_acts}", "policy actions"),
+                               ("PROD_OFFER_PRICE_ACTION", f"v.N IN {price_acts}", "policy actions that set a price")):
+        s.append(Entity(
+            leaf, v["acts"], sid("POL_ACTION", "v.N"),
+            {"ACTION_SEQUENCE_NUMBER": "v.K", "HAS_EXECUTED": "1", "HAS_SUB_ACTIONS": "FALSE",
+             "ROOT_ENTITY.ID": "'ACT-' || v.RULE_N || '-' || v.K", "ROOT_ENTITY.NAME": "v.DESCR"},
+            where=where, label=label))
     s.append(Link("POLICY_RULE_TRIGGERS", v["acts"], {"POLICY_ACTION_ID": sid("POL_ACTION", "v.N"), "POLICY_RULE_ID": crid},
                   label="rule -> its actions"))
     s.append(Entity("POLICY_ACTION_RULE_DETAILS", v["acts"], sid("POL_ACTION_DETAIL", "v.N"),
@@ -592,13 +666,22 @@ def specs() -> list:
         label="policy statements (variable operator value)"))
     s.append(Link("USES_VARIABLE", v["stmts"], {"POLICY_VARIABLE_ID": sid("POL_VARIABLE", "v.VAR_K"), "POLICY_STATEMENT_ID": sid("POL_STATEMENT", "v.N")},
                   label="statement -> variable"))
-    s.append(Entity(
-        "POLICY_VALUE", v["stmts"], sid("POL_VALUE", "v.N"),
-        {"KEY_WORDS": "NULLIF(v.REF_CODE, '')", "ROOT_ENTITY.ID": "'VAL-' || v.N", "ROOT_ENTITY.NAME": "LEFT(v.VALUE, 250)",
-         "ROOT_ENTITY.DESCRIPTION": "IFF(v.REF_CODE = '', NULL, 'reference/' || IFF(v.REF_CODE LIKE 'FUP%' OR v.REF_CODE LIKE 'PRT%' "
-                                    "OR v.REF_CODE LIKE 'EXIT%', 'policy_rules.csv', 'care_rules.csv') || ' ' || v.REF_CODE || ' [' || v.UNIT "
-                                    "|| ']: ' || v.REF_BASIS)"},
-        label="policy values (from the reference rules where they come from one)"))
+    # Each value takes the class of its variable: the yes/no variables' values are Boolean values, the
+    # text variables' string values, the prices the price actions set product-offering-price values;
+    # time periods, numbers and amounts stay standard values.
+    val_src = f"{v['stmts']} LEFT JOIN (SELECT K, TYPE FROM {v['vars']}) t ON t.K = v.VAR_K"
+    val_cols = {"KEY_WORDS": "NULLIF(v.REF_CODE, '')", "ROOT_ENTITY.ID": "'VAL-' || v.N", "ROOT_ENTITY.NAME": "LEFT(v.VALUE, 250)",
+                "ROOT_ENTITY.DESCRIPTION": "IFF(v.REF_CODE = '', NULL, 'reference/' || IFF(v.REF_CODE LIKE 'FUP%' OR v.REF_CODE LIKE 'PRT%' "
+                                           "OR v.REF_CODE LIKE 'EXIT%', 'policy_rules.csv', 'care_rules.csv') || ' ' || v.REF_CODE || ' [' || v.UNIT "
+                                           "|| ']: ' || v.REF_BASIS)"}
+    price_vals = "(" + ", ".join(str(n) for n in PRICE_VALUES) + ")"
+    for leaf, typed, where, label in (
+            ("BOOLEAN_VALUE", {"VALUE_BOOLEAN_LIST": "v.VALUE = 'Sim'"}, "t.TYPE = 'booleano'", "policy values of the yes/no variables"),
+            ("STRING_VALUE", {"VALUE_STRING_LIST": "v.VALUE"}, "t.TYPE = 'texto'", "policy values of the text variables"),
+            ("VALUE_STANDARD", {}, f"COALESCE(t.TYPE NOT IN ('booleano', 'texto'), TRUE) AND v.N NOT IN {price_vals}",
+             "the other policy values (numbers, amounts, time periods), from the reference rules where they come from one"),
+            ("PROD_OFFER_PRICE_POLICY_VALUE", {}, f"v.N IN {price_vals}", "the prices the price actions set")):
+        s.append(Entity(leaf, val_src, sid("POL_VALUE", "v.N"), {**val_cols, **typed}, where=where, label=label))
     s.append(Link("USES_VALUE", v["stmts"], {"POLICY_VALUE_ID": sid("POL_VALUE", "v.N"), "POLICY_STATEMENT_ID": sid("POL_STATEMENT", "v.N")},
                   label="statement -> value"))
 

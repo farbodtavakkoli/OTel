@@ -58,10 +58,13 @@ WITH cal AS (
     SELECT ASSOCIATED_TROUBLE_TICKETS_ID AS TICKET_ID, MIN(PROBLEM_ID) AS PROBLEM_ID
     FROM SID_CORE.COMMON.PROBLEM_HAS_ASSOCIATED_TROUBLE_TICKET GROUP BY 1
 ), t AS (
-    -- An event ticket reads 'Reportado pelo cliente: <reason> - <event>, <impact>'.
+    -- An event ticket reads 'Reportado pelo cliente: <reason> - <event>, <impact>'. Customer tickets only: the
+    -- revenue-assurance cases the writeback phase adds to SID (V5) are trouble tickets too, and not care's.
     SELECT t.*, REGEXP_SUBSTR(t.DESCRIPTION, ' - ([^,]+), ', 1, 1, 'e') AS EVENT_LABEL,
            REGEXP_SUBSTR(t.DESCRIPTION, ', ([^,]+)$', 1, 1, 'e') AS IMPACT_LABEL
     FROM SID_ANALYTICS.COMMON.TROUBLE_TICKET t
+    WHERE NOT EXISTS (SELECT 1 FROM SID_ANALYTICS.COMMON.REVENUE_ASSURANCE_TROUBLE_TICKET ra
+                      WHERE ra.REVENUE_ASSURANCE_TROUBLE_TICKET_ID = t.TROUBLE_TICKET_ID)
 )
 SELECT t.TROUBLE_TICKET_ID, t.ID, cu.CUSTOMER_ID, t.TICKET_TYPE, t.NAME, t.SEVERITY,
        t.EVENT_LABEL, IFF(t.EVENT_LABEL IS NULL, NULL, UPPER(LEFT(t.IMPACT_LABEL, 1)) || SUBSTR(t.IMPACT_LABEL, 2)),
@@ -219,13 +222,14 @@ WITH cal AS (
     SELECT MIN(MONTH_START) AS FIRST_MONTH FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH
 ), ev AS (
     -- Fraud cases only: the other security incidents (network, attacks, breaches) carry their
-    -- own category codes on the event and are FCT_SECURITY_INCIDENT's.
+    -- own category codes on the event and are FCT_SECURITY_INCIDENT's. The case's own event, the
+    -- one its category is on, whatever detections V5 adds to an incident.
     SELECT p.SECURITY_INCIDENT_ID, MIN_BY(e.ID, e.SECURITY_EVENT_ID) AS CASE_NUMBER, MIN_BY(e.DESCRIPTION, e.SECURITY_EVENT_ID) AS CODE,
            MIN_BY(e.NAME, e.SECURITY_EVENT_ID) AS EVENT_NAME
     FROM SID_CORE.COMMON.SECURITY_EVENT_IS_PART_OF p
     JOIN SID_ANALYTICS.COMMON.SECURITY_EVENT e ON e.SECURITY_EVENT_ID = p.SECURITY_EVENT_ID
+    WHERE e.DESCRIPTION IN ('SUBSCRIPTION', 'SIM_SWAP', 'IRSF')
     GROUP BY 1
-    HAVING MIN_BY(e.DESCRIPTION, e.SECURITY_EVENT_ID) IN ('SUBSCRIPTION', 'SIM_SWAP', 'IRSF')
 ), party AS (
     SELECT rp.SECURITY_INCIDENT_ID, MIN(c.CUSTOMER_ID) AS CUSTOMER_ID, MAX(rp.ROLE) AS ROLE
     FROM SID_ANALYTICS.ENGAGED_PARTY.SECURITY_INCIDENT_RELATED_PARTY rp

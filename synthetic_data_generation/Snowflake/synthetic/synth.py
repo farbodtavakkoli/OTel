@@ -3,11 +3,12 @@
 
 Usage:
     python3 synthetic/synth.py build                 # render SID load specs to build/synth/*.sql
-    python3 synthetic/synth.py run --connection <name> --scale 0.01 [--phases ...]
+    python3 synthetic/synth.py run --connection <name> --scale 1 [--phases ...]
     python3 synthetic/synth.py run ... --dry-run     # parse and count statements only
 
-Phases (in order): setup, reference, world, sid, quality, validate, governance, semantic, reconcile.
-`--scale 1` is the full 2M-customer SnowTelco; `--scale 0.01` a 20k-customer pilot.
+Phases (in order): setup, reference, world, sid, quality, validate, governance, semantic, writeback, reconcile.
+`--scale` is required: `--scale 1` is the full 2M-customer SnowTelco, `--scale 0.01` a 20k-customer
+pilot (a run once took the old default of 0.01 and rebuilt the world at 1%).
 Every value is derived from IDs and the seed, so a run with the same scale and
 seed reproduces the same data. `sid` first removes earlier synthetic rows (by
 _SOURCE_SYSTEM) from every SID table it writes to. `quality` applies the documented
@@ -16,8 +17,10 @@ SID_RAW.SYNTH.KNOWN_DEFECT; it can run again on the same load, undoing its last 
 `governance` (deploy.py's phase) tags SID's personal data, adds the data metric functions and
 classifies the tables that hold data, and creates the tag the semantic layer's tables carry, so it
 comes before `semantic`; masking stays off, since the policies are not set on the tag.
-`semantic` rebuilds the SID semantic layer (deploy.py's phase) from the new load and
-`reconcile` rebuilds the realism scorecard and checks the semantic views against it.
+`semantic` rebuilds the SID semantic layer (deploy.py's phase) from the new load, `writeback`
+writes what it finds back into SID (the revenue-assurance findings and the anomaly radar's flags,
+never the answer key) and checks its own keys, and `reconcile` rebuilds the realism scorecard and
+checks the semantic views against it.
 """
 from __future__ import annotations
 
@@ -53,11 +56,12 @@ def phases() -> list[Phase]:
         Phase("setup", ["synthetic/sql/00_setup.sql"], False, None),
         Phase("reference", ["synthetic/sql/01_reference.sql"], False, deploy.ADMIN_ROLE, **gen),
         Phase("world", ["synthetic/sql/02_world_*.sql"], False, deploy.ADMIN_ROLE, **gen),
-        Phase("sid", ["build/synth/[123]*_sid_*.sql"], False, deploy.ADMIN_ROLE, **gen),
+        Phase("sid", ["build/synth/[1-5]*_sid_*.sql"], False, deploy.ADMIN_ROLE, **gen),
         Phase("quality", ["build/synth/30_data_quality.sql"], False, deploy.ADMIN_ROLE, **gen),
         Phase("validate", ["build/synth/90_validate.sql"], False, deploy.ADMIN_ROLE, **gen),
         next(p for p in deploy.PHASES if p.name == "governance"),
         next(p for p in deploy.PHASES if p.name == "semantic"),
+        Phase("writeback", ["build/synth/95_sid_writeback.sql"], False, deploy.ADMIN_ROLE, **gen),
         Phase("reconcile", ["synthetic/sql/92_realism_scorecard.sql", "synthetic/sql/93_semantic_reconciliation.sql"],
               False, deploy.ADMIN_ROLE, **gen),
     ]
@@ -97,7 +101,7 @@ def run(args) -> int:
     unknown = set(wanted) - {p.name for p in phases()}
     if unknown:
         raise SystemExit(f"unknown phases {sorted(unknown)}")
-    if any(p.name in ("sid", "validate") for p in selected) and not glob.glob(os.path.join(BUILD, "*.sql")):
+    if any(p.name in ("sid", "validate", "writeback") for p in selected) and not glob.glob(os.path.join(BUILD, "*.sql")):
         raise SystemExit("run `synthetic/synth.py build` first")
 
     deployer = None
@@ -136,7 +140,7 @@ def main() -> int:
     sub.add_parser("build")
     r = sub.add_parser("run")
     r.add_argument("--connection", default=os.environ.get("SNOWFLAKE_DEFAULT_CONNECTION_NAME", "default"))
-    r.add_argument("--scale", type=float, default=0.01)
+    r.add_argument("--scale", type=float, required=True, help="1 for the full SnowTelco, 0.01 for a pilot")
     r.add_argument("--phases", default="all")
     r.add_argument("--batch")
     r.add_argument("--workers", type=int, default=4)

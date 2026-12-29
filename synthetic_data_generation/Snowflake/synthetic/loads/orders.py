@@ -10,6 +10,7 @@ from sidload import Entity, Link
 
 from . import sales  # noqa: F401  (registers LEAD, which orders refer to)
 from .catalog import CHANNELS, vals
+from .catalog_links import DSL_COMPONENT, MEO_PURCHASE_OFFERING, MEO_PURCHASE_SPEC, MIGRATION_SOURCES, commitment_clause, sales_spec
 from .ids import W, q, register, sid
 
 register("orders", {"ORDER_REL": 243})
@@ -99,6 +100,10 @@ LEFT JOIN {W}.W_LINE ol ON ol.LINE_N = k.OLD_LINE_N;
 
 OFFER_ACTIONS = f"""{W}.L_OFFER o JOIN {vals(["K", "NAME"], ACTIONS)}
   ON v.K IN (1, 3) OR (v.K = 2 AND o.OFFER_TYPE <> 'ADDON') OR (v.K = 4 AND o.IS_BUNDLE)"""
+# The 'Alterar' action of an offering customers moved from is a migration (its destinations in
+# catalog_links.py); data release V5.
+IS_MIGRATION = f"(v.K = 2 AND o.OFFER_CODE IN (SELECT FROM_CODE FROM {MIGRATION_SOURCES}))"
+DSL_COMP_N = f"(SELECT COMP_N FROM {W}.L_COMPONENT_N WHERE COMPONENT = {q(DSL_COMPONENT)})"
 # A component can be ordered from the launch of the first offer that includes it.
 COMPONENT_ACTIONS = f"""{W}.L_COMPONENT_N c CROSS JOIN {vals(["K", "NAME"], ACTIONS)}
 LEFT JOIN (SELECT f.VALUE::VARCHAR AS COMPONENT, MIN(o.LAUNCH_DATE) AS FIRST_LAUNCH
@@ -151,12 +156,16 @@ def specs() -> list:
     s.append(Link("PRODUCT_ACTION_TYPE", vals(["K", "NAME"], ACTIONS),
                   {"PRODUCT_ACTION_TYPE_ID": sid("PRODUCT_ACTION_TYPE", "v.K"), "NAME": "v.NAME"},
                   label="product action types"))
+    offer_actions = {"PRODUCT_OFFERING_ID": sid("OFFER_SPEC", "o.OFFER_N"), "PRODUCT_ACTION_TYPE_ID": sid("PRODUCT_ACTION_TYPE", "v.K"),
+                     "VALID_FOR_START_DATE_TIME": "o.LAUNCH_DATE::TIMESTAMP_NTZ", "VALID_FOR_END_DATE_TIME": "o.WITHDRAW_DATE::TIMESTAMP_NTZ"}
     s.append(Link(
-        "ALLOWED_PRODUCT_ACTION", OFFER_ACTIONS,
-        {"ALLOWED_PRODUCT_ACTION_ID": offer_action("o.OFFER_N", "v.K"),
-         "PRODUCT_OFFERING_ID": sid("OFFER_SPEC", "o.OFFER_N"), "PRODUCT_ACTION_TYPE_ID": sid("PRODUCT_ACTION_TYPE", "v.K"),
-         "VALID_FOR_START_DATE_TIME": "o.LAUNCH_DATE::TIMESTAMP_NTZ", "VALID_FOR_END_DATE_TIME": "o.WITHDRAW_DATE::TIMESTAMP_NTZ"},
+        "ALLOWED_PRODUCT_ACTION", OFFER_ACTIONS, dict(offer_actions, ALLOWED_PRODUCT_ACTION_ID=offer_action("o.OFFER_N", "v.K")),
+        where=f"NOT {IS_MIGRATION}",
         label="allowed actions per offering (add-on packs cannot be modified; bundles can stay unchanged)"))
+    s.append(Entity(
+        "PRODUCT_OFFERING_SPECIFICATION_MIGRATION", OFFER_ACTIONS, offer_action("o.OFFER_N", "v.K"),
+        dict(offer_actions, **{"PRODUCT_OFFERING_SPECIFICATION_MIGRATION.PRODUCT_OFFERING_SPECIFICATION_ID": sid("OFFER_SPEC", "o.OFFER_N")}),
+        where=IS_MIGRATION, label="migrations: the change action of the offerings customers moved from"))
     s.append(Link(
         "ALLOWED_PRODUCT_ACTION", COMPONENT_ACTIONS,
         {"ALLOWED_PRODUCT_ACTION_ID": component_action("c.COMP_N", "v.K"),
@@ -214,14 +223,22 @@ def specs() -> list:
     s.append(Link("CUSTOMER_PRODUCT_OFFERING_ORDER_ITEM_DELIVERED_TO", OFFER_ITEMS,
                   {"CUSTOMER_PRODUCT_OFFERING_ORDER_ITEM_ID": sid("OFFER_ORDER_ITEM", "i.OFFER_ITEM_N"), "PLACE_ID": sid("ADDRESS", "i.CUST_N")},
                   where="i.ORDER_TYPE IN ('ADESAO', 'ADICAO')", label="new services -> installation / delivery address"))
+    # Each line is sold under SnowTelco's sales specification of its component (catalog_links.py);
+    # an order that signs a contract with a minimum term commits every line to its clause (W5's
+    # interactions_links.py: one commitment clause per contract, n = the contract's local number).
     s.append(Entity(
-        "CUSTOMER_PRODUCT_ORDER_ITEM", ITEMS, sid("ORDER_ITEM", "i.ORDER_ITEM_N"),
+        "CUSTOMER_PRODUCT_ORDER_ITEM", f"{ITEMS} JOIN {W}.L_ORDERS_ORDER o ON o.ORDER_N = i.ORDER_N", sid("ORDER_ITEM", "i.ORDER_ITEM_N"),
         {"CUSTOMER_PRODUCT_OFFERING_ORDER_ITEM_ID": sid("OFFER_ORDER_ITEM", "i.OFFER_ITEM_N"),
          "PRODUCT2_ID": sid("PRODUCT", "i.LINE_SEQ"), "PRODUCT_ID": sid("PRODUCT", "i.LINE_SEQ"),
          "PRODUCT_SPECIFICATION2_ID": sid("PRODUCT_SPEC", "i.COMP_N"), "PRODUCT_SPECIFICATION_ID": sid("PRODUCT_SPEC", "i.COMP_N"),
          "PRODUCT_OFFERING2_ID": sid("OFFER_SPEC", "i.ITEM_OFFERING_N"),
          "ALLOWED_PRODUCT_ACTION2_ID": component_action("i.COMP_N", "i.ACTION_K"),
          "ALLOWED_PRODUCT_ACTION_ID": component_action("i.COMP_N", "i.ACTION_K"),
+         "SALES_PRODUCT_SPECIFICATION_ID": sales_spec(13, "i.COMP_N"),
+         # an ADSL line is provided, and ceased, on the access SnowTelco buys from MEO (02_world_99e)
+         "PURCHASE_PRODUCT_SPECIFICATION_ID": f"IFF(i.COMP_N = {DSL_COMP_N}, {MEO_PURCHASE_SPEC}, NULL)",
+         "PURCHASE_PRODUCT_OFFERING_ID": f"IFF(i.COMP_N = {DSL_COMP_N}, {MEO_PURCHASE_OFFERING}, NULL)",
+         "COMMITMENT_TERM_OR_CONDITION2_ID": f"IFF(o.HAS_AGREEMENT, {commitment_clause('o.SUB_N')}, NULL)",
          "STATUS": ITEM_STATUS},
         label="product order items (one per line)"))
 

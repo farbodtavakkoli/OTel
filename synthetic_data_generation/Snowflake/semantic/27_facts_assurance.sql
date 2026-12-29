@@ -72,7 +72,7 @@ CREATE OR REPLACE TABLE SID_ANALYTICS.SEMANTIC.FCT_SLA_MONTH (
     MTTR_HOURS               NUMBER(7,2)  COMMENT 'Mean time to restore those incidents (h, SLA-MTTR); NULL in a month without one',
     MAX_RESTORE_HOURS        NUMBER(7,2)  COMMENT 'Longest restore of the month (h, SLA-REP-MAX)',
     MOBILE_AVAILABILITY_PCT  NUMBER(7,3)  COMMENT 'Availability of the radio site serving most of the customer''s mobile lines (SLA-DISP-MOVEL)',
-    CREDIT_PCT               NUMBER(5,0)  COMMENT 'Credit the month earns, % of the monthly fee (SLA-CREDITO; at most 30)',
+    CREDIT_PCT               NUMBER(5,0)  COMMENT 'Credit the month earns, % of the monthly fee (SLA-CREDITO): at most 30 on the tier''s terms, up to the SLA''s own cap on negotiated ones',
     IS_COMPLETE_MONTH        BOOLEAN      NOT NULL COMMENT 'FALSE for the current, partial month: its values are provisional and no breach is judged',
     IS_AVAILABILITY_BREACH   BOOLEAN      COMMENT 'Availability under the objective; NULL in the partial month',
     IS_RESTORE_BREACH        BOOLEAN      COMMENT 'A restore longer than the objective; NULL in the partial month',

@@ -340,10 +340,10 @@ WITH a AS (
     ('MAIN_OFFERING_CODE', 'Stands for the kind of customer and whether the plan has a minimum term: the base rate, ×0.25 inside a term and ×1.40 after one'),
     ('MAIN_OFFER_TYPE', 'Stands for the kind of customer (the base rate: bundles 0.70%, mobile 1.00%, prepaid 1.10% a month)'),
     ('IN_COMMITMENT', 'Inside a minimum term ×0.25'),
-    ('MONTHS_TO_COMMITMENT_END', 'Inside a minimum term ×0.25; after one ends, ×1.40 (65% renew for another 24 months)'),
+    ('MONTHS_TO_COMMITMENT_END', 'Inside a minimum term ×0.25; after one ends, ×1.40. A term renews for another 24 months only by a signed contract, each a contract in SID: an accepted retention offer (36% of residential bundle, sole-trader and SME term ends) or, for large companies and public bodies, the renewal their account manager negotiates (every term end of a customer who stays, 99.7% of them); 36% of all term ends renew'),
     ('MAIN_MINIMUM_TERM_MONTHS', 'A plan with a minimum term: ×0.25 inside it, ×1.40 once it ended'),
-    ('BRAND', 'Floco, the digital-only brand, ×1.60'),
-    ('MONTH_OF_YEAR', 'February and March (the yearly price updates) ×1.35; competitors'' campaigns ×1.10 in September, ×1.05 in October, ×1.15 in November and December'),
+    ('BRAND', 'A month on a Floco plan, the digital-only brand, ×1.60 (a move to Floco also ends the minimum term)'),
+    ('MONTH_OF_YEAR', 'February and March ×1.35 for a customer sent the yearly price-update letter; competitors'' campaigns ×1.10 in September, ×1.05 in October, ×1.15 in November and December'),
     ('CREDIT_SCORE', 'Terminations for non-payment: 0.05% a month, five times that below a credit score of 500'),
     ('LATE_BILLS_6M', 'Stands for payment behaviour, which raises the risk of a termination for non-payment'),
     ('UNPAID_PAST_DUE', 'Terminations for non-payment: a customer who stops paying is suspended about two months after the first unpaid bill falls due, which counts as leaving'),
@@ -391,7 +391,7 @@ WITH f AS (
     SELECT * FROM VALUES
     -- Inside a term against after it: 0.25 over 1.40.
     (1, 'Em fidelização', 'Inside a minimum term', 'Its term ended', 'The same offering', 0.1786,
-     'SID records a minimum term''s end but not the silent renewal: two thirds of the customers whose term ended in SID were renewed for another 24 months in the generator, so their churn is mostly that of customers in a term'),
+     'SID records each renewal of a minimum term as a contract of its own, so a customer in commitment in SID is one the generator had in a term; what is left is the mix of hidden traits, such as price sensitivity, in each group'),
     (2, 'Marca Floco', 'Floco', 'SnowTelco', 'The same segment, commitment state and kind of plan', 1.60,
      'Floco''s customers are also more price-sensitive (0.69 against 0.44), a trait the generator multiplies in and SID does not hold'),
     -- The base rates: prepaid 1.10% and mobile postpaid 1.00% a month, over fixed bundles' 0.70%.

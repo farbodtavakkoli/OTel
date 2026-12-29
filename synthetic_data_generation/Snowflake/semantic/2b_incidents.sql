@@ -8,10 +8,11 @@
 -- The customers behind a fibre cut are traced on the plant: the termination boxes of its
 -- distribution cables and of the street cabinets its feeder cables feed, then the routers
 -- on those boxes when the cable was cut (RESOURCE_RELATIONSHIP 'Ligado à caixa de
--- terminação', valid at that moment). SID links no mobile line to a site, so a radio
--- outage counts the lines SID records the site serving (ACCESSES_AFFECTED), and its
--- customers are those who reported it (a trouble ticket) or were credited for it. MEO's
--- copper is the same.
+-- terminação', valid at that moment). Since data release V5, SID also records the services
+-- each problem hit (SERVICE_PROBLEM_HAS_AFFECTED_SERVICES): a radio site's mobile lines with
+-- service while it was down, which it counts as ACCESSES_AFFECTED, and a fixed cut's accesses
+-- with their TV and phone; their customers are behind the problem too, whether or not they
+-- reported it or were credited. MEO's copper is the same.
 -- A contact counts for a problem through its trouble ticket (FCT_CARE_CONTACT.TICKET_NUMBER).
 -- CONTACTS_AFTER_15_MIN are the contacts that came 15 minutes or more after the problem was
 -- raised: the ones a notice sent within 15 minutes of detection would have reached first.
@@ -19,13 +20,14 @@
 
 -- -----------------------------------------------------------------------------
 -- FCT_INCIDENT_CUSTOMER: one row per service problem and customer behind it: traced on the
--- fibre plant, or known because they reported the problem or were credited for it.
+-- fibre plant, known because they reported the problem or were credited for it, or a
+-- customer of a service SID records the problem hitting.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE TABLE SID_ANALYTICS.SEMANTIC.FCT_INCIDENT_CUSTOMER (
     PROBLEM_ID               NUMBER(38,0)  NOT NULL COMMENT 'Service problem (FCT_INCIDENT, FCT_NETWORK_PROBLEM)',
     CUSTOMER_ID              NUMBER(38,0)  NOT NULL COMMENT 'Customer behind it',
     NETWORK                  VARCHAR       NOT NULL COMMENT 'Network of the problem: Rede rádio, Fibra or Cobre',
-    IMPACT_BASIS             VARCHAR       NOT NULL COMMENT 'How the customer is known: Rastreado na rede de fibra (behind a cut cable on the plant), Reportou (opened a trouble ticket) or Creditado (credited for the outage only)',
+    IMPACT_BASIS             VARCHAR       NOT NULL COMMENT 'How the customer is known: Rastreado na rede de fibra (behind a cut cable on the plant), Reportou (opened a trouble ticket), Creditado (credited for the outage) or Serviço afetado (only because SID records the problem hitting their service)',
     IS_TRACED                BOOLEAN       NOT NULL COMMENT 'TRUE when found behind a cut cable on the fibre plant',
     ACCESSES                 NUMBER(6,0)   COMMENT 'Fibre accesses of the customer behind the cut (traced customers)',
     IS_BUSINESS              BOOLEAN       NOT NULL COMMENT 'TRUE for a business customer',
@@ -73,10 +75,19 @@ WITH box_down AS (
     FROM SID_ANALYTICS.SEMANTIC.FCT_SERVICE_CREDIT
     WHERE CREDIT_KIND = 'Indisponibilidade' AND PROBLEM_ID IS NOT NULL AND CUSTOMER_ID IS NOT NULL
     GROUP BY 1, 2
+), served AS (
+    -- The customers of the services SID records each problem hitting (data release V5 on).
+    SELECT a.PROBLEM_ID, ap.CUSTOMER_ID
+    FROM SID_CORE.SERVICE.SERVICE_PROBLEM_HAS_AFFECTED_SERVICES a
+    JOIN SID_CORE.SERVICE.PRODUCT_REALIZED_AS_CF_SERVICE pc ON pc.CUSTOMER_FACING_SERVICE_ID = a.AFFECTED_SERVICES_ID
+    JOIN SID_ANALYTICS.PRODUCT.ATOMIC_PRODUCT ap ON ap.ATOMIC_PRODUCT_ID = pc.PRODUCT_ID
+    WHERE ap.CUSTOMER_ID IS NOT NULL
+    GROUP BY 1, 2
 ), k AS (
     SELECT PROBLEM_ID, CUSTOMER_ID FROM traced
     UNION SELECT PROBLEM_ID, CUSTOMER_ID FROM reported
     UNION SELECT PROBLEM_ID, CUSTOMER_ID FROM credited
+    UNION SELECT PROBLEM_ID, CUSTOMER_ID FROM served
 ), sla AS (
     SELECT CUSTOMER_ID, START_DATE, END_DATE FROM SID_ANALYTICS.SEMANTIC.DIM_SLA
 ), x AS (
@@ -86,7 +97,8 @@ WITH box_down AS (
     LEFT JOIN reported r ON r.PROBLEM_ID = k.PROBLEM_ID AND r.CUSTOMER_ID = k.CUSTOMER_ID
 )
 SELECT x.PROBLEM_ID, x.CUSTOMER_ID, x.NETWORK,
-       CASE WHEN tr.CUSTOMER_ID IS NOT NULL THEN 'Rastreado na rede de fibra' WHEN r.CUSTOMER_ID IS NOT NULL THEN 'Reportou' ELSE 'Creditado' END,
+       CASE WHEN tr.CUSTOMER_ID IS NOT NULL THEN 'Rastreado na rede de fibra' WHEN r.CUSTOMER_ID IS NOT NULL THEN 'Reportou'
+            WHEN cr.CUSTOMER_ID IS NOT NULL THEN 'Creditado' ELSE 'Serviço afetado' END,
        tr.CUSTOMER_ID IS NOT NULL, tr.ACCESSES, COALESCE(dc.IS_BUSINESS, FALSE),
        EXISTS (SELECT 1 FROM sla s WHERE s.CUSTOMER_ID = x.CUSTOMER_ID AND s.START_DATE <= x.RAISED_DATE AND (s.END_DATE IS NULL OR s.END_DATE >= x.RAISED_DATE)),
        r.CUSTOMER_ID IS NOT NULL, COALESCE(r.TICKETS, 0), COALESCE(r.CONTACTS, 0), r.FIRST_CONTACT_TS, x.MINUTES,
@@ -132,7 +144,7 @@ CREATE OR REPLACE TABLE SID_ANALYTICS.SEMANTIC.FCT_INCIDENT (
     FEEDER_CABLES_CUT         NUMBER(6,0)   NOT NULL COMMENT 'Of them, feeder cables (each takes a whole street cabinet down)',
     BOXES_DOWN                NUMBER(9,0)   NOT NULL COMMENT 'Termination boxes behind the cut cables',
     REPAIR_WORK_ORDERS        NUMBER(6,0)   NOT NULL COMMENT 'Cable repair work orders',
-    ACCESSES_AFFECTED         NUMBER(9,0)   COMMENT 'As SID records it: fixed accesses cut, or the mobile lines the site serves',
+    ACCESSES_AFFECTED         NUMBER(9,0)   COMMENT 'As SID records it: fixed accesses cut, or the mobile lines homed on the site with service while it was down',
     CUSTOMERS_TRACED          NUMBER(9,0)   COMMENT 'Fibre: customers behind the cut on the plant; NULL for radio sites and copper, which SID does not trace',
     BUSINESS_CUSTOMERS_TRACED NUMBER(9,0)   COMMENT 'Of them, business customers',
     SLA_CUSTOMERS_TRACED      NUMBER(9,0)   COMMENT 'Of them, customers with a business SLA in force',

@@ -7,7 +7,8 @@
 -- quarter's days it was congested. A value-based plan of the same size upgrades the top sites
 -- of that rank among those congested on 5 or more days, so some sites the rule picks wait and
 -- some it leaves are brought forward.
--- SID links no mobile line to a site, so "around the site" is its H3 hexagon at resolution 7
+-- SID records the mobile lines each outage of a site took down, not every line the site serves
+-- (data release V5), so "around the site" is its H3 hexagon at resolution 7
 -- (about 5 km2): the customers whose address is in it, and their bills and top-ups, shared
 -- equally between the hexagon's radio sites. It is a proxy for the customers a site serves, and
 -- the revenue at risk a ranking weight, not revenue lost. One row per complete quarter and site.

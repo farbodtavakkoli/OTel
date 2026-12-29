@@ -89,8 +89,9 @@ QUALIFY ROW_NUMBER() OVER (PARTITION BY o.CUST_N ORDER BY o.ORDER_DATE, o.ORDER_
 --   NOVO_CLIENTE lost: 2-4 per won corporate or public deal (3 on average) and 1-2 per
 --     won SOHO/SME deal (1.5): win rates 25% and 40% (est.), with prospects of the same
 --     region and similar size.
---   RENOVACAO: corporate and public contracts at each 2-year anniversary in the window;
---     lost when the customer leaves within 6 months (to its port-out operator).
+--   RENOVACAO: corporate and public contracts at each renewal of their minimum term in the
+--     window (W_CONTRACT_TERM); lost when the customer leaves within 6 months (to its port-out
+--     operator).
 --   RETENCAO: lost deals for corporate and public customers that left at another time.
 --   EXPANSAO: more lines for an existing corporate or public customer (grouped by quarter).
 -- Sales cycles (est.): SOHO/SME 1-8 weeks; corporate 1-6 months; public bodies by the
@@ -142,12 +143,15 @@ WITH won AS (
   WHERE c.CUST_TYPE IN ('CORP', 'PUB') AND cl.CHURN_REASON IN ('Mudança de operador', 'Aumento de preço', 'Qualidade de serviço')
     AND cl.CHURN_DATE BETWEEN (SELECT START_DATE FROM W_PARAM) AND (SELECT END_DATE FROM W_PARAM)
 ), anniv AS (
-  SELECT c.CUST_N, c.CUST_TYPE, c.DICOFRE, DATEADD(month, 24 * k.INDEX, c.ACQ_DATE) AS ANNIV, cl.CHURN_DATE
-  FROM W_CUSTOMER c JOIN W_CUST_LIFE cl ON cl.CUST_N = c.CUST_N,
-       TABLE(FLATTEN(ARRAY_GENERATE_RANGE(1, 30))) k
+  -- Each renewal of the main contract's minimum term in the window (W_CONTRACT_TERM, block 1 on)
+  -- while the customer is still with us.
+  SELECT c.CUST_N, c.CUST_TYPE, c.DICOFRE, t.TERM_START AS ANNIV, cl.CHURN_DATE
+  FROM W_CUSTOMER c
+  JOIN W_CUST_LIFE cl ON cl.CUST_N = c.CUST_N
+  JOIN W_CONTRACT_TERM t ON t.CUST_N = c.CUST_N AND t.TERM_K >= 1
   WHERE c.CUST_TYPE IN ('CORP', 'PUB')
-    AND DATEADD(month, 24 * k.INDEX, c.ACQ_DATE) BETWEEN (SELECT START_DATE FROM W_PARAM) AND (SELECT END_DATE FROM W_PARAM)
-    AND DATEADD(month, 24 * k.INDEX, c.ACQ_DATE) < COALESCE(cl.CHURN_DATE, '9999-12-31')
+    AND t.TERM_START BETWEEN (SELECT START_DATE FROM W_PARAM) AND (SELECT END_DATE FROM W_PARAM)
+    AND t.TERM_START < COALESCE(cl.CHURN_DATE, '9999-12-31')
 ), renew AS (
   -- A contract that ends within 6 months of its anniversary was lost at that renewal.
   SELECT a.*, ch.CUST_N IS NOT NULL AND a.CHURN_DATE <= DATEADD(day, 180, a.ANNIV) AS IS_LOST

@@ -238,21 +238,52 @@ WHERE t.IMPACT_KIND = 'FIXED' AND t.RESOLVED_TS IS NOT NULL
   AND DATEADD(day, 1, t.RESOLVED_TS::DATE) <= LEAST(COALESCE(cl.CHURN_DATE, '9999-12-31'), (SELECT END_DATE FROM W_PARAM))
   AND SYN_U(t.TICKET_N, 'needvisit') < 0.35;
 
+-- Field contractors (fictional) carry out the visits, each in a group of districts
+-- (02_world_86 dispatches them). Each has its own share of first visits that fail through its
+-- own fault, the technician arriving without the material or equipment the job needs (est.:
+-- 1.0-3.5%, about 2% across all visits; the cheaper contractors fail more often), and its own
+-- prices per completed install and repair and per visit that fails for another reason
+-- (deslocação, est.); a visit that fails through its own fault is not paid. SnowTelco pays
+-- them monthly (02_world_89).
+CREATE OR REPLACE TABLE W_CONTRACTOR AS
+SELECT column1 AS CONTRACTOR_N, column2 AS NAME, column3 AS DISTRICTS, column4 AS NIPC_BASE,
+       column5::FLOAT AS OWN_FAIL_PCT, column6::FLOAT AS INSTALL_EUR, column7::FLOAT AS REPAIR_EUR, column8::FLOAT AS CALLOUT_EUR
+FROM VALUES
+  (1, 'Fibranorte - Instalações Técnicas, Lda.', 'Viana do Castelo|Braga|Porto', '51420331', 1.4, 58.00, 36.00, 15.00),
+  (2, 'TecnoDouro Telecomunicações, Lda.', 'Vila Real|Bragança|Viseu', '51473812', 3.1, 52.00, 33.00, 13.00),
+  (3, 'Centro Redes - Serviços de Telecomunicações, S.A.', 'Aveiro|Coimbra|Leiria', '50991245', 2.2, 55.00, 34.50, 14.00),
+  (4, 'Beira Fibra, Unipessoal Lda.', 'Guarda|Castelo Branco', '51539077', 1.0, 60.00, 37.00, 15.50),
+  (5, 'Lisboa Conecta - Instalações, S.A.', 'Lisboa|Setúbal', '51012368', 2.4, 49.00, 31.00, 12.00),
+  (6, 'Ribatejo Telecom Serviços, Lda.', 'Santarém|Portalegre', '51366549', 1.8, 54.00, 34.00, 13.50),
+  (7, 'Sul Redes Técnicas, Lda.', 'Évora|Beja|Faro', '51288430', 3.5, 47.00, 30.00, 12.00),
+  (8, 'Atlântico Telecom Ilhas, Lda.', 'Região Autónoma da Madeira|Região Autónoma dos Açores', '51190782', 1.6, 62.00, 39.00, 16.00);
+
+CREATE OR REPLACE TABLE W_CONTRACTOR_DISTRICT AS
+SELECT c.CONTRACTOR_N, d.VALUE::VARCHAR AS DISTRICT
+FROM W_CONTRACTOR c, TABLE(FLATTEN(SPLIT(c.DISTRICTS, '|'))) d;
+
 CREATE OR REPLACE TABLE W_WORK_ORDER AS
 WITH w AS (
   SELECT ROW_NUMBER() OVER (ORDER BY s.CUST_N, s.TARGET_DATE, s.WORK_TYPE, COALESCE(s.ORDER_N, s.TICKET_N)) AS WORK_ORDER_N, s.*
   FROM W_WORK_SOURCE s
 )
-SELECT w.*,
-       -- A first visit fails in ~13% of cases (55% customer away, 30% missing infrastructure
-       -- that needs civil works, 15% no access to the building's telecom box), when there is
-       -- time for a second visit before the target date.
-       SYN_U(w.WORK_ORDER_N, 'fail') < 0.14 AND DATEDIFF(day, w.REQUESTED_ON, w.TARGET_DATE) >= 3 AS FIRST_FAILS,
+SELECT w.*, cd.CONTRACTOR_N,
+       -- A first visit fails in ~12% of cases for reasons common to all contractors (55% customer
+       -- away, 30% missing infrastructure that needs civil works, 15% no access to the building's
+       -- telecom box), and in the contractor's own share for want of material, when there is time
+       -- for a second visit before the target date.
+       DATEDIFF(day, w.REQUESTED_ON, w.TARGET_DATE) >= 3
+         AND (SYN_U(w.WORK_ORDER_N, 'fail') < 0.12 OR SYN_U(w.WORK_ORDER_N, 'failown') < k.OWN_FAIL_PCT / 100) AS FIRST_FAILS,
        CASE WHEN NOT FIRST_FAILS THEN NULL
+            WHEN SYN_U(w.WORK_ORDER_N, 'fail') >= 0.12 THEN 'Técnico sem material ou equipamento'
             WHEN SYN_U(w.WORK_ORDER_N, 'failwhy') < 0.55 THEN 'Cliente ausente'
             WHEN SYN_U(w.WORK_ORDER_N, 'failwhy') < 0.85 THEN 'Infraestrutura em falta (necessita obra)'
             ELSE 'Sem acesso ao PT do edifício' END::VARCHAR AS FAIL_REASON
-FROM w;
+FROM w
+JOIN W_CUSTOMER c ON c.CUST_N = w.CUST_N
+JOIN W_MUNI m ON m.DICOFRE = c.DICOFRE
+JOIN W_CONTRACTOR_DISTRICT cd ON cd.DISTRICT = m.DISTRICT
+JOIN W_CONTRACTOR k ON k.CONTRACTOR_N = cd.CONTRACTOR_N;
 
 -- Visits: the first one, plus the rescheduled one after a failure. Slots: 9-11, 11-13,
 -- 14-16, 16-18 on weekdays and 9-11, 11-13 on Saturdays; none on Sundays or national holidays.

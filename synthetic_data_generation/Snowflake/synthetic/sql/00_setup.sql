@@ -1,9 +1,9 @@
 -- =============================================================================
 -- SnowTelco synthetic data: generation infrastructure
 --   SID_GEN_WH   X-Large warehouse used only for data generation
---   SID_GEN_RM   one-off cap on SID_GEN_WH (never resets): 750 credits, where a full run
---                uses about 25. IF NOT EXISTS keeps an existing monitor's quota on re-runs:
---                raise it with ALTER RESOURCE MONITOR when it runs low.
+--   SID_GEN_RM   one-off cap on SID_GEN_WH (never resets): 850 credits, where data release
+--                V5's full run used about 36. IF NOT EXISTS keeps an existing monitor's quota
+--                on re-runs: raise it with ALTER RESOURCE MONITOR when it runs low.
 --   SID_RAW.SYNTH  generator state: reference data and the hidden "world"
 --                  tables that every SID insert is derived from. Not SID data;
 --                  safe to drop once generation is complete.
@@ -18,7 +18,7 @@ GRANT OWNERSHIP ON WAREHOUSE SID_GEN_WH TO ROLE SID_ADMIN COPY CURRENT GRANTS;
 
 USE ROLE ACCOUNTADMIN;
 CREATE RESOURCE MONITOR IF NOT EXISTS SID_GEN_RM WITH
-  CREDIT_QUOTA = 750
+  CREDIT_QUOTA = 850
   FREQUENCY = NEVER
   START_TIMESTAMP = IMMEDIATELY
   TRIGGERS ON 50 PERCENT DO NOTIFY

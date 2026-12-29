@@ -304,7 +304,7 @@ WITH k AS (
             JOIN SID_CORE.COMMON.BUSINESS_INTERACTION_TYPE t ON t.BUSINESS_INTERACTION_TYPE_ID = n.BUSINESS_INTERACTION_TYPE_ID
             WHERE t.NAME = 'Aviso de trabalhos programados') AS SID_NOTICES,
            (SELECT SUM(CUSTOMERS_NOTIFIED) FROM SID_ANALYTICS.SEMANTIC.FCT_NETWORK_WORK_ORDER) AS NOTICES,
-           (SELECT COUNT(*) FROM SID_ANALYTICS.SERVICE.SERVICE_PROBLEM) AS SID_PROBLEMS,
+           (SELECT COUNT(*) FROM SID_ANALYTICS.SERVICE.SERVICE_PROBLEM WHERE CATEGORY <> 'Incidente maior') AS SID_PROBLEMS,
            (SELECT COUNT(*) FROM SID_ANALYTICS.SEMANTIC.FCT_NETWORK_PROBLEM) AS PROBLEMS,
            (SELECT COUNT(DISTINCT PROBLEM_ID) FROM SID_ANALYTICS.SEMANTIC.FCT_NETWORK_PROBLEM) AS PROBLEMS_DISTINCT,
            (SELECT COUNT(*) FROM SID_ANALYTICS.SEMANTIC.FCT_NETWORK_PROBLEM p LEFT JOIN SID_ANALYTICS.SEMANTIC.DIM_DISTRICT d ON d.DISTRICT = p.DISTRICT
@@ -320,12 +320,15 @@ WITH k AS (
            (SELECT COUNT(DISTINCT CABLE_ID) FROM SID_ANALYTICS.SEMANTIC.FCT_FIBRE_CABLE) AS CABLES_DISTINCT,
            (SELECT COUNT(*) FROM SID_ANALYTICS.SEMANTIC.FCT_FIBRE_CABLE c LEFT JOIN SID_ANALYTICS.SEMANTIC.DIM_DISTRICT d ON d.DISTRICT = c.DISTRICT
             WHERE d.DISTRICT IS NULL OR c.BUILT_DATE IS NULL OR c.FIBRES IS NULL) AS BAD_CABLES,
+           -- Line addresses: the BNGs' CGNAT pool (IPV4-NAT-, shared by port blocks, V5) belongs to no line.
            (SELECT COUNT(*) FROM SID_CORE.RESOURCE.LOGICAL_RESOURCE lr
             JOIN SID_ANALYTICS.RESOURCE.LOGICAL_RESOURCE_SPEC ls ON ls.LOGICAL_RESOURCE_SPEC_ID = lr.LOGICAL_RESOURCE_SPEC_ID AND ls.ID IN ('RS-IPV4-ACESSO', 'RS-IPV6-PD')
             JOIN SID_ANALYTICS.COMMON.ROOT_ENTITY re ON re.ROOT_ENTITY_ID = lr.LOGICAL_RESOURCE_ID
-            WHERE TRY_TO_DATE(REGEXP_SUBSTR(re.DESCRIPTION, '\\| de ([0-9]{4}-[0-9]{2}-[0-9]{2})', 1, 1, 'e', 1)) IS NULL) AS ADDRESSES_UNDATED,
-           (SELECT COUNT_IF(ls.ID = 'RS-IPV4-ACESSO' AND lr.IS_OPERATIONAL) FROM SID_CORE.RESOURCE.LOGICAL_RESOURCE lr
-            JOIN SID_ANALYTICS.RESOURCE.LOGICAL_RESOURCE_SPEC ls ON ls.LOGICAL_RESOURCE_SPEC_ID = lr.LOGICAL_RESOURCE_SPEC_ID) AS SID_V4_IN_USE,
+            WHERE re.ID NOT LIKE 'IPV4-NAT-%'
+              AND TRY_TO_DATE(REGEXP_SUBSTR(re.DESCRIPTION, '\\| de ([0-9]{4}-[0-9]{2}-[0-9]{2})', 1, 1, 'e', 1)) IS NULL) AS ADDRESSES_UNDATED,
+           (SELECT COUNT_IF(ls.ID = 'RS-IPV4-ACESSO' AND lr.IS_OPERATIONAL AND re.ID NOT LIKE 'IPV4-NAT-%') FROM SID_CORE.RESOURCE.LOGICAL_RESOURCE lr
+            JOIN SID_ANALYTICS.RESOURCE.LOGICAL_RESOURCE_SPEC ls ON ls.LOGICAL_RESOURCE_SPEC_ID = lr.LOGICAL_RESOURCE_SPEC_ID
+            JOIN SID_ANALYTICS.COMMON.ROOT_ENTITY re ON re.ROOT_ENTITY_ID = lr.LOGICAL_RESOURCE_ID) AS SID_V4_IN_USE,
            (SELECT COUNT_IF(ls.ID = 'RS-IPV6-PD' AND lr.IS_OPERATIONAL) FROM SID_CORE.RESOURCE.LOGICAL_RESOURCE lr
             JOIN SID_ANALYTICS.RESOURCE.LOGICAL_RESOURCE_SPEC ls ON ls.LOGICAL_RESOURCE_SPEC_ID = lr.LOGICAL_RESOURCE_SPEC_ID) AS SID_V6_IN_USE,
            (SELECT SUM(LINES_WITH_IPV4) FROM SID_ANALYTICS.SEMANTIC.FCT_FIXED_IP_MONTH
@@ -451,8 +454,10 @@ WITH kpi AS (
             WHERE TYPE LIKE 'Tentativa de chamada _' OR TYPE = 'Pedido de chamada de retorno') AS SID_ATTEMPTS,
            (SELECT COUNT(*) FROM SID_ANALYTICS.COMMON.COMMUNICATION_INTERACTION WHERE ID LIKE 'RET-%') AS SID_CALLBACKS,
            (SELECT COUNT(*) FROM SID_CORE.CUSTOMER.CUSTOMER_SERVICE_REPRESENTATIVE) AS SID_AGENTS,
+           -- The agents' entries (shifts, training, holidays, absences): since V5 each roster also holds its
+           -- queue's opening hours (ESCALA-, one per weekday), which no agent takes part in.
            (SELECT COUNT(*) FROM SID_CORE.COMMON.CALENDAR_ENTRY ce JOIN SID_ANALYTICS.COMMON.WORK_SCHEDULE ws ON ws.WORK_SCHEDULE_ID = ce.CALENDAR_ID
-            WHERE ws.ID LIKE 'ESCALA-%') AS SID_ROSTER,
+            WHERE ws.ID LIKE 'ESCALA-%' AND ce.ID NOT LIKE 'ESCALA-%') AS SID_ROSTER,
            (SELECT COUNT(*) FROM SID_ANALYTICS.COMMON.PERFORMANCE p JOIN SID_CORE.CUSTOMER.CUSTOMER_SERVICE_REPRESENTATIVE r
               ON r.CUSTOMER_SERVICE_REPRESENTATIVE_ID = p.PARTY_ROLE_ID) AS SID_AGENT_MONTHS,
            (SELECT COUNT(*) FROM SID_CORE.ENGAGED_PARTY.EMPLOYEE_PAY) AS SID_SLIPS,
@@ -695,7 +700,8 @@ WITH k AS (
             WHERE w.WORK_TYPE = 'Instalação'
               AND NOT EXISTS (SELECT 1 FROM SID_ANALYTICS.SEMANTIC.FCT_ORDER o WHERE o.INSTALL_WORK_ORDER_ID = w.WORK_ORDER_ID AND o.ORDER_ID = w.ORDER_ID)) AS UNLINKED_INSTALLS,
            (SELECT COUNT(*) FROM SID_ANALYTICS.SEMANTIC.FCT_VISIT) AS VISITS,
-           (SELECT COUNT(*) FROM SID_CORE.COMMON.APPOINTMENT) AS SID_VISITS,
+           -- the field-force visits (MAR-): since data release V5 SID also holds the appointments MEO books for its wholesale access
+           (SELECT COUNT(*) FROM SID_CORE.COMMON.APPOINTMENT WHERE ID LIKE 'MAR-%') AS SID_VISITS,
            (SELECT COUNT_IF((OUTCOME = 'Sem sucesso') = (FAILURE_REASON IS NULL) OR ARRIVED_TS IS NULL OR DONE_TS IS NULL)
             FROM SID_ANALYTICS.SEMANTIC.FCT_VISIT) AS BAD_VISITS,
            (SELECT COUNT(*) FROM SID_ANALYTICS.SEMANTIC.FCT_FIELD_WORK_ORDER w
@@ -741,7 +747,9 @@ FROM k;
 WITH k AS (
     SELECT (SELECT COUNT(*) FROM SID_ANALYTICS.SEMANTIC.FCT_TROUBLE_TICKET) AS TICKETS,
            (SELECT COUNT(DISTINCT TICKET_ID) FROM SID_ANALYTICS.SEMANTIC.FCT_TROUBLE_TICKET) AS TICKETS_DISTINCT,
-           (SELECT COUNT(*) FROM SID_CORE.COMMON.TROUBLE_TICKET) AS SID_TICKETS,
+           (SELECT COUNT(*) FROM SID_CORE.COMMON.TROUBLE_TICKET t
+            WHERE NOT EXISTS (SELECT 1 FROM SID_CORE.COMMON.REVENUE_ASSURANCE_TROUBLE_TICKET ra
+                              WHERE ra.REVENUE_ASSURANCE_TROUBLE_TICKET_ID = t.TROUBLE_TICKET_ID)) AS SID_TICKETS,
            (SELECT COUNT_IF(CUSTOMER_ID IS NULL OR (TICKET_TYPE <> 'Fraude' AND CONTACT_CHANNEL IS NULL)
                             OR (REASON IN ('Falha de serviço (intempérie)', 'Falha de serviço (incêndio)') AND (EVENT IS NULL OR IMPACT IS NULL))
                             OR IS_OPEN <> (RESTORED_TS IS NULL) OR HOURS_TO_RESTORE < 0 OR OPENED_MONTH IS NULL)
@@ -822,15 +830,15 @@ SELECT IFF(COALESCE(k.FRAUD = k.SID_FRAUD AND k.FRAUD_DISTINCT = k.FRAUD AND k.B
              || ', consent rows ' || COALESCE(k.SV_CONSENT_ROWS::VARCHAR, 'n/a'))
 FROM k;
 
--- Contracts and accounts: every sign-up and service contract once, as in SID, with its holder and
--- (for a sign-up) its subscription; in commitment at the latest month end exactly when in force;
+-- Contracts and accounts: every sign-up, renewal and service contract once, as in SID, with its
+-- holder and (for a sign-up or a renewal) its subscription; in commitment at the latest month end exactly when in force;
 -- organisation customers, and only they, carry an account name; revenue per customer adds up to
 -- the bill lines and top-ups; and the views give the tables' figures.
 WITH k AS (
     SELECT (SELECT COUNT(*) FROM SID_ANALYTICS.SEMANTIC.FCT_CONTRACT) AS CONTRACTS,
            (SELECT COUNT(DISTINCT CONTRACT_ID) FROM SID_ANALYTICS.SEMANTIC.FCT_CONTRACT) AS CONTRACTS_DISTINCT,
            (SELECT COUNT(*) FROM SID_CORE.COMMON.AGREEMENT WHERE FLOOR(AGREEMENT_ID / 1e13) IN (205, 477)) AS SID_CONTRACTS,
-           (SELECT COUNT_IF(COMMITMENT_MONTHS IS NULL OR (CONTRACT_KIND = 'Contrato de adesão') <> (SUBSCRIPTION_ID IS NOT NULL)
+           (SELECT COUNT_IF(COMMITMENT_MONTHS IS NULL OR (CONTRACT_KIND <> 'Contrato de prestação de serviços') <> (SUBSCRIPTION_ID IS NOT NULL)
                             OR (STATUS = 'Rescindido') <> (ENDED_EARLY_DATE IS NOT NULL) OR COMMITMENT_END_DATE <= SIGNED_DATE)
             FROM SID_ANALYTICS.SEMANTIC.FCT_CONTRACT) AS BAD_CONTRACTS,
            (SELECT COUNT_IF(IS_IN_FORCE) FROM SID_ANALYTICS.SEMANTIC.FCT_CONTRACT) AS IN_FORCE,
@@ -873,7 +881,7 @@ WITH k AS (
             FROM SID_ANALYTICS.SEMANTIC.FCT_BILL_COLLECTION) AS BAD_BILLS,
            (SELECT COUNT(*) FROM SID_ANALYTICS.SEMANTIC.FCT_COLLECTION_EVENT) AS EVENTS,
            (SELECT COUNT(DISTINCT EVENT_ID) FROM SID_ANALYTICS.SEMANTIC.FCT_COLLECTION_EVENT) AS EVENTS_DISTINCT,
-           (SELECT COUNT(*) FROM SID_CORE.COMMON.CUSTOMER_PAYMENT_ITEM) + (SELECT COUNT(*) FROM SID_CORE.CUSTOMER.DUNNING_CASE)
+           (SELECT COUNT(*) FROM SID_CORE.COMMON.CUSTOMER_PAYMENT_ITEM WHERE CUSTOMER_BILL_ID IS NOT NULL) + (SELECT COUNT(*) FROM SID_CORE.CUSTOMER.DUNNING_CASE)
              + (SELECT COUNT(*) FROM SID_ANALYTICS.CUSTOMER.DUNNING_CASE_RULE rl JOIN SID_ANALYTICS.MARKET_SALES.DUNNING_RULE dr
                 ON dr.DUNNING_RULE_ID = rl.DUNNING_RULE_ID WHERE dr.ID = 'DR-SUSPENSAO')
              + (SELECT COUNT(*) FROM SID_CORE.CUSTOMER.DUNNING_WRITE_OFF) AS SID_EVENTS,
@@ -1153,7 +1161,7 @@ WITH acc AS (
            (SELECT COUNT_IF(IS_OPEN <> (STATUS = 'Em curso') OR DAYS_TO_FULFIL < 0) FROM SID_ANALYTICS.SEMANTIC.FCT_STOCK_REQUEST) AS BAD_REQUESTS,
            (SELECT COUNT(*) FROM SID_ANALYTICS.SEMANTIC.FCT_SHIPMENT) AS SHIPMENTS,
            (SELECT COUNT(DISTINCT SHIPMENT_ID) FROM SID_ANALYTICS.SEMANTIC.FCT_SHIPMENT) AS SHIPMENTS_DISTINCT,
-           (SELECT COUNT(*) FROM SID_CORE.PRODUCT.STOCK_ITEM_SHIPMENT) AS SID_SHIPMENTS,
+           (SELECT COUNT(*) FROM SID_CORE.PRODUCT.STOCK_ITEM_SHIPMENT WHERE REQUEST_TYPE LIKE 'Envio por transportadora%') AS SID_SHIPMENTS,
            (SELECT COUNT_IF(ACCEPTED_TS IS NULL OR ITEMS = 0 OR DELIVERED_TS < ACCEPTED_TS OR IS_DELIVERED <> (DELIVERED_TS IS NOT NULL))
             FROM SID_ANALYTICS.SEMANTIC.FCT_SHIPMENT) AS BAD_SHIPMENTS,
            (SELECT COUNT(*) FROM SID_ANALYTICS.SEMANTIC.FCT_DEVICE) AS DEVICES,
@@ -1630,16 +1638,21 @@ SELECT IFF(COALESCE(c.ROWS_ = 8 AND c.DETECTABLE = 6 AND c.EMPTY_CONTROLS = 0 AN
 FROM c CROSS JOIN f CROSS JOIN o CROSS JOIN g
 LEFT JOIN v ON TRUE;
 
--- The B2B account plan (2f_account_plan.sql): one row per active business account at the end of
--- the data; every account holds a product; a next offer only for a family it lacks, with an
--- offering of that family on sale; the renewal risk follows its rule; SV_SALES agrees.
+-- The B2B account plan (2f_account_plan.sql): one row per active business account at the end of the data; every account
+-- holds a product; a next offer only for a family it lacks, with an offering of that family on sale; the renewal risk
+-- follows the main plan's minimum term, and that term is the one the data was built with for every account it scores (but
+-- those whose term turns after the snapshot date, within its month); on
+-- every test month end the high band leaves at 1.75 times the rate of all accounts or more and holds more of the leavers
+-- than the rule before it (since V5 no plan renews silently, so the band holds more accounts and V5's lift is 1.89 to 2.22,
+-- the rule before it about 1.07), whose leavers are the departures the data was built to draw (within 1%); SV_SALES agrees.
 WITH k AS (
     SELECT COUNT(*) AS N, COUNT(DISTINCT CUSTOMER_ID) AS KEYS_, COUNT_IF(FAMILIES_HELD NOT BETWEEN 1 AND 3) AS BAD_FAMILIES,
            COUNT_IF(NEXT_FAMILY = 'Móvel pós-pago' AND MOBILE_SUBSCRIPTIONS > 0 OR NEXT_FAMILY = 'Pacote multiple play' AND BUNDLE_SUBSCRIPTIONS > 0
                     OR NEXT_FAMILY = 'IoT / M2M' AND IOT_SUBSCRIPTIONS > 0) AS OFFER_ALREADY_HELD,
            COUNT_IF(NEXT_FAMILY IS NOT NULL AND (NEXT_OFFERING_CODE IS NULL OR POTENTIAL_MRR_EUR IS NULL)) AS OFFER_WITHOUT_OFFERING,
-           COUNT_IF(RENEWAL_RISK <> CASE WHEN MONTHS_TO_RENEWAL <= 6 AND (SLA_BREACHES_12M > 0 OR TICKETS_12M >= 3 OR OUTAGES_12M >= 2) THEN 'Alto'
-                                         WHEN MONTHS_TO_RENEWAL <= 6 THEN 'Médio' ELSE 'Baixo' END) AS BAD_RISK,
+           COUNT_IF(RENEWAL_RISK IS DISTINCT FROM DECODE(MAIN_TERM_STATE, 'Fora de fidelização', 'Alto', 'Termina em 6 meses', 'Médio', 'Em fidelização', 'Baixo')
+                    OR MAIN_TERM_STATE = 'Termina em 6 meses' AND DATEDIFF(month, SNAPSHOT_MONTH, DATE_TRUNC(month, MAIN_COMMITMENT_END)) NOT BETWEEN 0 AND 6
+                    OR MAIN_TERM_STATE = 'Em fidelização' AND DATEDIFF(month, SNAPSHOT_MONTH, DATE_TRUNC(month, MAIN_COMMITMENT_END)) <= 6) AS BAD_RISK,
            COUNT(NEXT_FAMILY) AS WITH_OFFER, COUNT_IF(RENEWAL_RISK = 'Alto') AS HIGH_RISK
     FROM SID_ANALYTICS.SEMANTIC.FCT_ACCOUNT_PLAN
 ), a AS (
@@ -1651,20 +1664,57 @@ WITH k AS (
     SELECT COUNT(*) AS NOT_ON_SALE FROM SID_ANALYTICS.SEMANTIC.FCT_ACCOUNT_PLAN p
     JOIN SID_ANALYTICS.SEMANTIC.DIM_OFFERING d ON d.OFFERING_CODE = p.NEXT_OFFERING_CODE
     WHERE d.STATUS <> 'Ativo'
+), w AS (
+    -- the minimum term the data was built with: the main contract's 24-month block, in term or not, in the snapshot's month;
+    -- an account whose term ends, or turns its 24 months, after the snapshot date but within its month is read by the day
+    -- in SID and by the month in the data, so it is left out
+    SELECT COUNT(*) AS SCORED, COUNT_IF(m.IN_TERM <> (p.MAIN_TERM_STATE <> 'Fora de fidelização')) AS TERM_OFF
+    FROM SID_ANALYTICS.SEMANTIC.FCT_ACCOUNT_PLAN p
+    JOIN SID_ANALYTICS.SEMANTIC.DIM_MONTH dm ON dm.MONTH_START = p.SNAPSHOT_MONTH
+    JOIN SID_RAW.SYNTH.W_CHURN_MONTH m ON m.CUST_N = p.CUSTOMER_ID - 1050000000000000 AND m.MONTH_START = p.SNAPSHOT_MONTH
+    WHERE NOT COALESCE(MONTH(p.MAIN_COMMITMENT_END) = MONTH(dm.SNAPSHOT_DATE) AND DAY(p.MAIN_COMMITMENT_END) > DAY(dm.SNAPSHOT_DATE), FALSE)
+), tt AS (
+    SELECT SNAPSHOT_MONTH, MAX(SNAPSHOT_LEFT) AS LEFT_N,
+           MAX(IFF(RULE_CODE = 'FIDELIZACAO' AND RISK_BAND = 'Alto', LIFT, NULL)) AS NEW_LIFT,
+           MAX(IFF(RULE_CODE = 'FIDELIZACAO' AND RISK_BAND = 'Alto', SHARE_OF_LEAVERS, NULL)) AS NEW_SHARE,
+           MAX(IFF(RULE_CODE = 'ANTERIOR' AND RISK_BAND = 'Alto', SHARE_OF_LEAVERS, NULL)) AS OLD_SHARE,
+           COUNT(*) AS ROWS_
+    FROM SID_ANALYTICS.SEMANTIC.FCT_RENEWAL_RISK_TEST GROUP BY 1
+), d AS (
+    -- the departures the data was built to draw (the churn model's month), for the accounts active at each test month end
+    SELECT tt.SNAPSHOT_MONTH, COUNT(ck.CUST_N) AS DRAWN
+    FROM tt
+    JOIN SID_ANALYTICS.SEMANTIC.FCT_CUSTOMER_MONTH cm ON cm.MONTH_START = tt.SNAPSHOT_MONTH AND cm.IS_ACTIVE_AT_END
+    JOIN SID_ANALYTICS.SEMANTIC.DIM_CUSTOMER c ON c.CUSTOMER_ID = cm.CUSTOMER_ID AND c.IS_BUSINESS
+    LEFT JOIN SID_RAW.SYNTH.W_CHURN_KEY ck ON ck.CUST_N = cm.CUSTOMER_ID - 1050000000000000
+     AND ck.CHURN_MONTH BETWEEN DATEADD(month, 1, tt.SNAPSHOT_MONTH) AND DATEADD(month, 6, tt.SNAPSHOT_MONTH)
+    GROUP BY 1
+), t AS (
+    SELECT COUNT(*) AS SNAPS, COUNT_IF(tt.ROWS_ = 6 AND tt.NEW_LIFT >= 1.75 AND tt.NEW_SHARE > tt.OLD_SHARE) AS BETTER,
+           COUNT_IF(ABS(tt.LEFT_N - d.DRAWN) <= 0.01 * d.DRAWN) AS AS_DRAWN, AVG(tt.NEW_SHARE) AS NEW_SHARE, AVG(tt.OLD_SHARE) AS OLD_SHARE,
+           MIN(tt.NEW_LIFT) AS MIN_LIFT
+    FROM tt JOIN d ON d.SNAPSHOT_MONTH = tt.SNAPSHOT_MONTH
 ), v AS (
     SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_SALES
-        METRICS account_plans.planned_accounts, account_plans.accounts_with_next_offer WHERE months.year >= 2024)
+        METRICS account_plans.planned_accounts, account_plans.accounts_with_next_offer, account_plans.high_risk_renewals WHERE months.year >= 2024)
 )
 SELECT IFF(COALESCE(k.N > 0 AND k.N = k.KEYS_ AND k.N = a.ACTIVE AND k.BAD_FAMILIES = 0 AND k.OFFER_ALREADY_HELD = 0 AND k.OFFER_WITHOUT_OFFERING = 0
-                    AND k.BAD_RISK = 0 AND o.NOT_ON_SALE = 0 AND k.WITH_OFFER > 0
-                    AND v.PLANNED_ACCOUNTS = k.N AND v.ACCOUNTS_WITH_NEXT_OFFER = k.WITH_OFFER, FALSE),
-           'OK (account plan): ' || k.N || ' active business accounts, ' || k.WITH_OFFER || ' with a next offer, ' || k.HIGH_RISK || ' at high renewal risk',
+                    AND k.BAD_RISK = 0 AND o.NOT_ON_SALE = 0 AND k.WITH_OFFER > 0 AND w.SCORED >= 0.9 * k.N AND w.TERM_OFF = 0
+                    AND t.SNAPS >= 6 AND t.BETTER = t.SNAPS AND t.AS_DRAWN = t.SNAPS
+                    AND v.PLANNED_ACCOUNTS = k.N AND v.ACCOUNTS_WITH_NEXT_OFFER = k.WITH_OFFER AND v.HIGH_RISK_RENEWALS = k.HIGH_RISK, FALSE),
+           'OK (account plan): ' || k.N || ' active business accounts, ' || k.WITH_OFFER || ' with a next offer, ' || k.HIGH_RISK
+             || ' at high renewal risk (main plan out of its minimum term, the term the data was built with for all ' || w.SCORED || ' it scores); on '
+             || t.SNAPS || ' test month ends the high band held ' || ROUND(100 * t.NEW_SHARE, 1) || '% of the leavers within six months at '
+             || ROUND(t.MIN_LIFT, 1) || 'x the rate or more, the rule before it ' || ROUND(100 * t.OLD_SHARE, 1) || '%',
            'CHECK FAILED (account plan): ' || COALESCE(k.N::VARCHAR, 'n/a') || ' rows (' || COALESCE(k.KEYS_::VARCHAR, 'n/a') || ' accounts) for '
              || COALESCE(a.ACTIVE::VARCHAR, 'n/a') || ' active; bad families ' || COALESCE(k.BAD_FAMILIES::VARCHAR, 'n/a') || ', offers already held '
              || COALESCE(k.OFFER_ALREADY_HELD::VARCHAR, 'n/a') || ', offers without an offering ' || COALESCE(k.OFFER_WITHOUT_OFFERING::VARCHAR, 'n/a')
              || ', not on sale ' || COALESCE(o.NOT_ON_SALE::VARCHAR, 'n/a') || ', bad risk bands ' || COALESCE(k.BAD_RISK::VARCHAR, 'n/a')
-             || '; view accounts ' || COALESCE(v.PLANNED_ACCOUNTS::VARCHAR, 'n/a') || ', with an offer ' || COALESCE(v.ACCOUNTS_WITH_NEXT_OFFER::VARCHAR, 'n/a'))
-FROM k CROSS JOIN a CROSS JOIN o
+             || '; terms off ' || COALESCE(w.TERM_OFF::VARCHAR, 'n/a') || ' of ' || COALESCE(w.SCORED::VARCHAR, 'n/a') || '; test month ends '
+             || COALESCE(t.SNAPS::VARCHAR, 'n/a') || ', better ' || COALESCE(t.BETTER::VARCHAR, 'n/a') || ', leavers as drawn ' || COALESCE(t.AS_DRAWN::VARCHAR, 'n/a')
+             || '; view accounts ' || COALESCE(v.PLANNED_ACCOUNTS::VARCHAR, 'n/a') || ', with an offer ' || COALESCE(v.ACCOUNTS_WITH_NEXT_OFFER::VARCHAR, 'n/a')
+             || ', high risk ' || COALESCE(v.HIGH_RISK_RENEWALS::VARCHAR, 'n/a'))
+FROM k CROSS JOIN a CROSS JOIN o CROSS JOIN w CROSS JOIN t
 LEFT JOIN v ON TRUE;
 
 -- First-time right (2i_first_time_right.sql): one row per failed first visit, each with its second visit; every complaint
@@ -2028,4 +2078,1821 @@ SELECT IFF(COALESCE(h.MODELS = 2 AND h.DECISIONS = 2 AND h.WITH_OUTCOMES > 0 AND
              || COALESCE(h.DISAGREE::VARCHAR, 'n/a') || ' months where the monitor disagrees, ' || COALESCE(h.FELL::VARCHAR, 'n/a') || ' with the AUC fallen; drift columns '
              || COALESCE(d.COLS::VARCHAR, 'n/a') || ' of ' || COALESCE(c.COLS::VARCHAR, 'n/a') || '; view ' || COALESCE(v.MODEL_ROWS_SCORED::VARCHAR, 'n/a'))
 FROM h CROSS JOIN d CROSS JOIN c
+LEFT JOIN v ON TRUE;
+
+-- Contested bills (2s_disputes.sql): one row per SID billing dispute, each with a kind, an outcome, a customer and the
+-- contested bill's month; what SID's text says agrees with the answer key on the kind, the amount, the outcome, the
+-- goodwill, the credit and the escalation of every one; SV_SERVICE_QUALITY reads the same contestations.
+WITH d AS (
+    SELECT COUNT(*) AS N, COUNT_IF(f.KIND_CODE IS NULL OR f.OUTCOME IS NULL OR f.CUSTOMER_ID IS NULL OR f.BILL_MONTH IS NULL) AS INCOMPLETE,
+           COUNT_IF(w.DISPUTE_N IS NULL) AS NOT_IN_KEY,
+           COUNT_IF(f.KIND_CODE <> w.KIND OR f.CONTESTED_EUR <> ROUND(w.CONTESTED_NET, 2) OR f.HAS_GOODWILL <> w.GOODWILL
+                    OR ABS(f.CREDIT_EUR - ROUND(w.CREDIT_NET, 2)) > 0.005 OR f.IS_ESCALATED <> (w.ESCALATED_TS IS NOT NULL)
+                    OR f.OUTCOME <> COALESCE(DECODE(w.OUTCOME, 'PROCEDENTE', 'Procedente', 'PARCIAL', 'Parcialmente procedente', 'IMPROCEDENTE', 'Improcedente'),
+                                             'Em análise')) AS DISAGREE
+    FROM SID_ANALYTICS.SEMANTIC.FCT_DISPUTE f
+    LEFT JOIN SID_RAW.SYNTH.W_DISPUTE w ON w.DISPUTE_N = f.DISPUTE_ID - 4200000000000000
+), s AS (
+    SELECT COUNT(*) AS N FROM SID_ANALYTICS.CUSTOMER.CUSTOMER_BILLING_DISPUTE
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_SERVICE_QUALITY METRICS disputes.dispute_count)
+)
+SELECT IFF(COALESCE(d.N > 0 AND d.N = s.N AND d.INCOMPLETE = 0 AND d.NOT_IN_KEY = 0 AND d.DISAGREE = 0 AND v.DISPUTE_COUNT = d.N, FALSE),
+           'OK (contested bills): ' || d.N || ' contestations, every one agreeing with the answer key',
+           'CHECK FAILED (contested bills): ' || COALESCE(d.N::VARCHAR, 'n/a') || ' rows for ' || COALESCE(s.N::VARCHAR, 'n/a') || ' SID disputes; '
+             || COALESCE(d.INCOMPLETE::VARCHAR, 'n/a') || ' incomplete, ' || COALESCE(d.NOT_IN_KEY::VARCHAR, 'n/a') || ' not in the answer key, '
+             || COALESCE(d.DISAGREE::VARCHAR, 'n/a') || ' disagreeing with it; view ' || COALESCE(v.DISPUTE_COUNT::VARCHAR, 'n/a'))
+FROM d CROSS JOIN s
+LEFT JOIN v ON TRUE;
+
+-- Bills right first time (2sa_bills_right.sql): the checks for a fee billed twice and a bill after the contract ended find
+-- every such error the data was built with and nothing else; the check for a missing discount finds at least 90% of them,
+-- with at least 95% of its findings real; the months add up to the checks; SV_SERVICE_QUALITY reads the same findings.
+WITH c AS (
+    SELECT COUNT(*) AS N, COUNT_IF(CHECK_CODE IN ('BR-01', 'BR-02') AND (PRECISION < 0.999 OR RECALL < 0.999)) AS EXACT_OFF,
+           COUNT_IF(CHECK_CODE = 'BR-03' AND (PRECISION < 0.95 OR RECALL < 0.90)) AS DISCOUNT_OFF,
+           SUM(FINDINGS) AS FINDINGS, MIN(PRECISION) AS MIN_PRECISION, MIN(RECALL) AS MIN_RECALL
+    FROM SID_ANALYTICS.SEMANTIC.FCT_BILL_CHECK
+), m AS (
+    SELECT SUM(FINDINGS) AS FINDINGS FROM SID_ANALYTICS.SEMANTIC.FCT_BILL_CHECK_MONTH
+), f AS (
+    SELECT COUNT_IF(ISSUE_MONTH IS NULL) AS NO_MONTH FROM SID_ANALYTICS.SEMANTIC.FCT_BILL_CHECK_FINDING
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_SERVICE_QUALITY METRICS bill_checks.check_findings)
+)
+SELECT IFF(COALESCE(c.N = 3 AND c.EXACT_OFF = 0 AND c.DISCOUNT_OFF = 0 AND m.FINDINGS = c.FINDINGS - f.NO_MONTH AND v.CHECK_FINDINGS = c.FINDINGS, FALSE),
+           'OK (bills right first time): ' || c.FINDINGS || ' findings; precision at least ' || ROUND(100 * c.MIN_PRECISION, 1) || '%, recall at least '
+             || ROUND(100 * c.MIN_RECALL, 1) || '%',
+           'CHECK FAILED (bills right first time): ' || COALESCE(c.N::VARCHAR, 'n/a') || ' checks; ' || COALESCE(c.EXACT_OFF::VARCHAR, 'n/a') || ' exact checks off, '
+             || COALESCE(c.DISCOUNT_OFF::VARCHAR, 'n/a') || ' discount check off; months ' || COALESCE(m.FINDINGS::VARCHAR, 'n/a') || ' vs '
+             || COALESCE(c.FINDINGS::VARCHAR, 'n/a') || '; view ' || COALESCE(v.CHECK_FINDINGS::VARCHAR, 'n/a'))
+FROM c CROSS JOIN m CROSS JOIN f
+LEFT JOIN v ON TRUE;
+
+-- Goodwill that pays (2sb_goodwill.sql): in every group of the experiment with 500 contestations or more, the share taken
+-- further is within 3.5 standard errors of the rule the data was built with (the error of a share of that many
+-- contestations at the rule's rate: from 0.5 points for the largest group to 5.6 for a group of 500); for each of the
+-- four kinds of correct charge, an on-time rejection with a goodwill credit is taken further less often than one
+-- without; no policy row is negative; SV_SERVICE_QUALITY reads the same experiment.
+WITH g AS (
+    SELECT DISPUTES, ABS(ESCALATION_RATE - RULE_ESCALATION_RATE) AS GAP,
+           ABS(ESCALATION_RATE - RULE_ESCALATION_RATE) / NULLIF(SQRT(RULE_ESCALATION_RATE * (1 - RULE_ESCALATION_RATE) / DISPUTES), 0) AS Z
+    FROM SID_ANALYTICS.SEMANTIC.FCT_GOODWILL_TEST
+), t AS (
+    SELECT COUNT(*) AS GROUPS_, COUNT_IF(DISPUTES >= 500 AND (Z IS NULL OR Z > 3.5)) AS OFF_RULE,
+           MAX(IFF(DISPUTES >= 500, GAP, NULL)) AS WORST, MAX(IFF(DISPUTES >= 500, Z, NULL)) AS WORST_Z, SUM(DISPUTES) AS DISPUTES
+    FROM g
+), e AS (
+    SELECT COUNT(*) AS KINDS, COUNT_IF(NOT (R_GOODWILL < R_NONE)) AS NO_EFFECT
+    FROM (SELECT KIND_CODE, MAX(IFF(HAS_GOODWILL, ESCALATION_RATE, NULL)) AS R_GOODWILL, MAX(IFF(NOT HAS_GOODWILL, ESCALATION_RATE, NULL)) AS R_NONE
+          FROM SID_ANALYTICS.SEMANTIC.FCT_GOODWILL_TEST
+          WHERE NOT IS_BILLING_ERROR_KIND AND OUTCOME = 'Improcedente' AND ANSWER = 'No prazo'
+          GROUP BY 1)
+), p AS (
+    SELECT SUM(GOODWILL_COMPLAINTS_AVOIDED) AS AVOIDED, COUNT_IF(GOODWILL_COMPLAINTS_AVOIDED < 0 OR ON_TIME_COMPLAINTS_AVOIDED < 0) AS NEGATIVE
+    FROM SID_ANALYTICS.SEMANTIC.FCT_GOODWILL_POLICY
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_SERVICE_QUALITY METRICS goodwill_test.test_disputes)
+)
+SELECT IFF(COALESCE(t.GROUPS_ > 0 AND t.OFF_RULE = 0 AND e.KINDS = 4 AND e.NO_EFFECT = 0 AND p.AVOIDED > 0 AND p.NEGATIVE = 0
+                    AND v.TEST_DISPUTES = t.DISPUTES, FALSE),
+           'OK (goodwill): every group of 500 or more within ' || ROUND(t.WORST_Z, 2) || ' standard errors of the rule (at most '
+             || ROUND(100 * t.WORST, 2) || ' points); a goodwill credit lowers escalation for all 4 kinds of correct charge',
+           'CHECK FAILED (goodwill): ' || COALESCE(t.OFF_RULE::VARCHAR, 'n/a') || ' groups off the rule (worst ' || COALESCE(ROUND(t.WORST_Z, 2)::VARCHAR, 'n/a')
+             || ' standard errors, ' || COALESCE(ROUND(100 * t.WORST, 2)::VARCHAR, 'n/a') || ' points); '
+             || COALESCE(e.NO_EFFECT::VARCHAR, 'n/a') || ' of ' || COALESCE(e.KINDS::VARCHAR, 'n/a') || ' kinds without an effect; '
+             || COALESCE(p.NEGATIVE::VARCHAR, 'n/a') || ' negative policy rows; view ' || COALESCE(v.TEST_DISPUTES::VARCHAR, 'n/a'))
+FROM t CROSS JOIN e CROSS JOIN p
+LEFT JOIN v ON TRUE;
+
+-- Complaints back to plan (2sc_complaints_plan.sql): every written complaint has a source, which agrees with the answer
+-- key complaint by complaint; the plan covers every month with a target up to the data and adds up to their complaints;
+-- the lever that checks the bills avoids exactly the complaints from contestations of real billing errors; no lever is
+-- negative; every trigger has events; SV_SERVICE_QUALITY reads the same plan.
+WITH s AS (
+    SELECT COUNT(*) AS N, COUNT_IF(w.COMPLAINT_N IS NULL) AS NOT_IN_KEY, COUNT_IF(s.IS_FROM_BILLING_ERROR) AS FROM_ERRORS,
+           COUNT_IF(s.SOURCE_CODE <> CASE w.SOURCE_KIND WHEN 'CONTESTACAO' THEN IFF(s.IS_FROM_BILLING_ERROR, 'ERRO_FATURACAO', 'COBRANCA_CORRETA')
+                                                         WHEN 'VENDA_PORTA_A_PORTA' THEN 'PORTA_A_PORTA' WHEN 'ATUALIZACAO_PRECO' THEN 'CARTA_PRECOS'
+                                                         WHEN 'PORTABILIDADE_IN' THEN 'PORTABILIDADE' WHEN 'PORTABILIDADE_OUT' THEN 'PORTABILIDADE'
+                                                         ELSE w.SOURCE_KIND END) AS DISAGREE
+    FROM SID_ANALYTICS.SEMANTIC.FCT_COMPLAINT_SOURCE s
+    LEFT JOIN SID_RAW.SYNTH.W_COMPLAINT w ON w.COMPLAINT_N = s.COMPLAINT_ID - 6400000000000000
+), c AS (
+    SELECT COUNT(*) AS N, COUNT_IF(FILED_MONTH >= (SELECT MIN(MONTH_START) FROM SID_ANALYTICS.SEMANTIC.FCT_COMPLAINT_PLAN)) AS SINCE_PLAN
+    FROM SID_ANALYTICS.SEMANTIC.FCT_COMPLAINT
+), p AS (
+    SELECT COUNT(*) AS MONTHS_, SUM(COMPLAINTS) AS COMPLAINTS FROM SID_ANALYTICS.SEMANTIC.FCT_COMPLAINT_PLAN
+), t AS (
+    SELECT COUNT(*) AS N, COUNT_IF(EVENTS = 0) AS EMPTY FROM SID_ANALYTICS.SEMANTIC.FCT_COMPLAINT_TRIGGER
+), l AS (
+    SELECT SUM(IFF(LEVER_CODE = 'FATURA_CERTA', COMPLAINTS_AVOIDED, 0)) AS BILLS, COUNT_IF(COMPLAINTS_AVOIDED < 0 OR CREDIT_COST_EUR < 0) AS NEGATIVE
+    FROM SID_ANALYTICS.SEMANTIC.FCT_COMPLAINT_LEVER
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_SERVICE_QUALITY METRICS complaint_plan.complaints_filed)
+)
+SELECT IFF(COALESCE(s.N > 0 AND s.N = c.N AND s.NOT_IN_KEY = 0 AND s.DISAGREE = 0 AND p.MONTHS_ > 0 AND p.COMPLAINTS = c.SINCE_PLAN
+                    AND t.N = 6 AND t.EMPTY = 0 AND l.BILLS = s.FROM_ERRORS AND l.NEGATIVE = 0 AND v.COMPLAINTS_FILED = p.COMPLAINTS, FALSE),
+           'OK (complaints back to plan): ' || s.N || ' complaints, every source as in the answer key; ' || p.MONTHS_ || ' months against the plan; '
+             || s.FROM_ERRORS || ' complaints the bill checks avoid',
+           'CHECK FAILED (complaints back to plan): ' || COALESCE(s.N::VARCHAR, 'n/a') || ' sources for ' || COALESCE(c.N::VARCHAR, 'n/a') || ' complaints, '
+             || COALESCE(s.DISAGREE::VARCHAR, 'n/a') || ' disagreeing with the answer key; plan ' || COALESCE(p.COMPLAINTS::VARCHAR, 'n/a') || ' vs '
+             || COALESCE(c.SINCE_PLAN::VARCHAR, 'n/a') || '; triggers ' || COALESCE(t.N::VARCHAR, 'n/a') || '; bill lever ' || COALESCE(l.BILLS::VARCHAR, 'n/a')
+             || ' vs ' || COALESCE(s.FROM_ERRORS::VARCHAR, 'n/a') || '; view ' || COALESCE(v.COMPLAINTS_FILED::VARCHAR, 'n/a'))
+FROM s CROSS JOIN c CROSS JOIN p CROSS JOIN t CROSS JOIN l
+LEFT JOIN v ON TRUE;
+
+-- Installs within 10 days (2ta_installs.sql): one row per sign-up with an installation; the target day known on the
+-- order day flags exactly the installs that went past 10 days; every complaint about a late installation the data was
+-- built with is matched to its order, and nothing else; the months add up; SV_SERVICE_QUALITY reads the same installs.
+WITH i AS (
+    SELECT COUNT(*) AS N, COUNT_IF(IS_KNOWN_AT_ORDER <> IS_OVER_10_DAYS) AS FLAG_OFF, COUNT_IF(IS_OVER_10_DAYS) AS LATE,
+           COUNT_IF(HAS_COMPLAINT) AS COMPLAINTS, COUNT_IF(HAS_COMPLAINT AND NOT IS_OVER_10_DAYS) AS STRAY
+    FROM SID_ANALYTICS.SEMANTIC.FCT_INSTALL
+), o AS (
+    SELECT COUNT(*) AS N FROM SID_ANALYTICS.SEMANTIC.FCT_ORDER WHERE ORDER_TYPE = 'Adesão' AND NEEDS_INSTALLATION
+), k AS (
+    SELECT COUNT(*) AS N,
+           COUNT_IF(f.ORDER_ID IS NULL) AS UNMATCHED
+    FROM SID_RAW.SYNTH.W_COMPLAINT w
+    LEFT JOIN SID_ANALYTICS.SEMANTIC.FCT_INSTALL f ON f.ORDER_ID = w.SOURCE_N + 2200000000000000 AND f.COMPLAINT_ID = w.COMPLAINT_N + 6400000000000000
+    WHERE w.SOURCE_KIND = 'INSTALACAO_LENTA'
+), m AS (
+    SELECT SUM(INSTALLS) AS N FROM SID_ANALYTICS.SEMANTIC.FCT_INSTALL_MONTH
+), n AS (
+    SELECT COUNT(*) AS N FROM SID_ANALYTICS.SEMANTIC.FCT_INSTALL WHERE ORDER_MONTH IS NOT NULL
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_SERVICE_QUALITY METRICS installs.install_count)
+)
+SELECT IFF(COALESCE(i.N > 0 AND i.N = o.N AND i.FLAG_OFF = 0 AND i.STRAY = 0 AND k.N > 0 AND k.UNMATCHED = 0 AND i.COMPLAINTS = k.N AND m.N = n.N
+                    AND v.INSTALL_COUNT = i.N, FALSE),
+           'OK (installs within 10 days): ' || i.N || ' installs, ' || i.LATE || ' past 10 days, every one known on the order day; '
+             || k.N || ' complaints, every one matched to its order',
+           'CHECK FAILED (installs within 10 days): ' || COALESCE(i.N::VARCHAR, 'n/a') || ' installs for ' || COALESCE(o.N::VARCHAR, 'n/a') || ' orders; '
+             || COALESCE(i.FLAG_OFF::VARCHAR, 'n/a') || ' flagged wrongly; ' || COALESCE(k.UNMATCHED::VARCHAR, 'n/a') || ' of ' || COALESCE(k.N::VARCHAR, 'n/a')
+             || ' known complaints unmatched, ' || COALESCE(i.STRAY::VARCHAR, 'n/a') || ' stray; months ' || COALESCE(m.N::VARCHAR, 'n/a') || ' vs '
+             || COALESCE(n.N::VARCHAR, 'n/a') || '; view ' || COALESCE(v.INSTALL_COUNT::VARCHAR, 'n/a'))
+FROM i CROSS JOIN o CROSS JOIN k CROSS JOIN m CROSS JOIN n
+LEFT JOIN v ON TRUE;
+
+-- Fault ageing (2tb_fault_ageing.sql): one row per regular fault (no storm, fire or blackout); every complaint about a
+-- fault open over three days, and every one about a fault repeated within 30 days, that the data was built with names a
+-- fault of the table; the chance of going past 72 hours rises with each age; the watchlist holds only faults still
+-- open; SV_SERVICE_QUALITY reads the same faults.
+WITH f AS (
+    SELECT COUNT(*) AS N, COUNT_IF(HAS_LONG_COMPLAINT) AS LONG_C, COUNT_IF(HAS_REPEAT_COMPLAINT) AS REPEAT_C, COUNT_IF(IS_OVER_72H) AS LONG_F
+    FROM SID_ANALYTICS.SEMANTIC.FCT_FAULT
+), t AS (
+    SELECT COUNT(*) AS N FROM SID_ANALYTICS.SEMANTIC.FCT_TROUBLE_TICKET
+    WHERE REASON IN ('Avaria técnica', 'Cobertura de rede', 'Equipamento') AND EVENT IS NULL
+), k AS (
+    SELECT COUNT_IF(w.SOURCE_KIND = 'AVARIA_LONGA') AS LONG_K, COUNT_IF(w.SOURCE_KIND = 'AVARIA_REPETIDA') AS REPEAT_K,
+           COUNT_IF(w.SOURCE_KIND = 'AVARIA_LONGA' AND NOT COALESCE(f.HAS_LONG_COMPLAINT, FALSE)) AS LONG_MISSED,
+           COUNT_IF(w.SOURCE_KIND = 'AVARIA_REPETIDA' AND NOT COALESCE(f.HAS_REPEAT_COMPLAINT, FALSE)) AS REPEAT_MISSED
+    FROM SID_RAW.SYNTH.W_COMPLAINT w
+    LEFT JOIN SID_ANALYTICS.SEMANTIC.FCT_FAULT f ON f.TICKET_ID = w.SOURCE_N + 6020000000000000
+    WHERE w.SOURCE_KIND IN ('AVARIA_LONGA', 'AVARIA_REPETIDA')
+), a AS (
+    SELECT COUNT(*) AS N, COUNT_IF(SHARE_PAST_72H <= PREV) AS NOT_RISING
+    FROM (SELECT SHARE_PAST_72H, LAG(SHARE_PAST_72H, 1, 0) OVER (ORDER BY AGE_HOURS) AS PREV FROM SID_ANALYTICS.SEMANTIC.FCT_FAULT_AGEING)
+), w AS (
+    SELECT COUNT(*) AS N, COUNT_IF(f.TICKET_ID IS NULL OR NOT f.IS_OPEN) AS NOT_OPEN
+    FROM SID_ANALYTICS.SEMANTIC.FCT_FAULT_WATCHLIST l LEFT JOIN SID_ANALYTICS.SEMANTIC.FCT_FAULT f ON f.TICKET_ID = l.TICKET_ID
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_SERVICE_QUALITY METRICS faults.fault_count)
+)
+SELECT IFF(COALESCE(f.N > 0 AND f.N = t.N AND k.LONG_K > 0 AND k.LONG_MISSED = 0 AND k.REPEAT_MISSED = 0 AND f.LONG_C = k.LONG_K AND f.REPEAT_C = k.REPEAT_K
+                    AND a.N = 5 AND a.NOT_RISING = 0 AND w.NOT_OPEN = 0 AND v.FAULT_COUNT = f.N, FALSE),
+           'OK (fault ageing): ' || f.N || ' regular faults, ' || f.LONG_F || ' past 72 hours; ' || k.LONG_K || ' and ' || k.REPEAT_K
+             || ' complaints about long and repeated faults, every one on its fault; ' || w.N || ' open faults on the watchlist',
+           'CHECK FAILED (fault ageing): ' || COALESCE(f.N::VARCHAR, 'n/a') || ' faults for ' || COALESCE(t.N::VARCHAR, 'n/a') || ' tickets; complaints missed '
+             || COALESCE(k.LONG_MISSED::VARCHAR, 'n/a') || ' long, ' || COALESCE(k.REPEAT_MISSED::VARCHAR, 'n/a') || ' repeated (table ' || COALESCE(f.LONG_C::VARCHAR, 'n/a')
+             || '/' || COALESCE(f.REPEAT_C::VARCHAR, 'n/a') || ', key ' || COALESCE(k.LONG_K::VARCHAR, 'n/a') || '/' || COALESCE(k.REPEAT_K::VARCHAR, 'n/a')
+             || '); ageing ' || COALESCE(a.N::VARCHAR, 'n/a') || ' ages, ' || COALESCE(a.NOT_RISING::VARCHAR, 'n/a') || ' not rising; watchlist '
+             || COALESCE(w.NOT_OPEN::VARCHAR, 'n/a') || ' not open; view ' || COALESCE(v.FAULT_COUNT::VARCHAR, 'n/a'))
+FROM f CROSS JOIN t CROSS JOIN k CROSS JOIN a CROSS JOIN w
+LEFT JOIN v ON TRUE;
+
+-- Outage credits under 24 hours (2tc_outage_credits.sql): at least 90% of the fixed customer-months the data was built
+-- with 12 to 24 hours down (by a storm or fire) are found on the plant, and at least 90% of those found are in the
+-- answer key; every outage-credit contestation of a found customer-month is on it; crediting unasked costs more per
+-- complaint avoided than goodwill; SV_SERVICE_QUALITY reads the same customer-months.
+WITH o AS (
+    SELECT COUNT(*) AS N, COUNT(k.CUST_N) AS IN_KEY, COUNT_IF(o.IS_CONTESTED) AS CONTESTED
+    FROM SID_ANALYTICS.SEMANTIC.FCT_SHORT_OUTAGE o
+    LEFT JOIN SID_RAW.SYNTH.W_SERVICE_DOWN_MONTH k ON k.CUST_N = o.CUSTOMER_ID - 1050000000000000 AND k.MONTH_START = o.MONTH_START
+     AND k.DOWN_MIN > 720 AND k.DOWN_MIN <= 1440
+), f AS (
+    -- the fixed customer-months of the key (W_SERVICE_DOWN_MONTH.SERVICE), within the months of the table
+    SELECT COUNT(*) AS N, COUNT(o.CUSTOMER_ID) AS FOUND
+    FROM SID_RAW.SYNTH.W_SERVICE_DOWN_MONTH k
+    LEFT JOIN SID_ANALYTICS.SEMANTIC.FCT_SHORT_OUTAGE o ON o.CUSTOMER_ID = k.CUST_N + 1050000000000000 AND o.MONTH_START = k.MONTH_START
+    WHERE k.DOWN_MIN > 720 AND k.DOWN_MIN <= 1440 AND k.SERVICE = 'FIXED'
+      AND k.MONTH_START BETWEEN (SELECT MIN(MONTH_START) FROM SID_ANALYTICS.SEMANTIC.FCT_SHORT_OUTAGE) AND (SELECT MAX(MONTH_START) FROM SID_ANALYTICS.SEMANTIC.FCT_SHORT_OUTAGE)
+), p AS (
+    SELECT SUM(UNASKED_CREDIT_EUR) / NULLIF(SUM(ESCALATED), 0) AS UNASKED, SUM(GOODWILL_EUR) / NULLIF(SUM(GOODWILL_AVOIDED), 0) AS GOODWILL
+    FROM SID_ANALYTICS.SEMANTIC.FCT_SHORT_OUTAGE_POLICY
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_SERVICE_QUALITY METRICS short_outages.short_outage_months)
+)
+SELECT IFF(COALESCE(o.N > 0 AND f.N > 0 AND f.FOUND >= 0.90 * f.N AND o.IN_KEY >= 0.90 * o.N AND o.CONTESTED > 0 AND p.UNASKED > p.GOODWILL
+                    AND v.SHORT_OUTAGE_MONTHS = o.N, FALSE),
+           'OK (outage credits under 24 hours): ' || o.N || ' customer-months found on the plant, ' || ROUND(100 * f.FOUND / f.N, 1) || '% of the fixed ones the data was built with, '
+             || ROUND(100 * o.IN_KEY / o.N, 1) || '% of them right; unasked EUR ' || ROUND(p.UNASKED) || ' per complaint avoided against EUR ' || ROUND(p.GOODWILL) || ' for goodwill',
+           'CHECK FAILED (outage credits under 24 hours): ' || COALESCE(o.N::VARCHAR, 'n/a') || ' found, ' || COALESCE(o.IN_KEY::VARCHAR, 'n/a') || ' in the key; '
+             || COALESCE(f.FOUND::VARCHAR, 'n/a') || ' of ' || COALESCE(f.N::VARCHAR, 'n/a') || ' fixed ones found; unasked ' || COALESCE(ROUND(p.UNASKED)::VARCHAR, 'n/a')
+             || ' vs goodwill ' || COALESCE(ROUND(p.GOODWILL)::VARCHAR, 'n/a') || '; view ' || COALESCE(v.SHORT_OUTAGE_MONTHS::VARCHAR, 'n/a'))
+FROM o CROSS JOIN f CROSS JOIN p
+LEFT JOIN v ON TRUE;
+
+-- SLA credits owed (2td_sla_accrual.sql): one row per SLA month with a credit; the formula gives every booked credit within
+-- two cents, a fee billed twice counted once; every credit booked is in the answer key with its amount; only the months whose bill is not
+-- issued yet are owed; the balance at the end of the data is what they add up to; SV_SERVICE_QUALITY reads the same.
+WITH a AS (
+    SELECT COUNT(*) AS N, COUNT_IF(STATUS = 'Creditado') AS BOOKED, COUNT_IF(STATUS = 'Por creditar') AS OWED_N,
+           SUM(IFF(STATUS = 'Por creditar', OWED_EUR, 0)) AS OWED, COUNT_IF(STATUS = 'Creditado' AND ABS(OWED_EUR - ROUND(MONTHLY_FEE_EUR * CREDIT_PCT / 100, 2)) > 0.02) AS OFF_FORMULA,
+           COUNT_IF(STATUS = 'Por creditar' AND CREDIT_BILL_MONTH <= (SELECT MAX(BILL_MONTH) FROM SID_ANALYTICS.SEMANTIC.FCT_BILL_LINE WHERE NOT IS_CREDIT_NOTE AND BILL_DATE IS NOT NULL)) AS OWED_BUT_BILLED
+    FROM SID_ANALYTICS.SEMANTIC.FCT_SLA_ACCRUAL
+), m AS (
+    SELECT COUNT(*) AS N FROM SID_ANALYTICS.SEMANTIC.FCT_SLA_MONTH WHERE CREDIT_PCT > 0
+), k AS (
+    -- the SLA credits the data was built with: a CREDITO line on the next month's bill (W_CHARGE, W_BILL)
+    SELECT COUNT(*) AS N, COUNT_IF(a.SLA_ID IS NULL OR ABS(-c.EUR - a.OWED_EUR) > 0.005) AS DIFFER
+    FROM (SELECT b.CUST_N, b.MONTH_START, SUM(c.AMOUNT_NET) AS EUR
+          FROM SID_RAW.SYNTH.W_CHARGE c JOIN SID_RAW.SYNTH.W_BILL b ON b.BILL_N = c.BILL_N
+          WHERE c.CHARGE_TYPE = 'CREDITO' AND c.DESCRIPTION LIKE 'Crédito SLA%'
+          GROUP BY 1, 2) c
+    LEFT JOIN SID_ANALYTICS.SEMANTIC.FCT_SLA_ACCRUAL a ON a.STATUS = 'Creditado' AND a.CUSTOMER_ID = c.CUST_N + 1050000000000000
+     AND a.MONTH_START = DATEADD(month, -1, c.MONTH_START)
+), b AS (
+    SELECT OWED_EUR FROM SID_ANALYTICS.SEMANTIC.FCT_SLA_ACCRUAL_MONTH WHERE MONTH_START = (SELECT MAX(MONTH_START) FROM SID_ANALYTICS.SEMANTIC.FCT_SLA_ACCRUAL_MONTH)
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_SERVICE_QUALITY METRICS sla_accruals.sla_months_with_credit)
+)
+SELECT IFF(COALESCE(a.N > 0 AND a.N = m.N AND a.OFF_FORMULA = 0 AND k.N = a.BOOKED AND k.DIFFER = 0 AND a.OWED_BUT_BILLED = 0 AND ABS(b.OWED_EUR - a.OWED) < 0.01
+                    AND v.SLA_MONTHS_WITH_CREDIT = a.N, FALSE),
+           'OK (SLA credits owed): ' || a.N || ' SLA months with a credit, ' || a.BOOKED || ' credited as in the answer key; EUR ' || ROUND(a.OWED, 2) || ' owed on '
+             || a.OWED_N || ' at the end of the data',
+           'CHECK FAILED (SLA credits owed): ' || COALESCE(a.N::VARCHAR, 'n/a') || ' rows for ' || COALESCE(m.N::VARCHAR, 'n/a') || ' SLA months; '
+             || COALESCE(a.OFF_FORMULA::VARCHAR, 'n/a') || ' off the formula; ' || COALESCE(k.N::VARCHAR, 'n/a') || ' in the key for ' || COALESCE(a.BOOKED::VARCHAR, 'n/a')
+             || ' booked, ' || COALESCE(k.DIFFER::VARCHAR, 'n/a') || ' differing; ' || COALESCE(a.OWED_BUT_BILLED::VARCHAR, 'n/a') || ' owed though billed; balance '
+             || COALESCE(b.OWED_EUR::VARCHAR, 'n/a') || ' vs ' || COALESCE(a.OWED::VARCHAR, 'n/a') || '; view ' || COALESCE(v.SLA_MONTHS_WITH_CREDIT::VARCHAR, 'n/a'))
+FROM a CROSS JOIN m CROSS JOIN k CROSS JOIN b
+LEFT JOIN v ON TRUE;
+
+-- Spectrum renewal (2ua_spectrum.sql): one row per right of use of frequencies, each with the fee and end the answer
+-- key holds; the rights a renewal decides are exactly those ending on 9 March 2027; every cell's band is on a right;
+-- the hand-back model, tested on the days before 2600 MHz went live, is within 3 points on average; each scenario
+-- that keeps less of the band congests no fewer sector-days; SV_NETWORK_PLAN reads the same rights.
+WITH b AS (
+    SELECT COUNT(*) AS N, COUNT_IF(w.RIGHT_N IS NULL OR ABS(b.ANNUAL_FEE_EUR - w.ANNUAL_FEE_EUR) > 0.01 OR b.VALID_TO <> w.VALID_TO
+                                   OR COALESCE(b.RENEWAL_PROPOSED_TO, '1900-01-01') <> COALESCE(w.RENEWAL_DRAFT_TO, '1900-01-01')) AS DISAGREE,
+           COUNT_IF(b.ENDS_IN_2027 <> (b.DECISION <> 'Fora desta renovação')) AS DECISION_OFF, SUM(b.CELLS) AS CELLS,
+           SUM(IFF(b.ENDS_IN_2027, b.ANNUAL_FEE_EUR, 0)) AS FEE_2027
+    FROM SID_ANALYTICS.SEMANTIC.FCT_SPECTRUM_BAND b
+    LEFT JOIN SID_RAW.SYNTH.W_SPECTRUM_RIGHT w ON w.RIGHT_N = b.LICENCE_ITEM_ID - 3510000000000000
+), c AS (
+    SELECT COUNT(*) AS N FROM SID_ANALYTICS.SEMANTIC.DIM_CELL WHERE ON_AIR_DATE <= (SELECT MAX(SNAPSHOT_DATE) FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH)
+), t AS (
+    SELECT COUNT(*) AS N, AVG(ABS_ERROR_PCT) AS MAE FROM SID_ANALYTICS.SEMANTIC.FCT_SPECTRUM_BACKTEST
+), s AS (
+    SELECT COUNT(*) AS N, COUNT_IF(DAYS_OVER_80 < PREV) AS FEWER
+    FROM (SELECT DAYS_OVER_80, LAG(DAYS_OVER_80, 1, 0) OVER (ORDER BY SCENARIO_ORDER) AS PREV FROM SID_ANALYTICS.SEMANTIC.FCT_SPECTRUM_SCENARIO WHERE SCENARIO_ORDER <= 3)
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_NETWORK_PLAN METRICS spectrum_bands.spectrum_fee_eur)
+)
+SELECT IFF(COALESCE(b.N = 7 AND b.DISAGREE = 0 AND b.DECISION_OFF = 0 AND b.CELLS = c.N AND t.N > 0 AND t.MAE <= 3 AND s.N = 3 AND s.FEWER = 0
+                    AND v.SPECTRUM_FEE_EUR = (SELECT SUM(ANNUAL_FEE_EUR) FROM SID_ANALYTICS.SEMANTIC.FCT_SPECTRUM_BAND), FALSE),
+           'OK (spectrum renewal): 7 rights as in the answer key, EUR ' || ROUND(b.FEE_2027) || ' a year of them ending on 9 March 2027; the hand-back model within '
+             || ROUND(t.MAE, 1) || ' points on ' || t.N || ' sectors',
+           'CHECK FAILED (spectrum renewal): ' || COALESCE(b.N::VARCHAR, 'n/a') || ' rights, ' || COALESCE(b.DISAGREE::VARCHAR, 'n/a') || ' disagreeing with the answer key, '
+             || COALESCE(b.DECISION_OFF::VARCHAR, 'n/a') || ' with the wrong decision; cells ' || COALESCE(b.CELLS::VARCHAR, 'n/a') || ' vs ' || COALESCE(c.N::VARCHAR, 'n/a')
+             || '; back-test ' || COALESCE(ROUND(t.MAE, 2)::VARCHAR, 'n/a') || ' points on ' || COALESCE(t.N::VARCHAR, 'n/a') || '; scenarios out of order '
+             || COALESCE(s.FEWER::VARCHAR, 'n/a') || '; view ' || COALESCE(v.SPECTRUM_FEE_EUR::VARCHAR, 'n/a'))
+FROM b CROSS JOIN c CROSS JOIN t CROSS JOIN s
+LEFT JOIN v ON TRUE;
+
+-- Backhaul capacity plan (2ub_backhaul.sql): every widening the data was built with is a link and quarter the review
+-- widened in SID, with the same hot days at the step, and no other; a link is widened exactly when it ran 10 hot days
+-- or more at its step; the nowcast on day 54 caught at least three in four widenings at a precision of at least three in
+-- four; SV_NETWORK_PLAN reads the same links.
+WITH q AS (
+    SELECT COUNT_IF(IS_WIDENED) AS WIDENED, COUNT_IF((HOT_DAYS >= 10) <> IS_WIDENED) AS RULE_OFF FROM SID_ANALYTICS.SEMANTIC.FCT_BACKHAUL_QUARTER
+), k AS (
+    SELECT COUNT(*) AS N, COUNT_IF(q.LINK_ID IS NULL OR NOT q.IS_WIDENED OR q.HOT_DAYS <> u.HOT_DAYS) AS DISAGREE
+    FROM SID_RAW.SYNTH.W_BACKHAUL_UPGRADE u
+    LEFT JOIN SID_ANALYTICS.SEMANTIC.FCT_BACKHAUL_QUARTER q ON q.LINK_ID = u.LINK_N + 3110000000000000 AND q.QUARTER_START = u.ORDER_Q
+), t AS (
+    SELECT SUM(CAUGHT) / NULLIF(SUM(FLAGGED), 0) AS PRECISION_, SUM(CAUGHT) / NULLIF(SUM(WIDENED), 0) AS RECALL_ FROM SID_ANALYTICS.SEMANTIC.FCT_BACKHAUL_BACKTEST
+), n AS (
+    SELECT COUNT(*) AS N, COUNT_IF(STATUS IN ('Ampliar', 'Provável')) AS TO_WIDEN FROM SID_ANALYTICS.SEMANTIC.FCT_BACKHAUL_NOWCAST
+), l AS (
+    SELECT COUNT(DISTINCT BACKHAUL_LINK_ID) AS N FROM SID_ANALYTICS.SEMANTIC.DIM_SITE WHERE BACKHAUL_LINK_ID IS NOT NULL
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_NETWORK_PLAN METRICS backhaul_nowcast.backhaul_links)
+)
+SELECT IFF(COALESCE(k.N > 0 AND k.N = q.WIDENED AND k.DISAGREE = 0 AND q.RULE_OFF = 0 AND t.PRECISION_ >= 0.75 AND t.RECALL_ >= 0.75 AND n.N = l.N
+                    AND v.BACKHAUL_LINKS = n.N, FALSE),
+           'OK (backhaul capacity plan): ' || k.N || ' widenings, every one as in the answer key; the nowcast on day 54 caught ' || ROUND(100 * t.RECALL_)
+             || '% at ' || ROUND(100 * t.PRECISION_) || '% precision; ' || n.TO_WIDEN || ' links to widen after this quarter',
+           'CHECK FAILED (backhaul capacity plan): ' || COALESCE(q.WIDENED::VARCHAR, 'n/a') || ' widened for ' || COALESCE(k.N::VARCHAR, 'n/a') || ' in the key, '
+             || COALESCE(k.DISAGREE::VARCHAR, 'n/a') || ' disagreeing; rule off ' || COALESCE(q.RULE_OFF::VARCHAR, 'n/a') || '; nowcast ' || COALESCE(ROUND(t.PRECISION_, 3)::VARCHAR, 'n/a')
+             || ' / ' || COALESCE(ROUND(t.RECALL_, 3)::VARCHAR, 'n/a') || '; links ' || COALESCE(n.N::VARCHAR, 'n/a') || ' vs ' || COALESCE(l.N::VARCHAR, 'n/a')
+             || '; view ' || COALESCE(v.BACKHAUL_LINKS::VARCHAR, 'n/a'))
+FROM q CROSS JOIN k CROSS JOIN t CROSS JOIN n CROSS JOIN l
+LEFT JOIN v ON TRUE;
+
+-- Roaming partner scorecard (2va_roaming_partners.sql): every roaming partner and month the data was built with is a
+-- settlement here, with the same GB each way and the same money owed each way to the cent; the years add up to the
+-- months; a partner is net outbound exactly when we owed it more than it owed us, and one owing money past due is to be
+-- chased; SV_PARTNER_PLAN reads the same partners.
+WITH k AS (
+    SELECT s.ORG_N + 1200000000000000 AS PARTNER_ID, s.MONTH_START,
+           SUM(IFF(l.DIRECTION = 'A_RECEBER' AND l.SERVICE = 'DADOS', l.VOLUME, 0)) AS GB_IN, SUM(IFF(l.DIRECTION = 'A_PAGAR' AND l.SERVICE = 'DADOS', l.VOLUME, 0)) AS GB_OUT,
+           SUM(IFF(l.DIRECTION = 'A_RECEBER', l.AMOUNT_EUR, 0)) AS REC, SUM(IFF(l.DIRECTION = 'A_PAGAR', l.AMOUNT_EUR, 0)) AS PAY
+    FROM SID_RAW.SYNTH.W_SETTLEMENT s JOIN SID_RAW.SYNTH.W_SETTLEMENT_LINE l ON l.SETTLEMENT_N = s.SETTLEMENT_N
+    WHERE s.KIND = 'ROAMING'
+    GROUP BY 1, 2
+), c AS (
+    SELECT COUNT(*) AS N, COUNT(r.SETTLEMENT_ID) AS FOUND,
+           COUNT_IF(ABS(r.GB_IN - k.GB_IN) > 0.01 OR ABS(r.GB_OUT - k.GB_OUT) > 0.01 OR ABS(r.RECEIVABLE_EUR - k.REC) > 0.01 OR ABS(r.PAYABLE_EUR - k.PAY) > 0.01) AS DISAGREE
+    FROM k LEFT JOIN SID_ANALYTICS.SEMANTIC.FCT_ROAMING_SETTLEMENT r ON r.PARTNER_ID = k.PARTNER_ID AND r.SERVICE_MONTH = k.MONTH_START
+), s AS (
+    SELECT COUNT(*) AS N, SUM(NET_EUR) AS NET FROM SID_ANALYTICS.SEMANTIC.FCT_ROAMING_SETTLEMENT
+), p AS (
+    SELECT SUM(SETTLEMENTS) AS N, SUM(NET_EUR) AS NET, COUNT_IF(IS_NET_OUTBOUND <> (PAYABLE_EUR > RECEIVABLE_EUR)) AS OUTBOUND_OFF,
+           COUNT_IF(OVERDUE_EUR > 0 AND ACTION <> 'Cobrar') AS NOT_CHASED, COUNT(DISTINCT PARTNER_ID) AS PARTNERS
+    FROM SID_ANALYTICS.SEMANTIC.FCT_ROAMING_PARTNER
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_PARTNER_PLAN METRICS roaming_partners.partner_net_eur)
+)
+SELECT IFF(COALESCE(c.N > 0 AND c.FOUND = c.N AND c.DISAGREE = 0 AND s.N = c.N AND p.N = s.N AND ABS(p.NET - s.NET) < 0.01 AND p.OUTBOUND_OFF = 0
+                    AND p.NOT_CHASED = 0 AND ABS(v.PARTNER_NET_EUR - p.NET) < 0.01, FALSE),
+           'OK (roaming partners): ' || p.PARTNERS || ' partners over ' || c.N || ' settlements, every one as in the answer key; net EUR ' || ROUND(p.NET),
+           'CHECK FAILED (roaming partners): ' || COALESCE(c.FOUND::VARCHAR, 'n/a') || ' of ' || COALESCE(c.N::VARCHAR, 'n/a') || ' settlements found, '
+             || COALESCE(c.DISAGREE::VARCHAR, 'n/a') || ' disagreeing; ' || COALESCE(s.N::VARCHAR, 'n/a') || ' rows; years ' || COALESCE(p.N::VARCHAR, 'n/a')
+             || '; outbound flag off ' || COALESCE(p.OUTBOUND_OFF::VARCHAR, 'n/a') || ', overdue not chased ' || COALESCE(p.NOT_CHASED::VARCHAR, 'n/a')
+             || '; view ' || COALESCE(v.PARTNER_NET_EUR::VARCHAR, 'n/a'))
+FROM c CROSS JOIN s CROSS JOIN p
+LEFT JOIN v ON TRUE;
+
+-- Interconnect balance (2vd_interconnect.sql): every operator, month and kind of termination the data was built with is
+-- here with the same minutes and money each way to the cent, and nothing else; SV_PARTNER_PLAN reads the same balance.
+WITH k AS (
+    SELECT s.ORG_N + 1200000000000000 AS PARTNER_ID, s.MONTH_START, IFF(l.SERVICE = 'TERMINACAO_FIXA', 'Terminação fixa', 'Terminação móvel') AS TERMINATION,
+           SUM(IFF(l.DIRECTION = 'A_RECEBER', l.VOLUME, 0)) AS MIN_IN, SUM(IFF(l.DIRECTION = 'A_PAGAR', l.VOLUME, 0)) AS MIN_OUT,
+           SUM(IFF(l.DIRECTION = 'A_RECEBER', l.AMOUNT_EUR, 0)) AS REC, SUM(IFF(l.DIRECTION = 'A_PAGAR', l.AMOUNT_EUR, 0)) AS PAY
+    FROM SID_RAW.SYNTH.W_SETTLEMENT s JOIN SID_RAW.SYNTH.W_SETTLEMENT_LINE l ON l.SETTLEMENT_N = s.SETTLEMENT_N
+    WHERE s.KIND = 'INTERLIGACAO'
+    GROUP BY 1, 2, 3
+), c AS (
+    SELECT COUNT(*) AS N, COUNT(i.PARTNER_ID) AS FOUND,
+           COUNT_IF(ABS(i.MINUTES_IN - k.MIN_IN) > 0.5 OR ABS(i.MINUTES_OUT - k.MIN_OUT) > 0.5 OR ABS(i.RECEIVABLE_EUR - k.REC) > 0.01 OR ABS(i.PAYABLE_EUR - k.PAY) > 0.01) AS DISAGREE
+    FROM k LEFT JOIN SID_ANALYTICS.SEMANTIC.FCT_INTERCONNECT_MONTH i ON i.PARTNER_ID = k.PARTNER_ID AND i.SERVICE_MONTH = k.MONTH_START AND i.TERMINATION = k.TERMINATION
+), t AS (
+    SELECT COUNT(*) AS N, SUM(NET_EUR) AS NET FROM SID_ANALYTICS.SEMANTIC.FCT_INTERCONNECT_MONTH
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_PARTNER_PLAN METRICS interconnect.interconnect_net_eur)
+)
+SELECT IFF(COALESCE(c.N > 0 AND c.FOUND = c.N AND c.DISAGREE = 0 AND t.N = c.N AND ABS(v.INTERCONNECT_NET_EUR - t.NET) < 0.01, FALSE),
+           'OK (interconnect balance): ' || t.N || ' operator-months, every one as in the answer key; net EUR ' || ROUND(t.NET),
+           'CHECK FAILED (interconnect balance): ' || COALESCE(c.FOUND::VARCHAR, 'n/a') || ' of ' || COALESCE(c.N::VARCHAR, 'n/a') || ' found, '
+             || COALESCE(c.DISAGREE::VARCHAR, 'n/a') || ' disagreeing; ' || COALESCE(t.N::VARCHAR, 'n/a') || ' rows; view ' || COALESCE(v.INTERCONNECT_NET_EUR::VARCHAR, 'n/a'))
+FROM c CROSS JOIN t
+LEFT JOIN v ON TRUE;
+
+-- UK roaming (2xa_roaming_portfolio.sql): each month's data EE carried for our customers is EE's outbound data in the
+-- answer key; the lines' share of it adds up to it, year by year; the surcharges are the UK fair-use surcharges SID
+-- rated; a cap reaches no more data than there is, and saves and earns nothing negative; SV_PRICING reads the same.
+WITH k AS (
+    SELECT l.MONTH_START, SUM(l.VOLUME) AS GB
+    FROM SID_RAW.SYNTH.W_SETTLEMENT_LINE l JOIN SID_RAW.SYNTH.W_SETTLEMENT s ON s.SETTLEMENT_N = l.SETTLEMENT_N
+    JOIN SID_ANALYTICS.SEMANTIC.DIM_PARTNER p ON p.PARTNER_ID = s.ORG_N + 1200000000000000 AND p.COUNTRY = 'Reino Unido'
+    WHERE s.KIND = 'ROAMING' AND l.DIRECTION = 'A_PAGAR' AND l.SERVICE = 'DADOS'
+    GROUP BY 1
+), m AS (
+    SELECT COUNT(*) AS N, COUNT(k.MONTH_START) AS FOUND, COUNT_IF(ABS(m.GB_OUT - k.GB) > 0.01) AS DISAGREE, SUM(m.SURCHARGE_EUR) AS SURCHARGE
+    FROM SID_ANALYTICS.SEMANTIC.FCT_UK_ROAMING_MONTH m LEFT JOIN k ON k.MONTH_START = m.MONTH_START
+), y AS (
+    SELECT COUNT_IF(ABS(l.GB - m.GB) > 0.5) AS OFF
+    FROM (SELECT YEAR, SUM(UK_GB) AS GB FROM SID_ANALYTICS.SEMANTIC.FCT_UK_ROAMING_LINE GROUP BY 1) l
+    JOIN (SELECT YEAR(MONTH_START) AS YEAR, SUM(GB_OUT) AS GB FROM SID_ANALYTICS.SEMANTIC.FCT_UK_ROAMING_MONTH GROUP BY 1) m ON m.YEAR = l.YEAR
+), r AS (
+    SELECT SUM(AMOUNT_EUR) AS EUR FROM SID_ANALYTICS.SEMANTIC.FCT_RATED_USAGE
+    WHERE COUNTRY = 'Reino Unido' AND CHARGE_KIND_CODE = 'UP-SOBRETAXA-UE' AND USAGE_MONTH IN (SELECT MONTH_START FROM SID_ANALYTICS.SEMANTIC.FCT_UK_ROAMING_MONTH)
+), o AS (
+    SELECT COUNT_IF(c.GB > a.GB + 0.01 OR c.SAVED_EUR < 0 OR c.EARNED_EUR < 0) AS OFF, COUNT(*) AS N
+    FROM SID_ANALYTICS.SEMANTIC.FCT_UK_ROAMING_OPTION c JOIN SID_ANALYTICS.SEMANTIC.FCT_UK_ROAMING_OPTION a ON a.YEAR = c.YEAR AND a.OPTION_CODE = 'MANTER'
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_PRICING METRICS uk_months.uk_gb_out)
+)
+SELECT IFF(COALESCE(m.N > 0 AND m.FOUND = m.N AND m.DISAGREE = 0 AND y.OFF = 0 AND ABS(m.SURCHARGE - r.EUR) < 0.01 AND o.N > 0 AND o.OFF = 0
+                    AND ABS(v.UK_GB_OUT - (SELECT SUM(GB_OUT) FROM SID_ANALYTICS.SEMANTIC.FCT_UK_ROAMING_MONTH)) < 0.01, FALSE),
+           'OK (UK roaming): ' || m.N || ' months of EE data, every one as in the answer key; the lines add up to it; EUR ' || ROUND(m.SURCHARGE) || ' of UK surcharges',
+           'CHECK FAILED (UK roaming): ' || COALESCE(m.FOUND::VARCHAR, 'n/a') || ' of ' || COALESCE(m.N::VARCHAR, 'n/a') || ' months found, ' || COALESCE(m.DISAGREE::VARCHAR, 'n/a')
+             || ' disagreeing; years off ' || COALESCE(y.OFF::VARCHAR, 'n/a') || '; surcharges ' || COALESCE(m.SURCHARGE::VARCHAR, 'n/a') || ' vs ' || COALESCE(r.EUR::VARCHAR, 'n/a')
+             || '; options off ' || COALESCE(o.OFF::VARCHAR, 'n/a') || '; view ' || COALESCE(v.UK_GB_OUT::VARCHAR, 'n/a'))
+FROM m CROSS JOIN y CROSS JOIN r CROSS JOIN o
+LEFT JOIN v ON TRUE;
+
+-- Sales calendar forecast (2wa_sales_calendar.sql): one row per day from October 2024 to 60 days after the data; on the
+-- November and December 2025 test the forecast misses by under 8% a day on average and by less than half the
+-- same-weekday rule, and lands Black Friday 2025 within 10%; every Black Friday and phone launch the data was built with
+-- is on its day here; on the test the forecast rises and falls with the generator's own calendar weight (correlation
+-- 0.85 or more: the weight leaves out that account managers sell on office days only); SV_MARKET_PLAN reads the same
+-- sign-ups.
+WITH d AS (
+    SELECT COUNT(*) AS N, DATEDIFF(day, MIN(DAY), MAX(DAY)) + 1 AS SPAN,
+           AVG(IFF(PART = 'Teste', ABS(TEST_FORECAST - FIRST_ORDERS) / NULLIF(FIRST_ORDERS, 0), NULL)) AS TEST_ERR,
+           AVG(IFF(PART = 'Teste', ABS(BASELINE - FIRST_ORDERS) / NULLIF(FIRST_ORDERS, 0), NULL)) AS BASE_ERR,
+           MAX(IFF(PART = 'Teste' AND EVENT = 'Black Friday', ABS(TEST_FORECAST - FIRST_ORDERS) / NULLIF(FIRST_ORDERS, 0), NULL)) AS BF_ERR,
+           COUNT_IF(PART = 'Previsão') AS AHEAD, SUM(FIRST_ORDERS) AS ORDERS
+    FROM SID_ANALYTICS.SEMANTIC.FCT_SALES_DAY
+), k AS (
+    SELECT COUNT_IF(w.IS_BLACK_FRIDAY AND s.EVENT <> 'Black Friday') + COUNT_IF(w.IS_LAUNCH_DAY AND s.EVENT <> 'Lançamento de telemóvel') AS EVENTS_OFF,
+           CORR(IFF(s.PART = 'Teste', s.TEST_FORECAST, NULL), IFF(s.PART = 'Teste', w.W, NULL)) AS FORECAST_CORR
+    FROM SID_RAW.SYNTH.W_SALES_DAY w JOIN SID_ANALYTICS.SEMANTIC.FCT_SALES_DAY s ON s.DAY = w.D
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_MARKET_PLAN METRICS sales_days.sign_ups)
+)
+SELECT IFF(COALESCE(d.N = d.SPAN AND d.AHEAD = 60 AND d.TEST_ERR < 0.08 AND d.TEST_ERR < 0.5 * d.BASE_ERR AND d.BF_ERR < 0.10 AND k.EVENTS_OFF = 0
+                    AND k.FORECAST_CORR >= 0.85 AND v.SIGN_UPS = d.ORDERS, FALSE),
+           'OK (sales calendar): November-December 2025 forecast ' || ROUND(100 * d.TEST_ERR, 1) || '% off a day against ' || ROUND(100 * d.BASE_ERR, 1)
+             || '% for the same-weekday rule; Black Friday ' || ROUND(100 * d.BF_ERR, 1) || '% off; it follows the generator''s calendar at ' || ROUND(k.FORECAST_CORR, 3),
+           'CHECK FAILED (sales calendar): ' || COALESCE(d.N::VARCHAR, 'n/a') || ' days for ' || COALESCE(d.SPAN::VARCHAR, 'n/a') || '; ' || COALESCE(d.AHEAD::VARCHAR, 'n/a')
+             || ' ahead; test ' || COALESCE(ROUND(d.TEST_ERR, 4)::VARCHAR, 'n/a') || ' vs baseline ' || COALESCE(ROUND(d.BASE_ERR, 4)::VARCHAR, 'n/a') || '; Black Friday '
+             || COALESCE(ROUND(d.BF_ERR, 4)::VARCHAR, 'n/a') || '; events off ' || COALESCE(k.EVENTS_OFF::VARCHAR, 'n/a') || '; correlation ' || COALESCE(ROUND(k.FORECAST_CORR, 3)::VARCHAR, 'n/a')
+             || '; view ' || COALESCE(v.SIGN_UPS::VARCHAR, 'n/a'))
+FROM d CROSS JOIN k
+LEFT JOIN v ON TRUE;
+
+-- Price position (2wd_price_position.sql): every rival observation the data was built with is in force here on every
+-- month end between its first and last day, at its price; every month end of the data has rival offers; every price
+-- change is a change; SV_MARKET_PLAN reads the same month ends.
+WITH k AS (
+    SELECT COUNT(*) AS N,
+           COUNT_IF(ABS(p.PRICE_EUR - w.MONTHLY_PRICE_EUR) > 0.005) AS PRICE_OFF
+    FROM SID_RAW.SYNTH.W_COMPETITOR_OFFER w
+    JOIN SID_ANALYTICS.SEMANTIC.FCT_PRICE_POSITION_DAY p ON p.OBSERVATION_ID = w.CI_N + 4730000000000000
+), e AS (
+    -- each observation's month ends in force, as the key's validity gives them, against the rows here
+    SELECT COUNT(*) AS EXPECTED, COUNT(p.OBSERVATION_ID) AS FOUND
+    FROM SID_RAW.SYNTH.W_COMPETITOR_OFFER w
+    JOIN (SELECT MONTH_START, LEAST(LAST_DAY(MONTH_START), (SELECT MAX(SNAPSHOT_DATE) FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH)) AS AT_DATE FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH) c
+      ON c.AT_DATE >= w.VALID_FROM AND (w.VALID_TO IS NULL OR c.AT_DATE <= w.VALID_TO)
+    LEFT JOIN SID_ANALYTICS.SEMANTIC.FCT_PRICE_POSITION_DAY p ON p.OBSERVATION_ID = w.CI_N + 4730000000000000 AND p.AT_DATE = c.AT_DATE
+), m AS (
+    SELECT (SELECT COUNT(*) FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH) AS MONTHS, COUNT(DISTINCT AT_DATE) AS WITH_OFFERS, COUNT(*) AS ROWS_
+    FROM SID_ANALYTICS.SEMANTIC.FCT_PRICE_POSITION_DAY
+), c AS (
+    SELECT COUNT(*) AS N, COUNT_IF(CHANGE_EUR = 0) AS NOT_A_CHANGE FROM SID_ANALYTICS.SEMANTIC.FCT_PRICE_CHANGE
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_MARKET_PLAN METRICS price_position.rival_offers)
+)
+SELECT IFF(COALESCE(k.N > 0 AND k.PRICE_OFF = 0 AND e.EXPECTED > 0 AND e.FOUND = e.EXPECTED AND e.EXPECTED = m.ROWS_ AND m.WITH_OFFERS >= m.MONTHS - 1
+                    AND c.N > 0 AND c.NOT_A_CHANGE = 0 AND v.RIVAL_OFFERS = m.ROWS_, FALSE),
+           'OK (price position): ' || m.ROWS_ || ' rival offer-month ends over ' || m.WITH_OFFERS || ' month ends, every one as in the answer key; ' || c.N || ' price changes',
+           'CHECK FAILED (price position): ' || COALESCE(k.PRICE_OFF::VARCHAR, 'n/a') || ' prices off; ' || COALESCE(e.FOUND::VARCHAR, 'n/a') || ' of '
+             || COALESCE(e.EXPECTED::VARCHAR, 'n/a') || ' offer-month ends found, ' || COALESCE(m.ROWS_::VARCHAR, 'n/a') || ' rows; month ends ' || COALESCE(m.WITH_OFFERS::VARCHAR, 'n/a')
+             || ' of ' || COALESCE(m.MONTHS::VARCHAR, 'n/a') || '; changes ' || COALESCE(c.N::VARCHAR, 'n/a') || '; view ' || COALESCE(v.RIVAL_OFFERS::VARCHAR, 'n/a'))
+FROM k CROSS JOIN e CROSS JOIN m CROSS JOIN c
+LEFT JOIN v ON TRUE;
+
+-- Bad-debt provision (2sd_bad_debt_provision.sql): one matrix of age and credit rating, learned on the 2025 month ends;
+-- on every 2026 test month end whose write-offs are known it provisions within 20% of what was later written off (it
+-- runs 3% to 16% high, as its file says), far nearer than provisioning only what is over 90 days past due; every
+-- month end of the receivables has its provision; SV_FINANCE reads the same provisions.
+WITH t AS (
+    SELECT COUNT(*) AS N, MAX(ABS(ERROR_PCT)) AS WORST, AVG(ABS(PROVISION_90_DAYS_EUR - WRITTEN_OFF_LATER_EUR) / NULLIF(WRITTEN_OFF_LATER_EUR, 0)) AS D90_ERR,
+           AVG(ABS(ERROR_PCT)) AS AVG_ERR
+    FROM SID_ANALYTICS.SEMANTIC.FCT_PROVISION_MONTH WHERE PERIOD = 'Teste'
+), m AS (
+    SELECT (SELECT COUNT(DISTINCT MONTH_END) FROM SID_ANALYTICS.SEMANTIC.FCT_RECEIVABLE_MONTH) AS RECEIVABLE_MONTHS, COUNT(*) AS PROVISION_MONTHS, SUM(PROVISION_EUR) AS PROVISION
+    FROM SID_ANALYTICS.SEMANTIC.FCT_PROVISION_MONTH
+), r AS (
+    SELECT COUNT(*) AS CELLS, COUNT_IF(LOSS_RATE < 0 OR LOSS_RATE > 1) AS OFF FROM SID_ANALYTICS.SEMANTIC.FCT_PROVISION_RATE
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_FINANCE METRICS provisions.provision_eur)
+)
+SELECT IFF(COALESCE(t.N > 0 AND t.WORST <= 0.20 AND t.AVG_ERR < t.D90_ERR AND m.PROVISION_MONTHS >= m.RECEIVABLE_MONTHS - 2 AND r.CELLS > 0 AND r.OFF = 0
+                    AND ABS(v.PROVISION_EUR - m.PROVISION) < 0.01, FALSE),
+           'OK (bad-debt provision): ' || t.N || ' test month ends within ' || ROUND(100 * t.WORST, 1) || '% of the write-offs (over-90-days rule: ' || ROUND(100 * t.D90_ERR) || '% off)',
+           'CHECK FAILED (bad-debt provision): ' || COALESCE(t.N::VARCHAR, 'n/a') || ' test month ends, worst ' || COALESCE(ROUND(t.WORST, 4)::VARCHAR, 'n/a') || ', average '
+             || COALESCE(ROUND(t.AVG_ERR, 4)::VARCHAR, 'n/a') || ' against ' || COALESCE(ROUND(t.D90_ERR, 4)::VARCHAR, 'n/a') || '; months ' || COALESCE(m.PROVISION_MONTHS::VARCHAR, 'n/a')
+             || ' of ' || COALESCE(m.RECEIVABLE_MONTHS::VARCHAR, 'n/a') || '; rates off ' || COALESCE(r.OFF::VARCHAR, 'n/a') || '; view ' || COALESCE(v.PROVISION_EUR::VARCHAR, 'n/a'))
+FROM t CROSS JOIN m CROSS JOIN r
+LEFT JOIN v ON TRUE;
+
+-- Year-end landing (2ya_landing.sql): nine KPIs for each plan year; the actuals to October are what the semantic views
+-- give; the 2025 test lands within 2% of the actual year for every flow and stock but complaints (within 5%: the
+-- December price letter adds a wave no method sees) and within 1 point for the rates; the plan is the plan's targets;
+-- SV_FINANCE reads the same landing.
+WITH l AS (
+    SELECT COUNT_IF(YEAR = 2025) AS N25, COUNT_IF(YEAR = 2026) AS N26,
+           COUNT_IF(YEAR = 2025 AND KPI_KIND <> 'Taxa' AND KPI_CODE <> 'RECLAMACOES' AND ABS(LANDING_ERROR_PCT) > 0.02) AS FLOW_OFF,
+           COUNT_IF(YEAR = 2025 AND KPI_CODE = 'RECLAMACOES' AND ABS(LANDING_ERROR_PCT) > 0.05) AS COMPLAINTS_OFF,
+           COUNT_IF(YEAR = 2025 AND KPI_KIND = 'Taxa' AND ABS(LANDING_ERROR_PCT) > 0.01 * IFF(KPI_CODE = 'DISPONIBILIDADE', 100, 1)) AS RATE_OFF,
+           MAX(IFF(YEAR = 2025, ABS(LANDING_ERROR_PCT), NULL)) AS WORST,
+           MAX(IFF(YEAR = 2026 AND KPI_CODE = 'RECEITA', ACTUAL_TO_OCT, NULL)) AS REV_TO_OCT,
+           MAX(IFF(YEAR = 2026 AND KPI_CODE = 'RECEITA', PLAN, NULL)) AS REV_PLAN, MAX(IFF(YEAR = 2026 AND KPI_CODE = 'RECEITA', LANDING, NULL)) AS REV_LANDING
+    FROM SID_ANALYTICS.SEMANTIC.FCT_LANDING
+), a AS (
+    SELECT SUM(RETAIL_REVENUE) AS REV FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_REVENUE METRICS retail_revenue DIMENSIONS months.month_label
+                                                         WHERE months.month_label BETWEEN '2026-01' AND '2026-10')
+), p AS (
+    SELECT SUM(RETAIL_REVENUE_TARGET) AS REV FROM SID_ANALYTICS.SEMANTIC.FCT_PLAN_MONTH WHERE PLAN_YEAR = 2026
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_FINANCE METRICS landing.year_landing WHERE landing.kpi_code = 'RECEITA' AND landing.landing_year = 2026)
+)
+SELECT IFF(COALESCE(l.N25 = 9 AND l.N26 = 9 AND l.FLOW_OFF = 0 AND l.COMPLAINTS_OFF = 0 AND l.RATE_OFF = 0 AND ABS(l.REV_TO_OCT - a.REV) < 1
+                    AND ABS(l.REV_PLAN - p.REV) < 1 AND ABS(v.YEAR_LANDING - l.REV_LANDING) < 1, FALSE),
+           'OK (year-end landing): 9 KPIs; the 2025 test within ' || ROUND(100 * l.WORST, 1) || '% of the actual year; 2026 revenue lands at EUR '
+             || ROUND(l.REV_LANDING / 1e6, 2) || 'M against a plan of EUR ' || ROUND(l.REV_PLAN / 1e6, 2) || 'M',
+           'CHECK FAILED (year-end landing): ' || COALESCE(l.N25::VARCHAR, 'n/a') || ' and ' || COALESCE(l.N26::VARCHAR, 'n/a') || ' KPIs; off: ' || COALESCE(l.FLOW_OFF::VARCHAR, 'n/a')
+             || ' flows, ' || COALESCE(l.COMPLAINTS_OFF::VARCHAR, 'n/a') || ' complaints, ' || COALESCE(l.RATE_OFF::VARCHAR, 'n/a') || ' rates; revenue to October '
+             || COALESCE(l.REV_TO_OCT::VARCHAR, 'n/a') || ' vs ' || COALESCE(a.REV::VARCHAR, 'n/a') || '; plan ' || COALESCE(l.REV_PLAN::VARCHAR, 'n/a') || ' vs '
+             || COALESCE(p.REV::VARCHAR, 'n/a') || '; view ' || COALESCE(v.YEAR_LANDING::VARCHAR, 'n/a'))
+FROM l CROSS JOIN a CROSS JOIN p
+LEFT JOIN v ON TRUE;
+
+-- Loyalty points liability (2yb_loyalty_liability.sql): one row per member at the end of the data, holding together the
+-- balance the answer key holds; the breakage estimated from SID is within 2 points of the breakage the redemption draws
+-- the data was built with give the same balances; every member the estimate takes to redeem is a redeemer in them; the
+-- months add up; SV_FINANCE reads the same liability.
+WITH m AS (
+    SELECT COUNT(*) AS N, SUM(BALANCE_POINTS) AS BAL, SUM(TO_REDEEM_POINTS) AS EST, SUM(LIABILITY_EUR) AS LIABILITY,
+           SUM(IFF(SID_RAW.SYNTH.SYN_U(CUSTOMER_ID - 1050000000000000, 'burnact') < 0.60,
+                   LEAST(GREATEST((0.30 + 0.60 * SID_RAW.SYNTH.SYN_U(CUSTOMER_ID - 1050000000000000, 'burnshare')) * POINTS_EARNED - POINTS_REDEEMED, 0), BALANCE_POINTS), 0)) AS TRUTH,
+           COUNT_IF(MEMBER_CLASS = 'Resgata' AND SID_RAW.SYNTH.SYN_U(CUSTOMER_ID - 1050000000000000, 'burnact') >= 0.60) AS FALSE_REDEEMERS
+    FROM SID_ANALYTICS.SEMANTIC.FCT_LOYALTY_MEMBER
+), k AS (
+    SELECT SUM(BALANCE) AS BAL FROM SID_RAW.SYNTH.W_LOYALTY_BALANCE WHERE MONTH_START = (SELECT MAX(MONTH_START) FROM SID_RAW.SYNTH.W_LOYALTY_BALANCE)
+), t AS (
+    SELECT BALANCE_POINTS AS BAL FROM SID_ANALYTICS.SEMANTIC.FCT_LOYALTY_POINTS_MONTH WHERE MONTH_START = (SELECT MAX(MONTH_START) FROM SID_ANALYTICS.SEMANTIC.FCT_LOYALTY_POINTS_MONTH)
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_FINANCE METRICS loyalty_members.points_liability_eur)
+)
+SELECT IFF(COALESCE(m.N > 0 AND m.BAL = k.BAL AND m.BAL = t.BAL AND ABS((1 - m.EST / m.BAL) - (1 - m.TRUTH / m.BAL)) <= 0.02 AND m.FALSE_REDEEMERS = 0
+                    AND ABS(v.POINTS_LIABILITY_EUR - m.LIABILITY) < 0.01, FALSE),
+           'OK (loyalty liability): ' || m.N || ' members holding ' || m.BAL || ' points, as in the answer key; breakage ' || ROUND(100 * (1 - m.EST / m.BAL), 1)
+             || '% against ' || ROUND(100 * (1 - m.TRUTH / m.BAL), 1) || '% in the redemption draws; liability EUR ' || ROUND(m.LIABILITY),
+           'CHECK FAILED (loyalty liability): ' || COALESCE(m.N::VARCHAR, 'n/a') || ' members, ' || COALESCE(m.BAL::VARCHAR, 'n/a') || ' points vs key ' || COALESCE(k.BAL::VARCHAR, 'n/a')
+             || ' and months ' || COALESCE(t.BAL::VARCHAR, 'n/a') || '; estimate ' || COALESCE(m.EST::VARCHAR, 'n/a') || ' vs truth ' || COALESCE(ROUND(m.TRUTH)::VARCHAR, 'n/a')
+             || '; false redeemers ' || COALESCE(m.FALSE_REDEEMERS::VARCHAR, 'n/a') || '; view ' || COALESCE(v.POINTS_LIABILITY_EUR::VARCHAR, 'n/a'))
+FROM m CROSS JOIN k CROSS JOIN t
+LEFT JOIN v ON TRUE;
+
+-- Cost of non-quality (2yc_non_quality.sql): twelve items every month; the outage and SLA credits are the credits SID
+-- books, the bills never credited back are the bill checks' findings, the care contacts are the contact centre's; only
+-- billing-error corrections and volumes stay out of the cost; SV_FINANCE reads the same cost.
+WITH n AS (
+    SELECT COUNT(*) AS N, COUNT(DISTINCT MONTH_START) AS MONTHS, COUNT(DISTINCT ITEM_CODE) AS ITEMS,
+           SUM(IFF(ITEM_CODE IN ('CREDITO_AVARIA', 'CREDITO_SLA'), AMOUNT_EUR, 0)) AS CREDITS,
+           SUM(IFF(ITEM_CODE = 'FATURAS_POR_CREDITAR', AMOUNT_EUR, 0)) AS OWED, SUM(IFF(ITEM_KIND = 'Custo', AMOUNT_EUR, 0)) AS CARE,
+           COUNT_IF(NOT IS_LOSS AND ITEM_CODE NOT IN ('ACERTO_FATURACAO', 'VISITAS_FALHADAS', 'RECLAMACOES')) AS LOSS_OFF,
+           SUM(IFF(IS_LOSS, AMOUNT_EUR, 0)) AS COST
+    FROM SID_ANALYTICS.SEMANTIC.FCT_NON_QUALITY_MONTH
+), c AS (
+    SELECT SUM(AMOUNT_EUR) AS EUR FROM SID_ANALYTICS.SEMANTIC.FCT_SERVICE_CREDIT
+    WHERE BILL_DATE IS NOT NULL AND DATE_TRUNC(month, BILL_DATE) IN (SELECT MONTH_START FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH)
+), b AS (
+    SELECT SUM(NEVER_CREDITED_EUR) AS EUR FROM SID_ANALYTICS.SEMANTIC.FCT_BILL_CHECK_FINDING WHERE ISSUE_MONTH IS NOT NULL
+), a AS (
+    SELECT SUM(COST_EUR) AS EUR FROM SID_ANALYTICS.SEMANTIC.FCT_CARE_AUTOMATION
+    WHERE REASON IN ('Avaria técnica', 'Falha de serviço (intempérie)', 'Falha de serviço (incêndio)', 'Reclamação: serviço ainda não reposto', 'Cobertura de rede',
+                     'Equipamento', 'Contestação de fatura')
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_FINANCE METRICS non_quality.non_quality_eur)
+)
+SELECT IFF(COALESCE(n.ITEMS = 12 AND n.N = 12 * n.MONTHS AND ABS(n.CREDITS - c.EUR) < 0.01 AND ABS(n.OWED - b.EUR) < 0.01 AND ABS(n.CARE - a.EUR) < 0.01
+                    AND n.LOSS_OFF = 0 AND ABS(v.NON_QUALITY_EUR - n.COST) < 0.01, FALSE),
+           'OK (cost of non-quality): 12 items over ' || n.MONTHS || ' months; EUR ' || ROUND(n.COST) || ' in all, every item as its source table holds it',
+           'CHECK FAILED (cost of non-quality): ' || COALESCE(n.ITEMS::VARCHAR, 'n/a') || ' items, ' || COALESCE(n.N::VARCHAR, 'n/a') || ' rows over ' || COALESCE(n.MONTHS::VARCHAR, 'n/a')
+             || ' months; credits ' || COALESCE(n.CREDITS::VARCHAR, 'n/a') || ' vs ' || COALESCE(c.EUR::VARCHAR, 'n/a') || '; owed ' || COALESCE(n.OWED::VARCHAR, 'n/a') || ' vs '
+             || COALESCE(b.EUR::VARCHAR, 'n/a') || '; care ' || COALESCE(n.CARE::VARCHAR, 'n/a') || ' vs ' || COALESCE(a.EUR::VARCHAR, 'n/a') || '; loss flags off '
+             || COALESCE(n.LOSS_OFF::VARCHAR, 'n/a') || '; view ' || COALESCE(v.NON_QUALITY_EUR::VARCHAR, 'n/a'))
+FROM n CROSS JOIN c CROSS JOIN b CROSS JOIN a
+LEFT JOIN v ON TRUE;
+
+-- Campaign uplift (2wb_campaign_uplift.sql): every campaign's groups are the answer key's to the customer, and its control
+-- group is the share the data was built to leave out of it (W_CHURN_RULE.CAMPAIGN_TARGET_SHARE) within three standard
+-- errors of a share of that many customers; only targets were contacted, every contact of SID among them; each campaign's
+-- change in leavers by its horizon is within 3.5 standard errors of what being targeted truly changed (in the answer
+-- key, each group's leavers less the same customers' leavers without the retention campaigns, W_CHURN_KEY, the control
+-- group's difference taken off); among the customers with no marketing consent, never reached, no campaign moves churn by
+-- 3.5 standard errors; both retention campaigns lower it; SV_MARKET_PLAN reads the same campaigns.
+WITH r AS (
+    SELECT 1 - MAX(IFF(RULE_CODE = 'CAMPAIGN_TARGET_SHARE', VALUE, NULL)) AS LEFT_OUT FROM SID_RAW.SYNTH.W_CHURN_RULE
+), u AS (
+    SELECT u.*, TRY_TO_NUMBER(SPLIT_PART(u.CAMPAIGN_CODE, '-', 3)) AS CAMPAIGN_N
+    FROM SID_ANALYTICS.SEMANTIC.FCT_CAMPAIGN_UPLIFT u WHERE u.CUT = 'Total'
+), k AS (
+    -- the answer key at each campaign's horizon: its groups, and what being targeted changed
+    SELECT p.CAMPAIGN_N, COUNT_IF(p.ARM = 'ALVO') AS T_N, COUNT_IF(p.ARM = 'CONTROLO') AS C_N,
+           AVG(IFF(p.ARM = 'ALVO', IFF(ck.CHURN_MONTH < u.HORIZON_END, 1, 0) - IFF(ck.CHURN_MONTH_IF_NO_CAMPAIGN < u.HORIZON_END, 1, 0), NULL))
+             - AVG(IFF(p.ARM = 'CONTROLO', IFF(ck.CHURN_MONTH < u.HORIZON_END, 1, 0) - IFF(ck.CHURN_MONTH_IF_NO_CAMPAIGN < u.HORIZON_END, 1, 0), NULL)) AS TRUE_UPLIFT
+    FROM SID_RAW.SYNTH.W_CAMPAIGN_PLAN p
+    JOIN u ON u.CAMPAIGN_N = p.CAMPAIGN_N
+    LEFT JOIN SID_RAW.SYNTH.W_CHURN_KEY ck ON ck.CUST_N = p.CUST_N
+    GROUP BY 1
+), c AS (
+    SELECT COUNT(*) AS N, (SELECT COUNT(DISTINCT CAMPAIGN_N) FROM SID_RAW.SYNTH.W_CAMPAIGN_PLAN) AS KEY_N,
+           COUNT_IF(ABS(u.CONTROL_SHARE - r.LEFT_OUT) > 3.5 * SQRT(r.LEFT_OUT * (1 - r.LEFT_OUT) / (u.TARGETS + u.CONTROLS))) AS SHARE_OFF,
+           MAX(ABS(u.CONTROL_SHARE - r.LEFT_OUT) / SQRT(r.LEFT_OUT * (1 - r.LEFT_OUT) / (u.TARGETS + u.CONTROLS))) AS SHARE_Z,
+           COUNT_IF(u.TARGETS <> k.T_N OR u.CONTROLS <> k.C_N) AS ARMS_OFF,
+           COUNT_IF(ABS(u.CHURN_UPLIFT - k.TRUE_UPLIFT) > 3.5 * u.CHURN_UPLIFT_SE) AS UPLIFT_OFF,
+           MAX(ABS(u.CHURN_UPLIFT - k.TRUE_UPLIFT) / NULLIF(u.CHURN_UPLIFT_SE, 0)) AS UPLIFT_Z,
+           COUNT_IF(u.CAMPAIGN_TYPE = 'Retenção') AS RETENTION, COUNT_IF(u.CAMPAIGN_TYPE = 'Retenção' AND u.CHURN_UPLIFT < 0) AS RETENTION_KEPT,
+           SUM(IFF(u.CAMPAIGN_TYPE = 'Retenção', u.CUSTOMERS_KEPT, 0)) AS KEPT, SUM(u.CONTACTED) AS CONTACTED, SUM(u.TARGETS + u.CONTROLS) AS ELIGIBLE,
+           MIN(u.CONTROL_SHARE) AS MIN_SHARE, MAX(u.CONTROL_SHARE) AS MAX_SHARE
+    FROM u
+    JOIN k ON k.CAMPAIGN_N = u.CAMPAIGN_N
+    CROSS JOIN r
+), x AS (
+    SELECT (SELECT COUNT(*) FROM SID_ANALYTICS.SEMANTIC.FCT_CAMPAIGN_CONTACT) AS CONTACTS,
+           (SELECT COUNT_IF(IS_CONTACTED AND ARM = 'Controlo') FROM SID_ANALYTICS.SEMANTIC.FCT_CAMPAIGN_ELIGIBLE) AS CONTROLS_CONTACTED
+), pl AS (
+    -- the placebo: customers who had consented to no channel the day before the campaign began
+    SELECT COUNT(*) AS N, COUNT_IF(ABS(CHURN_UPLIFT) > 3.5 * CHURN_UPLIFT_SE) AS OFF, MAX(ABS(CHURN_UPLIFT) / NULLIF(CHURN_UPLIFT_SE, 0)) AS Z
+    FROM SID_ANALYTICS.SEMANTIC.FCT_CAMPAIGN_UPLIFT WHERE CUT = 'Perfil de consentimento' AND CUT_VALUE = 'Nenhum'
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_MARKET_PLAN METRICS campaign_uplift.uplift_eligible WHERE campaign_uplift.uplift_cut = 'Total')
+)
+SELECT IFF(COALESCE(c.N > 0 AND c.N = c.KEY_N AND c.SHARE_OFF = 0 AND c.ARMS_OFF = 0 AND c.UPLIFT_OFF = 0
+                    AND c.RETENTION > 0 AND c.RETENTION_KEPT = c.RETENTION AND c.CONTACTED = x.CONTACTS AND x.CONTROLS_CONTACTED = 0
+                    AND pl.N = c.N AND pl.OFF = 0 AND v.UPLIFT_ELIGIBLE = c.ELIGIBLE, FALSE),
+           'OK (campaign uplift): ' || c.N || ' campaigns, control groups ' || ROUND(100 * c.MIN_SHARE, 2) || '%-' || ROUND(100 * c.MAX_SHARE, 2)
+             || '% of the eligible as drawn; every uplift within ' || ROUND(c.UPLIFT_Z, 2) || ' standard errors of what targeting truly changed; the '
+             || c.RETENTION || ' retention campaigns kept ' || ROUND(c.KEPT) || ' customers; no effect where no consent (at most ' || ROUND(pl.Z, 2) || ' standard errors)',
+           'CHECK FAILED (campaign uplift): ' || COALESCE(c.N::VARCHAR, 'n/a') || ' of ' || COALESCE(c.KEY_N::VARCHAR, 'n/a') || ' campaigns; '
+             || COALESCE(c.SHARE_OFF::VARCHAR, 'n/a') || ' control shares off (worst ' || COALESCE(ROUND(c.SHARE_Z, 2)::VARCHAR, 'n/a') || ' standard errors); '
+             || COALESCE(c.ARMS_OFF::VARCHAR, 'n/a') || ' groups unlike the key; ' || COALESCE(c.UPLIFT_OFF::VARCHAR, 'n/a') || ' uplifts off the truth (worst '
+             || COALESCE(ROUND(c.UPLIFT_Z, 2)::VARCHAR, 'n/a') || '); ' || COALESCE(c.RETENTION_KEPT::VARCHAR, 'n/a') || ' of ' || COALESCE(c.RETENTION::VARCHAR, 'n/a')
+             || ' retention campaigns lower churn; contacts ' || COALESCE(c.CONTACTED::VARCHAR, 'n/a') || ' vs ' || COALESCE(x.CONTACTS::VARCHAR, 'n/a')
+             || ', controls contacted ' || COALESCE(x.CONTROLS_CONTACTED::VARCHAR, 'n/a') || '; placebo off ' || COALESCE(pl.OFF::VARCHAR, 'n/a')
+             || '; view ' || COALESCE(v.UPLIFT_ELIGIBLE::VARCHAR, 'n/a'))
+FROM c CROSS JOIN x CROSS JOIN pl
+LEFT JOIN v ON TRUE;
+
+-- Floco scorecard (2wc_floco.sql): the customers Floco won from other operators, estimated from SID by what SnowTelco's own
+-- residential sign-ups lost against prepaid ones when Floco launched, are within 3.5 standard errors of the wins the data
+-- was built with (W_CUSTOMER.ACQ_SOURCE), and so is each segment's count of sign-ups diverted from SnowTelco; the donors of
+-- Floco's ported numbers share out as the operators its wins left (W_CUSTOMER.WON_FROM), each within 3.5 standard errors
+-- of a share of that many port-ins; Floco's sign-ups and the moves to a Floco plan are the answer key's to the customer
+-- (W_MAIN_CONTRACT); the base at the data's last month end counts the movers as well; SV_MARKET_PLAN reads the same wins.
+WITH k AS (
+    SELECT COUNT_IF(ACQ_SOURCE = 'FLOCO_MARKET') AS MARKET, COUNT_IF(BRAND = 'Floco') AS SIGN_UPS,
+           COUNT_IF(ACQ_SOURCE = 'FLOCO_DIVERTED' AND CUST_TYPE = 'RES_MOBILE') AS DIV_MOB,
+           COUNT_IF(ACQ_SOURCE = 'FLOCO_DIVERTED' AND CUST_TYPE = 'RES_BUNDLE') AS DIV_BUN
+    FROM SID_RAW.SYNTH.W_CUSTOMER
+), d AS (
+    SELECT WON_FROM AS DONOR, RATIO_TO_REPORT(COUNT(*)) OVER () AS KEY_SHARE
+    FROM SID_RAW.SYNTH.W_CUSTOMER WHERE ACQ_SOURCE = 'FLOCO_MARKET' GROUP BY 1
+), w AS (
+    SELECT COUNT(*) AS ROWS_,
+           MAX(IFF(SEGMENT_CODE = 'Total', MARKET_WINS, NULL)) AS WINS, MAX(IFF(SEGMENT_CODE = 'Total', MARKET_WINS_SE, NULL)) AS SE,
+           MAX(IFF(SEGMENT_CODE = 'Total', MARKET_WINS_LOW, NULL)) AS LOW, MAX(IFF(SEGMENT_CODE = 'Total', MARKET_WINS_HIGH, NULL)) AS HIGH,
+           MAX(IFF(SEGMENT_CODE = 'Total', FLOCO_SIGN_UPS, NULL)) AS SIGN_UPS, MAX(IFF(SEGMENT_CODE = 'Total', MOVERS, NULL)) AS MOVERS,
+           MAX(IFF(SEGMENT_CODE = 'RES_MOBILE', DIVERTED, NULL)) AS DIV_MOB, MAX(IFF(SEGMENT_CODE = 'RES_MOBILE', MARKET_WINS_SE, NULL)) AS SE_MOB,
+           MAX(IFF(SEGMENT_CODE = 'RES_BUNDLE', DIVERTED, NULL)) AS DIV_BUN, MAX(IFF(SEGMENT_CODE = 'RES_BUNDLE', MARKET_WINS_SE, NULL)) AS SE_BUN
+    FROM SID_ANALYTICS.SEMANTIC.FCT_FLOCO_WINS
+), p AS (
+    SELECT COUNT(*) AS N, (SELECT COUNT(*) FROM d) AS KEY_N,
+           COUNT_IF(ABS(f.FLOCO_SHARE - d.KEY_SHARE) > 3.5 * SQRT(d.KEY_SHARE * (1 - d.KEY_SHARE) / f.ALL_)) AS OFF,
+           MAX(ABS(f.FLOCO_SHARE - d.KEY_SHARE)) AS WORST
+    FROM (SELECT *, SUM(FLOCO_PORT_INS) OVER () AS ALL_ FROM SID_ANALYTICS.SEMANTIC.FCT_FLOCO_DONOR) f
+    JOIN d ON d.DONOR = f.DONOR_OPERATOR
+), m AS (
+    SELECT COUNT(*) AS MOVERS FROM SID_RAW.SYNTH.W_MAIN_CONTRACT WHERE CONTRACT_SEQ = 2 AND BRAND = 'Floco'
+), b AS (
+    SELECT SUM(FLOCO_CUSTOMERS_END) AS BASE FROM SID_ANALYTICS.SEMANTIC.FCT_FLOCO_MONTH
+    WHERE MONTH_START = (SELECT MAX(MONTH_START) FROM SID_ANALYTICS.SEMANTIC.FCT_FLOCO_MONTH)
+), a AS (
+    SELECT COUNT_IF(STATUS = 'Ativo') AS ACTIVE_SIGN_UPS FROM SID_ANALYTICS.SEMANTIC.DIM_CUSTOMER WHERE BRAND = 'Floco'
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_MARKET_PLAN METRICS floco_wins.floco_market_wins WHERE floco_wins.wins_segment = 'Total')
+)
+SELECT IFF(COALESCE(w.ROWS_ = 3 AND ABS(w.WINS - k.MARKET) <= 3.5 * w.SE AND ABS(w.DIV_MOB - k.DIV_MOB) <= 3.5 * w.SE_MOB
+                    AND ABS(w.DIV_BUN - k.DIV_BUN) <= 3.5 * w.SE_BUN AND w.SIGN_UPS = k.SIGN_UPS AND w.MOVERS = m.MOVERS
+                    AND p.N > 0 AND p.N = p.KEY_N AND p.OFF = 0 AND b.BASE > a.ACTIVE_SIGN_UPS AND ABS(v.FLOCO_MARKET_WINS - w.WINS) < 0.5, FALSE),
+           'OK (Floco): ' || ROUND(w.WINS) || ' wins from the market estimated (95% interval ' || ROUND(w.LOW) || '-' || ROUND(w.HIGH) || ') against '
+             || k.MARKET || ' in the answer key (' || ROUND((w.WINS - k.MARKET) / w.SE, 2) || ' standard errors); diverted within '
+             || ROUND(GREATEST(ABS(w.DIV_MOB - k.DIV_MOB) / w.SE_MOB, ABS(w.DIV_BUN - k.DIV_BUN) / w.SE_BUN), 2) || '; donors within '
+             || ROUND(100 * p.WORST, 2) || ' points; ' || w.MOVERS || ' movers to Floco as in the key; base ' || b.BASE,
+           'CHECK FAILED (Floco): rows ' || COALESCE(w.ROWS_::VARCHAR, 'n/a') || '; wins ' || COALESCE(ROUND(w.WINS)::VARCHAR, 'n/a') || ' vs '
+             || COALESCE(k.MARKET::VARCHAR, 'n/a') || ' (SE ' || COALESCE(ROUND(w.SE)::VARCHAR, 'n/a') || '); diverted mobile ' || COALESCE(ROUND(w.DIV_MOB)::VARCHAR, 'n/a')
+             || ' vs ' || COALESCE(k.DIV_MOB::VARCHAR, 'n/a') || ', bundle ' || COALESCE(ROUND(w.DIV_BUN)::VARCHAR, 'n/a') || ' vs ' || COALESCE(k.DIV_BUN::VARCHAR, 'n/a')
+             || '; sign-ups ' || COALESCE(w.SIGN_UPS::VARCHAR, 'n/a') || ' vs ' || COALESCE(k.SIGN_UPS::VARCHAR, 'n/a') || '; movers ' || COALESCE(w.MOVERS::VARCHAR, 'n/a')
+             || ' vs ' || COALESCE(m.MOVERS::VARCHAR, 'n/a') || '; donors ' || COALESCE(p.N::VARCHAR, 'n/a') || ', off ' || COALESCE(p.OFF::VARCHAR, 'n/a')
+             || '; base ' || COALESCE(b.BASE::VARCHAR, 'n/a') || '; view ' || COALESCE(v.FLOCO_MARKET_WINS::VARCHAR, 'n/a'))
+FROM k CROSS JOIN w CROSS JOIN p CROSS JOIN m CROSS JOIN b CROSS JOIN a
+LEFT JOIN v ON TRUE;
+
+-- Contact policy (2we_contact_policy.sql): every kind of campaign's contacts, responses and opt-outs by channel are the answer
+-- key's to the contact (W_CAMPAIGN_TARGET); each one's opt-outs per response is within 3.5 standard errors of the rule the
+-- data was built with (the channel's chance of an opt-out, 2.5% by e-mail, 4% by SMS and 6% by phone, over the contacts'
+-- average chance of a response, W_CAMPAIGN_PLAN.P_RESPONSE: 02_world_30_subscriptions.sql), the error that of the log of a
+-- ratio of two counts; a customer's later contacts opt out no more often than the first, within 3.5 standard errors, in
+-- every kind and channel; a channel is used only for the kind of campaign whose responses the data was built to change
+-- something (the retention campaigns, W_CAMPAIGN_PLAN.EFFECT_MULT), and every such kind has a first channel; SV_MARKET_PLAN
+-- reads the same contacts.
+WITH k AS (
+    SELECT c.CAMPAIGN_TYPE, t.CHANNEL, COUNT(*) AS CONTACTS, COUNT_IF(t.RESPONDED) AS RESPONSES, COUNT_IF(t.OPTED_OUT) AS OPT_OUTS,
+           DECODE(t.CHANNEL, 'E-mail', 0.025, 'SMS', 0.04, 0.06) / AVG(p.P_RESPONSE) AS RULE_RATIO,
+           MIN(p.EFFECT_MULT) < 1 AS HAS_EFFECT
+    FROM SID_RAW.SYNTH.W_CAMPAIGN_TARGET t
+    JOIN SID_RAW.SYNTH.W_CAMPAIGN_PLAN p ON p.CAMPAIGN_N = t.CAMPAIGN_N AND p.CUST_N = t.CUST_N
+    JOIN SID_RAW.SYNTH.W_CAMPAIGN c ON c.CAMPAIGN_N = t.CAMPAIGN_N
+    GROUP BY 1, 2
+), m AS (
+    SELECT COUNT(*) AS N, (SELECT COUNT(*) FROM k) AS KEY_N,
+           COUNT_IF(s.CONTACTS <> k.CONTACTS OR s.RESPONSES <> k.RESPONSES OR s.OPT_OUTS <> k.OPT_OUTS) AS COUNTS_OFF,
+           COUNT_IF(ABS(LN(s.OPT_OUTS::FLOAT / s.RESPONSES) - LN(k.RULE_RATIO)) > 3.5 * SQRT(1 / s.OPT_OUTS::FLOAT + 1 / s.RESPONSES::FLOAT)) AS RULE_OFF,
+           MAX(ABS(LN(s.OPT_OUTS::FLOAT / s.RESPONSES) - LN(k.RULE_RATIO)) / SQRT(1 / s.OPT_OUTS::FLOAT + 1 / s.RESPONSES::FLOAT)) AS RULE_Z,
+           COUNT_IF(s.POLICY <> 'Não usar' AND NOT k.HAS_EFFECT) AS USED_WITHOUT_EFFECT,
+           COUNT(DISTINCT IFF(k.HAS_EFFECT, s.CAMPAIGN_TYPE, NULL)) AS EFFECT_KINDS,
+           COUNT(DISTINCT IFF(k.HAS_EFFECT AND s.POLICY = 'Usar primeiro', s.CAMPAIGN_TYPE, NULL)) AS EFFECT_KINDS_USED,
+           MAX(IFF(s.POLICY = 'Usar primeiro', s.CHANNEL || ' for ' || s.CAMPAIGN_TYPE, NULL)) AS FIRST_CHOICE,
+           SUM(s.CONTACTS) AS CONTACTS, SUM(s.OPT_OUTS) AS OPT_OUTS, SUM(s.RESPONSES) AS RESPONSES
+    FROM SID_ANALYTICS.SEMANTIC.FCT_CONTACT_POLICY s
+    JOIN k ON k.CAMPAIGN_TYPE = s.CAMPAIGN_TYPE AND k.CHANNEL = s.CHANNEL
+), f AS (
+    -- the first contact against the later ones, in each kind and channel
+    SELECT COUNT(*) AS N, COUNT_IF(ABS(L - F) > 3.5 * SQRT(F * (1 - F) * (1 / FN + 1 / LN_))) AS FATIGUE,
+           MAX(ABS(L - F) / SQRT(F * (1 - F) * (1 / FN + 1 / LN_))) AS FATIGUE_Z
+    FROM (SELECT CAMPAIGN_TYPE, CHANNEL,
+                 SUM(IFF(CONTACT_NTH = 1, OPT_OUTS, 0))::FLOAT / NULLIF(SUM(IFF(CONTACT_NTH = 1, CONTACTS, 0)), 0) AS F,
+                 SUM(IFF(CONTACT_NTH = 1, CONTACTS, 0))::FLOAT AS FN,
+                 SUM(IFF(CONTACT_NTH > 1, OPT_OUTS, 0))::FLOAT / NULLIF(SUM(IFF(CONTACT_NTH > 1, CONTACTS, 0)), 0) AS L,
+                 SUM(IFF(CONTACT_NTH > 1, CONTACTS, 0))::FLOAT AS LN_
+          FROM SID_ANALYTICS.SEMANTIC.FCT_CONTACT_PRESSURE GROUP BY 1, 2)
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_MARKET_PLAN METRICS contact_policy.policy_contacts)
+)
+SELECT IFF(COALESCE(m.N > 0 AND m.N = m.KEY_N AND m.COUNTS_OFF = 0 AND m.RULE_OFF = 0 AND m.USED_WITHOUT_EFFECT = 0 AND m.EFFECT_KINDS > 0
+                    AND m.EFFECT_KINDS_USED = m.EFFECT_KINDS AND f.N = m.N AND f.FATIGUE = 0 AND v.POLICY_CONTACTS = m.CONTACTS, FALSE),
+           'OK (contact policy): ' || m.CONTACTS || ' contacts, ' || m.OPT_OUTS || ' opt-outs for ' || m.RESPONSES || ' responses, as in the answer key; every opt-outs per response within '
+             || ROUND(m.RULE_Z, 2) || ' standard errors of the rule; later contacts within ' || ROUND(f.FATIGUE_Z, 2) || ' of the first; first choice ' || m.FIRST_CHOICE,
+           'CHECK FAILED (contact policy): ' || COALESCE(m.N::VARCHAR, 'n/a') || ' of ' || COALESCE(m.KEY_N::VARCHAR, 'n/a') || ' channels and kinds; '
+             || COALESCE(m.COUNTS_OFF::VARCHAR, 'n/a') || ' counts off; ' || COALESCE(m.RULE_OFF::VARCHAR, 'n/a') || ' off the rule (worst ' || COALESCE(ROUND(m.RULE_Z, 2)::VARCHAR, 'n/a')
+             || '); ' || COALESCE(m.USED_WITHOUT_EFFECT::VARCHAR, 'n/a') || ' channels used where responses change nothing; ' || COALESCE(m.EFFECT_KINDS_USED::VARCHAR, 'n/a') || ' of '
+             || COALESCE(m.EFFECT_KINDS::VARCHAR, 'n/a') || ' kinds with a first channel; fatigue ' || COALESCE(f.FATIGUE::VARCHAR, 'n/a') || ' of ' || COALESCE(f.N::VARCHAR, 'n/a')
+             || '; view ' || COALESCE(v.POLICY_CONTACTS::VARCHAR, 'n/a'))
+FROM m CROSS JOIN f
+LEFT JOIN v ON TRUE;
+
+-- Paper bills to electronic invoices (2se_digital_shift.sql): one row per customer on paper at the end of the data, the
+-- very customers the deliveries the data was built with leave on paper then; their paper bills in the 12 months are the
+-- deliveries'; SID's readiness (an e-mail or the app) misses at most one in a thousand of those the data was built to be
+-- able to move, and never says one can when it cannot; business bills carry no discount; each customer's postage and
+-- discount are those of DIGITAL_SHIFT_INFO, whose printing cost has no value; the action follows the
+-- readiness; the learned rates were tested on every readiness band of the next year; SV_FINANCE reads the same customers.
+WITH p AS (
+    SELECT COUNT(*) AS N, COUNT(DISTINCT CUSTOMER_ID) AS KEYS_, SUM(PAPER_BILLS_12M) AS BILLS, SUM(NET_SAVING_12M_EUR) AS NET,
+           SUM(IFF(IS_BUSINESS, NET_SAVING_12M_EUR, 0)) AS BUSINESS_NET, COUNT_IF(IS_BUSINESS AND DISCOUNT_EUR_BILL <> 0) AS BUSINESS_DISCOUNT,
+           COUNT_IF(CAN_SWITCH) AS READY,
+           COUNT_IF(ACTION = 'Pedir e-mail ou app' AND CAN_SWITCH OR ACTION <> 'Pedir e-mail ou app' AND NOT CAN_SWITCH) AS BAD_ACTION
+    FROM SID_ANALYTICS.SEMANTIC.FCT_PAPER_BILL_CUSTOMER
+), w AS (
+    -- the rule the data was built with: postpaid customers active at the end whose e-invoices had not started by then;
+    -- they can move with an e-mail, or with the app on the day
+    SELECT e.CUST_N, d.HAS_EMAIL OR (d.APP_FROM <= x.END_DATE AND COALESCE(d.APP_TO, '9999-12-31') > x.END_DATE) AS CAN
+    FROM SID_RAW.SYNTH.W_EINVOICE e
+    CROSS JOIN SID_RAW.SYNTH.W_PARAM x
+    JOIN SID_RAW.SYNTH.W_DIGITAL_ID d ON d.DIGITAL_N = e.DIGITAL_N
+    JOIN SID_RAW.SYNTH.W_CUSTOMER c ON c.CUST_N = e.CUST_N
+    LEFT JOIN SID_RAW.SYNTH.W_CUST_LIFE l ON l.CUST_N = e.CUST_N
+    WHERE (e.EINV_FROM IS NULL OR e.EINV_FROM > x.END_DATE) AND c.ACQ_DATE <= x.END_DATE AND (l.CHURN_DATE IS NULL OR l.CHURN_DATE > x.END_DATE)
+), k AS (
+    SELECT COUNT(*) AS N, COUNT(f.CUSTOMER_ID) AS FOUND, COUNT_IF(w.CAN AND NOT f.CAN_SWITCH) AS MISSED, COUNT_IF(NOT w.CAN AND f.CAN_SWITCH) AS FALSE_READY
+    FROM w LEFT JOIN SID_ANALYTICS.SEMANTIC.FCT_PAPER_BILL_CUSTOMER f ON f.CUSTOMER_ID = w.CUST_N + 1050000000000000
+), b AS (
+    SELECT COUNT(*) AS N
+    FROM SID_RAW.SYNTH.W_BILL_DELIVERY wb
+    CROSS JOIN (SELECT DATEADD(month, -11, MAX(IFF(IS_COMPLETE, MONTH_START, NULL))) AS BILLS_FROM, MAX(IFF(IS_COMPLETE, MONTH_START, NULL)) AS BILLS_TO
+                FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH) i
+    JOIN SID_ANALYTICS.SEMANTIC.FCT_PAPER_BILL_CUSTOMER f ON f.CUSTOMER_ID = wb.CUST_N + 1050000000000000
+    WHERE wb.MEDIUM = 'PAPER' AND DATE_TRUNC(month, wb.BILL_DATE) BETWEEN i.BILLS_FROM AND i.BILLS_TO
+), t AS (
+    SELECT COUNT(*) AS N, COUNT_IF(COHORT = 'Teste' AND PREDICTED_SWITCHES IS NOT NULL) AS TESTED,
+           SUM(IFF(COHORT = 'Teste', SWITCHED, 0)) AS SWITCHED, SUM(IFF(COHORT = 'Teste', PREDICTED_SWITCHES, 0)) AS PREDICTED
+    FROM SID_ANALYTICS.SEMANTIC.FCT_PAPER_SWITCH_TEST
+), a AS (
+    -- the assumptions: printing has no value, business bills no discount
+    SELECT COUNT(*) AS N, COUNT_IF(ASSUMPTION_CODE = 'PRINT_COST' AND VALUE IS NULL) AS PRINT_EMPTY,
+           COUNT_IF(ASSUMPTION_CODE = 'DISCOUNT_BUSINESS' AND VALUE = 0) AS BUSINESS_NONE
+    FROM SID_ANALYTICS.SEMANTIC.DIGITAL_SHIFT_INFO
+), pr AS (
+    -- each customer's postage and residential discount are those of DIGITAL_SHIFT_INFO for its zone and region
+    SELECT COUNT_IF(f.POSTAGE_EUR_BILL IS DISTINCT FROM ip.VALUE OR NOT f.IS_BUSINESS AND f.DISCOUNT_EUR_BILL IS DISTINCT FROM id.VALUE) AS PRICES_OFF
+    FROM SID_ANALYTICS.SEMANTIC.FCT_PAPER_BILL_CUSTOMER f
+    LEFT JOIN SID_ANALYTICS.SEMANTIC.DIGITAL_SHIFT_INFO ip ON ip.ASSUMPTION_CODE = IFF(f.POSTAGE_ZONE = 'Zona A', 'POSTAGE_ZONE_A', 'POSTAGE_ZONE_B')
+    LEFT JOIN SID_ANALYTICS.SEMANTIC.DIGITAL_SHIFT_INFO id
+      ON id.ASSUMPTION_CODE = DECODE(f.REGION, 'Madeira', 'DISCOUNT_MADEIRA', 'Açores', 'DISCOUNT_ACORES', 'DISCOUNT_CONTINENTE')
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_FINANCE METRICS paper_customers.paper_customer_count, paper_customers.paper_net_saving_eur)
+)
+SELECT IFF(COALESCE(p.N > 0 AND p.N = p.KEYS_ AND k.N = p.N AND k.FOUND = p.N AND k.MISSED <= 0.001 * p.N AND k.FALSE_READY = 0 AND b.N = p.BILLS
+                    AND p.BUSINESS_DISCOUNT = 0 AND p.BAD_ACTION = 0 AND t.N = 8 AND t.TESTED = 4
+                    AND a.N = 11 AND a.PRINT_EMPTY = 1 AND a.BUSINESS_NONE = 1 AND pr.PRICES_OFF = 0
+                    AND v.PAPER_CUSTOMER_COUNT = p.N AND ABS(v.PAPER_NET_SAVING_EUR - p.NET) < 0.01, FALSE),
+           'OK (paper bills): ' || p.N || ' customers on paper at the end and their ' || p.BILLS || ' paper bills in 12 months, as in the deliveries the data was built with; '
+             || p.READY || ' can move now (' || k.MISSED || ' missed by SID, none wrongly); moving the business ones saves EUR ' || ROUND(p.BUSINESS_NET)
+             || ' a year, the residential ones cost EUR ' || ROUND(p.BUSINESS_NET - p.NET) || ' more in discount than postage; the learned rates predicted '
+             || ROUND(t.PREDICTED) || ' moves in the test year against ' || t.SWITCHED,
+           'CHECK FAILED (paper bills): ' || COALESCE(p.N::VARCHAR, 'n/a') || ' rows (' || COALESCE(p.KEYS_::VARCHAR, 'n/a') || ' customers) against '
+             || COALESCE(k.N::VARCHAR, 'n/a') || ' on paper in the data, ' || COALESCE(k.FOUND::VARCHAR, 'n/a') || ' found; readiness missed '
+             || COALESCE(k.MISSED::VARCHAR, 'n/a') || ', wrongly ready ' || COALESCE(k.FALSE_READY::VARCHAR, 'n/a') || '; bills ' || COALESCE(p.BILLS::VARCHAR, 'n/a')
+             || ' vs ' || COALESCE(b.N::VARCHAR, 'n/a') || '; business with a discount ' || COALESCE(p.BUSINESS_DISCOUNT::VARCHAR, 'n/a') || ', actions off '
+             || COALESCE(p.BAD_ACTION::VARCHAR, 'n/a') || '; test rows ' || COALESCE(t.N::VARCHAR, 'n/a') || ', tested ' || COALESCE(t.TESTED::VARCHAR, 'n/a')
+             || '; assumptions ' || COALESCE(a.N::VARCHAR, 'n/a') || ', print cost empty ' || COALESCE(a.PRINT_EMPTY::VARCHAR, 'n/a') || ', business discount none '
+             || COALESCE(a.BUSINESS_NONE::VARCHAR, 'n/a') || ', prices off ' || COALESCE(pr.PRICES_OFF::VARCHAR, 'n/a')
+             || '; view ' || COALESCE(v.PAPER_CUSTOMER_COUNT::VARCHAR, 'n/a') || ' customers, EUR ' || COALESCE(v.PAPER_NET_SAVING_EUR::VARCHAR, 'n/a'))
+FROM p CROSS JOIN k CROSS JOIN b CROSS JOIN t CROSS JOIN a CROSS JOIN pr
+LEFT JOIN v ON TRUE;
+
+-- A data boost for long radio outages (2te_data_boost.sql): one row per radio problem over 24 hours and customer it reached,
+-- every customer of those incidents; at least 95% of them had a mobile line on the problem's site while it was down in the
+-- data the data was built with, and SID reaches every one who had (since data release V5 it records the mobile services each
+-- problem hit); the credits are the outage credits SID books for those problems; a pack only where a capped postpaid line can
+-- take it; the months add up; SV_SERVICE_QUALITY reads the same boosts.
+WITH b AS (
+    SELECT COUNT(*) AS N, COUNT(DISTINCT PROBLEM_ID, CUSTOMER_ID) AS KEYS_, COUNT(DISTINCT PROBLEM_ID) AS PROBLEMS,
+           COUNT_IF(BOOST_GB > 0) AS BOOSTS, COUNT_IF(BOOST_GB > 0 AND CAPPED_LINES = 0 OR BOOST_GB = 0 AND CAPPED_LINES > 0) AS BAD_BOOST,
+           SUM(BOOST_COST_EUR) AS COST, SUM(RETAIL_VALUE_EUR) AS WORTH, COALESCE(SUM(CREDIT_EUR), 0) AS CREDIT
+    FROM SID_ANALYTICS.SEMANTIC.FCT_DATA_BOOST
+), i AS (
+    SELECT COUNT(*) AS N
+    FROM SID_ANALYTICS.SEMANTIC.FCT_INCIDENT_CUSTOMER ic JOIN SID_ANALYTICS.SEMANTIC.FCT_INCIDENT p ON p.PROBLEM_ID = ic.PROBLEM_ID
+    WHERE p.NETWORK = 'Rede rádio' AND p.IS_OVER_24H
+), c AS (
+    SELECT COALESCE(SUM(AMOUNT_EUR), 0) AS EUR FROM SID_ANALYTICS.SEMANTIC.FCT_SERVICE_CREDIT
+    WHERE PROBLEM_ID IN (SELECT PROBLEM_ID FROM SID_ANALYTICS.SEMANTIC.FCT_INCIDENT WHERE NETWORK = 'Rede rádio' AND IS_OVER_24H)
+), w AS (
+    -- the customers the data was built with on each problem's site: a mobile line homed on it, with service while it was down
+    -- (the rule loads/network_links.py links a problem's services by)
+    SELECT DISTINCT p.PROBLEM_ID, l.CUST_N + 1050000000000000 AS CUSTOMER_ID
+    FROM SID_ANALYTICS.SEMANTIC.FCT_INCIDENT p
+    JOIN SID_RAW.SYNTH.W_SITE_OUTAGE o ON 6010000000000000 + o.OUTAGE_N = p.PROBLEM_ID
+    JOIN SID_RAW.SYNTH.W_LINE_SITE ls ON ls.SITE_N = o.SITE_N AND ls.LINE_TYPE = 'MOBILE'
+    JOIN SID_RAW.SYNTH.W_LINE l ON l.LINE_N = ls.LINE_N AND l.START_DATE <= o.DOWN_TO::DATE AND COALESCE(l.END_DATE, '9999-12-31') > o.DOWN_FROM::DATE
+    WHERE p.NETWORK = 'Rede rádio' AND p.IS_OVER_24H AND p.PROBLEM_ID IN (SELECT PROBLEM_ID FROM SID_ANALYTICS.SEMANTIC.FCT_DATA_BOOST)
+), k AS (
+    SELECT COUNT(*) AS ON_SITE, COUNT(d.CUSTOMER_ID) AS REACHED
+    FROM w LEFT JOIN SID_ANALYTICS.SEMANTIC.FCT_DATA_BOOST d ON d.PROBLEM_ID = w.PROBLEM_ID AND d.CUSTOMER_ID = w.CUSTOMER_ID
+), m AS (
+    SELECT SUM(CUSTOMER_PROBLEMS) AS N, SUM(BOOSTS) AS BOOSTS, SUM(BOOST_COST_EUR) AS COST FROM SID_ANALYTICS.SEMANTIC.FCT_DATA_BOOST_MONTH
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_SERVICE_QUALITY METRICS data_boost_months.boost_customer_problems, data_boosts.boost_eligible)
+)
+SELECT IFF(COALESCE(b.N > 0 AND b.N = b.KEYS_ AND b.N = i.N AND k.REACHED >= 0.95 * b.N AND k.REACHED = k.ON_SITE
+                    AND ABS(b.CREDIT - c.EUR) < 0.01 AND b.BAD_BOOST = 0 AND m.N = b.N AND m.BOOSTS = b.BOOSTS AND ABS(m.COST - b.COST) < 1
+                    AND v.BOOST_CUSTOMER_PROBLEMS = b.N AND v.BOOST_ELIGIBLE = b.BOOSTS, FALSE),
+           'OK (data boost): ' || b.N || ' customers ' || b.PROBLEMS || ' radio problems over 24 hours reached, ' || ROUND(100 * k.REACHED / b.N, 1)
+             || '% of them on the problem''s site in the data, which had ' || k.ON_SITE || ' there (SID reaches all of them); '
+             || b.BOOSTS || ' boosts would cost EUR ' || ROUND(b.COST) || ', worth EUR ' || ROUND(b.WORTH) || ' at the pack''s price; outage credits EUR '
+             || ROUND(b.CREDIT, 2) || ' as booked',
+           'CHECK FAILED (data boost): ' || COALESCE(b.N::VARCHAR, 'n/a') || ' rows (' || COALESCE(b.KEYS_::VARCHAR, 'n/a') || ' keys) for '
+             || COALESCE(i.N::VARCHAR, 'n/a') || ' incident customers; on the site ' || COALESCE(k.REACHED::VARCHAR, 'n/a') || ' of '
+             || COALESCE(k.ON_SITE::VARCHAR, 'n/a') || '; credits ' || COALESCE(b.CREDIT::VARCHAR, 'n/a') || ' vs ' || COALESCE(c.EUR::VARCHAR, 'n/a')
+             || '; packs off ' || COALESCE(b.BAD_BOOST::VARCHAR, 'n/a') || '; months ' || COALESCE(m.N::VARCHAR, 'n/a') || ', ' || COALESCE(m.BOOSTS::VARCHAR, 'n/a')
+             || ' boosts; view ' || COALESCE(v.BOOST_CUSTOMER_PROBLEMS::VARCHAR, 'n/a') || ', ' || COALESCE(v.BOOST_ELIGIBLE::VARCHAR, 'n/a'))
+FROM b CROSS JOIN i CROSS JOIN c CROSS JOIN k CROSS JOIN m
+LEFT JOIN v ON TRUE;
+
+-- Cost to serve (2yd_cost_to_serve.sql): one row per customer and whole year; each cost's source total is what the
+-- invoices, settlements and commissions the data was built with charged in those months (the outsourcer's care invoices,
+-- the contractors' invoices for repairs and installations, the partner networks' roaming and MEO's termination, the
+-- dealers' commissions less clawbacks); every measured or shared cost is shared out whole (within 0.1%: the customers'
+-- care is rounded to the cent), the energy short only of the visitors' traffic; the cost to serve adds up its items and
+-- the margin is revenue less it; SV_FINANCE reads the same cost.
+WITH c AS (
+    SELECT COUNT(*) AS N, COUNT(DISTINCT YEAR, CUSTOMER_ID) AS KEYS_, COUNT(DISTINCT YEAR) AS YEARS,
+           COUNT_IF(ABS(COST_TO_SERVE_EUR - (CARE_EUR + REPAIR_EUR + ROAMING_EUR + INTERCONNECT_EUR + ENERGY_EUR + POSTAGE_EUR + BAD_DEBT_EUR)) > 0.005
+                    OR ABS(MARGIN_EUR - (REVENUE_EUR - COST_TO_SERVE_EUR)) > 0.005 OR ABS(ACQUISITION_EUR - (INSTALL_EUR + COMMISSION_EUR)) > 0.005) AS BAD_SUMS,
+           SUM(IFF(YEAR = 2025, REVENUE_EUR, 0)) AS REVENUE_25, SUM(IFF(YEAR = 2025, COST_TO_SERVE_EUR, 0)) AS COST_25
+    FROM SID_ANALYTICS.SEMANTIC.FCT_COST_TO_SERVE
+), p AS (
+    SELECT COUNT(*) AS N,
+           COUNT_IF(POOL_CODE NOT IN ('ENERGIA', 'TELEVENDAS') AND ABS(UNALLOCATED_EUR) > GREATEST(5, 0.001 * ABS(SOURCE_EUR))) AS NOT_WHOLE,
+           COUNT_IF(POOL_CODE = 'ENERGIA' AND NOT (ALLOCATED_EUR <= SOURCE_EUR AND ALLOCATED_EUR >= 0.8 * SOURCE_EUR)) AS ENERGY_OFF
+    FROM SID_ANALYTICS.SEMANTIC.FCT_COST_TO_SERVE_POOL
+), mon AS (
+    SELECT d.MONTH_START, d.YEAR FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH d
+    JOIN (SELECT YEAR, MIN(MONTHS) AS MONTHS FROM SID_ANALYTICS.SEMANTIC.FCT_COST_TO_SERVE GROUP BY 1) y ON y.YEAR = d.YEAR AND d.MONTH_OF_YEAR <= y.MONTHS
+), w AS (
+    -- what the data was built to charge in those months
+    SELECT mon.YEAR, SUM(x.BPO) AS BPO, SUM(x.FIELD) AS FIELD, SUM(x.ROAM) AS ROAM, SUM(x.IC) AS IC, SUM(x.COMMISSION) AS COMMISSION
+    FROM mon
+    JOIN (SELECT MONTH_START, AMOUNT_NET AS BPO, 0 AS FIELD, 0 AS ROAM, 0 AS IC, 0 AS COMMISSION FROM SID_RAW.SYNTH.W_CARE_BPO_INVOICE
+          UNION ALL SELECT MONTH_START, 0, AMOUNT_NET, 0, 0, 0 FROM SID_RAW.SYNTH.W_CONTRACTOR_INVOICE
+          UNION ALL SELECT MONTH_START, 0, 0, IFF(KIND = 'ROAMING', AMOUNT_EUR, 0), IFF(KIND = 'INTERLIGACAO', AMOUNT_EUR, 0), 0
+                    FROM SID_RAW.SYNTH.W_SETTLEMENT_LINE WHERE DIRECTION = 'A_PAGAR'
+          UNION ALL SELECT EARNED_MONTH, 0, 0, 0, 0, AMOUNT FROM SID_RAW.SYNTH.W_COMMISSION
+          UNION ALL SELECT DATE_TRUNC(month, CLAWBACK_DATE), 0, 0, 0, 0, -CLAWBACK_AMOUNT FROM SID_RAW.SYNTH.W_COMMISSION WHERE CLAWBACK_AMOUNT > 0) x
+      ON x.MONTH_START = mon.MONTH_START
+    GROUP BY 1
+), s AS (
+    SELECT q.YEAR, SUM(IFF(q.POOL_CODE IN ('REPARACOES', 'INSTALACOES'), q.SOURCE_EUR, 0)) AS FIELD, SUM(IFF(q.POOL_CODE = 'ROAMING', q.SOURCE_EUR, 0)) AS ROAM,
+           SUM(IFF(q.POOL_CODE = 'INTERLIGACAO', q.SOURCE_EUR, 0)) AS IC, SUM(IFF(q.POOL_CODE = 'COMISSOES', q.SOURCE_EUR, 0)) AS COMMISSION
+    FROM SID_ANALYTICS.SEMANTIC.FCT_COST_TO_SERVE_POOL q GROUP BY 1
+), b AS (
+    SELECT mon.YEAR, SUM(m.COST_EUR) AS BPO FROM SID_ANALYTICS.SEMANTIC.FCT_CARE_COST_MONTH m JOIN mon ON mon.MONTH_START = m.MONTH_START
+    WHERE m.EMPLOYER = 'Atalaia Contact' GROUP BY 1
+), k AS (
+    SELECT COUNT(*) AS YEARS,
+           COUNT_IF(ABS(s.FIELD - w.FIELD) < 0.01 AND ABS(s.ROAM - w.ROAM) < 0.01 AND ABS(s.IC - w.IC) < 0.01 AND ABS(s.COMMISSION - w.COMMISSION) < 0.01
+                    AND ABS(b.BPO - w.BPO) < 0.01) AS AS_BUILT
+    FROM w JOIN s ON s.YEAR = w.YEAR JOIN b ON b.YEAR = w.YEAR
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_FINANCE METRICS cost_to_serve.cts_cost_eur WHERE cost_to_serve.cts_year = 2025)
+)
+SELECT IFF(COALESCE(c.N > 0 AND c.N = c.KEYS_ AND c.YEARS >= 2 AND c.BAD_SUMS = 0 AND p.N = 11 * c.YEARS AND p.NOT_WHOLE = 0 AND p.ENERGY_OFF = 0
+                    AND k.YEARS = c.YEARS AND k.AS_BUILT = c.YEARS AND ABS(v.CTS_COST_EUR - c.COST_25) < 0.01, FALSE),
+           'OK (cost to serve): ' || c.N || ' customer-years over ' || c.YEARS || ' years, every cost shared out whole and its source as the invoices, settlements and '
+             || 'commissions the data was built with charged; 2025: revenue EUR ' || ROUND(c.REVENUE_25 / 1e6, 2) || 'M, cost to serve EUR ' || ROUND(c.COST_25 / 1e6, 2)
+             || 'M (' || ROUND(100 * c.COST_25 / c.REVENUE_25, 1) || '% of revenue)',
+           'CHECK FAILED (cost to serve): ' || COALESCE(c.N::VARCHAR, 'n/a') || ' rows (' || COALESCE(c.KEYS_::VARCHAR, 'n/a') || ' keys) over '
+             || COALESCE(c.YEARS::VARCHAR, 'n/a') || ' years, ' || COALESCE(c.BAD_SUMS::VARCHAR, 'n/a') || ' rows not adding up; ' || COALESCE(p.N::VARCHAR, 'n/a')
+             || ' pools, ' || COALESCE(p.NOT_WHOLE::VARCHAR, 'n/a') || ' not shared out whole, energy off ' || COALESCE(p.ENERGY_OFF::VARCHAR, 'n/a') || '; sources as built in '
+             || COALESCE(k.AS_BUILT::VARCHAR, 'n/a') || ' of ' || COALESCE(k.YEARS::VARCHAR, 'n/a') || ' years; view ' || COALESCE(v.CTS_COST_EUR::VARCHAR, 'n/a')
+             || ' vs ' || COALESCE(c.COST_25::VARCHAR, 'n/a'))
+FROM c CROSS JOIN p CROSS JOIN k
+LEFT JOIN v ON TRUE;
+
+-- Copper exit (2uc_copper_exit.sql): every home on copper at the end of the data in the answer key is a row here and no
+-- other, with its average internet use over its whole months of the last 12 within a rounding step; the sites with
+-- 3.6 GHz are the key's; the copper rent and the router price carry no value; each scenario adds up to its homes, moves
+-- no home out of reach, keeps every sector within the PRB limit, and the wider reach moves no fewer homes;
+-- SV_NETWORK_PLAN reads the same homes.
+WITH cal AS (
+    SELECT MAX(IFF(IS_COMPLETE, MONTH_START, NULL)) AS LAST_MONTH, MAX(SNAPSHOT_DATE) AS DATA_END FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH
+), kl AS (
+    SELECT l.LINE_N, l.LINE_SEQ FROM SID_RAW.SYNTH.W_LINE l CROSS JOIN cal
+    WHERE l.COMPONENT = 'DSL_30' AND l.START_DATE <= cal.DATA_END AND (l.END_DATE IS NULL OR l.END_DATE > cal.DATA_END)
+), ku AS (
+    SELECT u.LINE_N, AVG(u.DATA_MB) / 1024 AS GB
+    FROM SID_RAW.SYNTH.W_USAGE_MONTH u JOIN kl ON kl.LINE_N = u.LINE_N CROSS JOIN cal
+    WHERE u.LINE_TYPE = 'BROADBAND' AND u.MONTH_START BETWEEN DATEADD(month, -11, cal.LAST_MONTH) AND cal.LAST_MONTH AND u.ACTIVE_FRACTION = 1
+    GROUP BY 1
+), h AS (
+    SELECT COUNT(*) AS N, COUNT(h.ACCESS_ID) AS FOUND, COUNT_IF(ABS(h.GB_MONTH - ku.GB) > 0.01) AS USE_OFF,
+           (SELECT COUNT(*) FROM SID_ANALYTICS.SEMANTIC.FCT_COPPER_HOME) AS ROWS_
+    FROM kl
+    LEFT JOIN SID_ANALYTICS.SEMANTIC.FCT_COPPER_HOME h ON h.ACCESS_ID = kl.LINE_SEQ + 2020000000000000
+    LEFT JOIN ku ON ku.LINE_N = kl.LINE_N
+), ks AS (
+    SELECT DISTINCT c.SITE_N + 3000000000000000 AS SITE_ID FROM SID_RAW.SYNTH.W_CELL c CROSS JOIN cal WHERE c.BAND = 'n78' AND c.START_DATE <= cal.DATA_END
+), s AS (
+    SELECT (SELECT COUNT(*) FROM ks) AS N, COUNT(*) AS ROWS_, COUNT(ks.SITE_ID) AS FOUND
+    FROM SID_ANALYTICS.SEMANTIC.FCT_COPPER_SITE f LEFT JOIN ks ON ks.SITE_ID = f.SITE_ID
+), i AS (
+    SELECT COUNT_IF(ASSUMPTION_CODE IN ('COPPER_RENT', 'ROUTER_PRICE') AND VALUE IS NULL) AS UNSOURCED_EMPTY,
+           MAX(IFF(ASSUMPTION_CODE = 'PRB_LIMIT', VALUE, NULL)) AS LIM
+    FROM SID_ANALYTICS.SEMANTIC.COPPER_EXIT_INFO
+), sc AS (
+    SELECT COUNT(*) AS N, COUNT_IF(sc.COPPER_HOMES <> h.N OR sc.HOMES_MOVED > sc.HOMES_IN_REACH OR sc.MAX_PRB_AFTER > i.LIM) AS OFF,
+           MAX(IFF(sc.SCENARIO_ORDER = 1, sc.HOMES_MOVED, NULL)) AS MOVED_1, MAX(IFF(sc.SCENARIO_ORDER = 3, sc.HOMES_MOVED, NULL)) AS MOVED_3,
+           MAX(IFF(sc.SCENARIO_ORDER = 3, sc.SAVED_EUR_YEAR, NULL)) AS SAVED_3, MAX(IFF(sc.SCENARIO_ORDER = 3, sc.ROUTER_BREAK_EVEN_EUR, NULL)) AS BE_3
+    FROM SID_ANALYTICS.SEMANTIC.FCT_COPPER_SCENARIO sc CROSS JOIN h CROSS JOIN i
+), r AS (
+    -- the homes moved in the widest scenario today, recounted from the homes
+    SELECT COUNT_IF(REACH <> 'Fora do alcance' AND FITS_TODAY) AS MOVED_3, COUNT_IF(REACH = 'Fora do alcance' AND (FITS_TODAY OR FITS_NEXT_YEAR)) AS OUT_FITS
+    FROM SID_ANALYTICS.SEMANTIC.FCT_COPPER_HOME
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_NETWORK_PLAN METRICS copper_homes.copper_home_count)
+)
+SELECT IFF(COALESCE(h.N > 0 AND h.FOUND = h.N AND h.ROWS_ = h.N AND h.USE_OFF = 0 AND s.N > 0 AND s.ROWS_ = s.N AND s.FOUND = s.N
+                    AND i.UNSOURCED_EMPTY = 2 AND sc.N = 4 AND sc.OFF = 0 AND sc.MOVED_3 >= sc.MOVED_1 AND r.MOVED_3 = sc.MOVED_3 AND r.OUT_FITS = 0
+                    AND v.COPPER_HOME_COUNT = h.N, FALSE),
+           'OK (copper exit): ' || h.N || ' homes on copper as in the answer key, ' || s.N || ' sites with 3.6 GHz; ' || sc.MOVED_1 || ' could move to 5G fixed wireless in their own H3 cell, '
+             || sc.MOVED_3 || ' with the cells next to it, saving EUR ' || ROUND(sc.SAVED_3) || ' a year in repairs and credits (a router break-even of EUR '
+             || sc.BE_3 || ' before the copper rent)',
+           'CHECK FAILED (copper exit): ' || COALESCE(h.FOUND::VARCHAR, 'n/a') || ' of ' || COALESCE(h.N::VARCHAR, 'n/a') || ' homes found, ' || COALESCE(h.ROWS_::VARCHAR, 'n/a')
+             || ' rows, use off ' || COALESCE(h.USE_OFF::VARCHAR, 'n/a') || '; sites ' || COALESCE(s.FOUND::VARCHAR, 'n/a') || ' of ' || COALESCE(s.N::VARCHAR, 'n/a')
+             || ' (' || COALESCE(s.ROWS_::VARCHAR, 'n/a') || ' rows); unsourced inputs empty ' || COALESCE(i.UNSOURCED_EMPTY::VARCHAR, 'n/a') || ' of 2; scenarios '
+             || COALESCE(sc.N::VARCHAR, 'n/a') || ', off ' || COALESCE(sc.OFF::VARCHAR, 'n/a') || ', moved ' || COALESCE(sc.MOVED_3::VARCHAR, 'n/a') || ' vs '
+             || COALESCE(r.MOVED_3::VARCHAR, 'n/a') || '; view ' || COALESCE(v.COPPER_HOME_COUNT::VARCHAR, 'n/a'))
+FROM h CROSS JOIN s CROSS JOIN i CROSS JOIN sc CROSS JOIN r
+LEFT JOIN v ON TRUE;
+
+-- Site energy (2ue_energy.sql): every site-month the data was built with is a row here, with the same grid kWh, diesel
+-- litres, data carried, price, grid and diesel cost to the cent, and the kWh within a rounding step; the days metered add
+-- up to the months; the mains failures are the key's, and the hours on a generator and dark agree with the key's power
+-- events within 0.1%; the site table adds up to the months of its window, covers every site, and its action follows its
+-- excess and rank; SV_NETWORK_PLAN reads the same energy.
+WITH c AS (
+    SELECT COUNT(*) AS N, COUNT(e.SITE_ID) AS FOUND,
+           COUNT_IF(ABS(e.KWH - w.KWH) > 0.11 OR e.KWH_GRID <> w.KWH_GRID OR e.DIESEL_L <> w.DIESEL_L OR e.TRAFFIC_GB <> w.TRAFFIC_GB
+                    OR e.TARIFF_EUR_KWH <> w.TARIFF_EUR_KWH OR e.GRID_EUR <> w.GRID_EUR OR e.DIESEL_EUR <> w.DIESEL_EUR OR e.DAYS <> w.DAYS) AS DISAGREE
+    FROM SID_RAW.SYNTH.W_SITE_ENERGY_MONTH w
+    LEFT JOIN SID_ANALYTICS.SEMANTIC.FCT_SITE_ENERGY_MONTH e ON e.SITE_ID = w.SITE_N + 3000000000000000 AND e.MONTH_START = w.MONTH_START
+), m AS (
+    SELECT COUNT(*) AS N, SUM(DAYS) AS DAYS, SUM(KWH) AS KWH, SUM(MAINS_FAILURES) AS FAILS, SUM(GENERATOR_HOURS) AS GEN_H, SUM(DARK_HOURS) AS DARK_H
+    FROM SID_ANALYTICS.SEMANTIC.FCT_SITE_ENERGY_MONTH
+), dd AS (
+    SELECT COUNT(*) AS N, SUM(KWH) AS KWH FROM SID_ANALYTICS.SEMANTIC.FCT_SITE_ENERGY_DAY WHERE MONTH_START IS NOT NULL
+), k AS (
+    -- the key's power events, split by month as the months are
+    SELECT COUNT(DISTINCT e.POWER_EVENT_N) AS FAILS,
+           SUM(IFF(e.GEN_FROM < e.GEN_TO AND e.GEN_FROM < DATEADD(month, 1, mo.MONTH_START) AND e.GEN_TO > mo.MONTH_START,
+                   DATEDIFF(minute, GREATEST(e.GEN_FROM, mo.MONTH_START::TIMESTAMP_NTZ), LEAST(e.GEN_TO, DATEADD(month, 1, mo.MONTH_START)::TIMESTAMP_NTZ)), 0)) / 60 AS GEN_H,
+           SUM(IFF(e.DARK_FROM < DATEADD(month, 1, mo.MONTH_START) AND e.DARK_TO > mo.MONTH_START,
+                   DATEDIFF(minute, GREATEST(e.DARK_FROM, mo.MONTH_START::TIMESTAMP_NTZ), LEAST(e.DARK_TO, DATEADD(month, 1, mo.MONTH_START)::TIMESTAMP_NTZ)), 0)) / 60 AS DARK_H
+    FROM SID_RAW.SYNTH.W_SITE_POWER_EVENT e
+    CROSS JOIN SID_ANALYTICS.SEMANTIC.DIM_MONTH mo
+), w AS (
+    -- the site table's window: the last 12 complete months
+    SELECT COUNT(DISTINCT e.SITE_ID) AS SITES, SUM(e.KWH) AS KWH, SUM(e.ENERGY_EUR) AS EUR
+    FROM SID_ANALYTICS.SEMANTIC.FCT_SITE_ENERGY_MONTH e
+    CROSS JOIN (SELECT MAX(IFF(IS_COMPLETE, MONTH_START, NULL)) AS LAST_MONTH FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH) cal
+    WHERE e.MONTH_START BETWEEN DATEADD(month, -11, cal.LAST_MONTH) AND cal.LAST_MONTH
+), s AS (
+    SELECT COUNT(*) AS N, SUM(KWH) AS KWH, SUM(ENERGY_EUR) AS EUR, COUNT_IF(EXCESS_KWH > 0) AS ABOVE, SUM(EXCESS_KWH) AS EXCESS_KWH, SUM(EXCESS_EUR) AS EXCESS_EUR,
+           COUNT_IF(ACTION = 'Rever consumo') AS REVIEW,
+           COUNT_IF(ACTION <> CASE WHEN EXCESS_KWH > 0 AND ENERGY_RANK <= CEIL(0.1 * (SELECT COUNT(*) FROM SID_ANALYTICS.SEMANTIC.FCT_SITE_ENERGY)) THEN 'Rever consumo'
+                                   WHEN EXCESS_KWH > 0 THEN 'Vigiar' ELSE 'Sem ação' END OR EXCESS_KWH < 0) AS ACTION_OFF
+    FROM SID_ANALYTICS.SEMANTIC.FCT_SITE_ENERGY
+), d AS (
+    SELECT COUNT(*) AS N FROM SID_ANALYTICS.SEMANTIC.DIM_SITE
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_NETWORK_PLAN METRICS site_energy.site_energy_kwh)
+)
+SELECT IFF(COALESCE(c.N > 0 AND c.FOUND = c.N AND c.DISAGREE = 0 AND m.N = c.N AND dd.N = m.DAYS AND ABS(dd.KWH - m.KWH) <= 0.05 * m.N AND m.FAILS = k.FAILS
+                    AND ABS(m.GEN_H - k.GEN_H) <= 0.001 * k.GEN_H AND ABS(m.DARK_H - k.DARK_H) <= 0.001 * k.DARK_H
+                    AND s.N = d.N AND w.SITES = s.N AND ABS(s.KWH - w.KWH) < 1 AND ABS(s.EUR - w.EUR) < 0.01 AND s.ACTION_OFF = 0
+                    AND ABS(v.SITE_ENERGY_KWH - s.KWH) < 1, FALSE),
+           'OK (site energy): ' || c.N || ' site-months as in the answer key, ' || m.FAILS || ' mains failures and ' || ROUND(m.GEN_H) || ' hours on a generator; over the last 12 months '
+             || s.N || ' sites drew ' || ROUND(s.KWH / 1e6, 2) || ' GWh for EUR ' || ROUND(s.EUR) || ', ' || s.ABOVE || ' of them ' || ROUND(s.EXCESS_KWH / 1e6, 2)
+             || ' GWh above their peers (EUR ' || ROUND(s.EXCESS_EUR) || ' a year), ' || s.REVIEW || ' to review',
+           'CHECK FAILED (site energy): ' || COALESCE(c.FOUND::VARCHAR, 'n/a') || ' of ' || COALESCE(c.N::VARCHAR, 'n/a') || ' site-months found, '
+             || COALESCE(c.DISAGREE::VARCHAR, 'n/a') || ' disagreeing, ' || COALESCE(m.N::VARCHAR, 'n/a') || ' rows; days metered ' || COALESCE(dd.N::VARCHAR, 'n/a')
+             || ' vs ' || COALESCE(m.DAYS::VARCHAR, 'n/a') || '; mains failures ' || COALESCE(m.FAILS::VARCHAR, 'n/a')
+             || ' vs ' || COALESCE(k.FAILS::VARCHAR, 'n/a') || '; generator hours ' || COALESCE(ROUND(m.GEN_H, 1)::VARCHAR, 'n/a') || ' vs ' || COALESCE(ROUND(k.GEN_H, 1)::VARCHAR, 'n/a')
+             || '; dark hours ' || COALESCE(ROUND(m.DARK_H, 1)::VARCHAR, 'n/a') || ' vs ' || COALESCE(ROUND(k.DARK_H, 1)::VARCHAR, 'n/a') || '; sites '
+             || COALESCE(s.N::VARCHAR, 'n/a') || ' vs ' || COALESCE(d.N::VARCHAR, 'n/a') || ', kWh ' || COALESCE(ROUND(s.KWH)::VARCHAR, 'n/a') || ' vs ' || COALESCE(ROUND(w.KWH)::VARCHAR, 'n/a')
+             || ', action off ' || COALESCE(s.ACTION_OFF::VARCHAR, 'n/a') || '; view ' || COALESCE(v.SITE_ENERGY_KWH::VARCHAR, 'n/a'))
+FROM c CROSS JOIN m CROSS JOIN dd CROSS JOIN k CROSS JOIN w CROSS JOIN s CROSS JOIN d
+LEFT JOIN v ON TRUE;
+
+-- Field contractors (2ve_contractors.sql): every invoice line the data was built with, from the first month of the
+-- calendar, is the same count of installations, repairs and call-outs here at the same price, the month not yet
+-- invoiced included; every invoice SID holds reconciles with the visits SID records; each contractor's own-failure rate
+-- is within 3.5 standard errors of the key's; each district has its own contractor's row as in the key and its other
+-- candidates only from the districts next to it, with a switch proposed only where it saves; SV_PARTNER_PLAN reads the
+-- same invoices.
+WITH k AS (
+    SELECT i.CONTRACTOR_N + 1210000000000200 AS PARTNER_ID, i.MONTH_START,
+           SUM(IFF(i.SERVICE = 'INSTALACAO', i.VISITS, 0)) AS INSTALLS, SUM(IFF(i.SERVICE = 'REPARACAO', i.VISITS, 0)) AS REPAIRS,
+           SUM(IFF(i.SERVICE NOT IN ('INSTALACAO', 'REPARACAO'), i.VISITS, 0)) AS CALLOUTS, SUM(i.AMOUNT_NET) AS EUR
+    FROM SID_RAW.SYNTH.W_CONTRACTOR_INVOICE i
+    WHERE i.MONTH_START >= (SELECT MIN(MONTH_START) FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH)
+    GROUP BY 1, 2
+), c AS (
+    SELECT COUNT(*) AS N, COUNT(m.PARTNER_ID) AS FOUND,
+           COUNT_IF(m.INSTALLS <> k.INSTALLS OR m.REPAIRS <> k.REPAIRS OR m.CALLOUTS <> k.CALLOUTS OR ABS(m.VALUE_AT_PRICES_EUR - k.EUR) > 0.005) AS DISAGREE,
+           SUM(IFF(m.SETTLEMENT_ID IS NULL, k.EUR, 0)) AS NOT_INVOICED
+    FROM k LEFT JOIN SID_ANALYTICS.SEMANTIC.FCT_CONTRACTOR_MONTH m ON m.PARTNER_ID = k.PARTNER_ID AND m.MONTH_START = k.MONTH_START
+), m AS (
+    SELECT COUNT(*) AS N, COUNT(SETTLEMENT_ID) AS INVOICES, COUNT_IF(SETTLEMENT_ID IS NOT NULL AND NOT IS_RECONCILED) AS UNRECONCILED, SUM(INVOICED_EUR) AS EUR
+    FROM SID_ANALYTICS.SEMANTIC.FCT_CONTRACTOR_MONTH
+), s AS (
+    SELECT COUNT(*) AS N, COUNT(w.CONTRACTOR_N) AS FOUND,
+           COUNT_IF(f.INSTALL_EUR <> w.INSTALL_EUR OR f.REPAIR_EUR <> w.REPAIR_EUR OR f.CALLOUT_EUR <> w.CALLOUT_EUR) AS PRICE_OFF,
+           COUNT_IF(ABS(f.OWN_FAILURE_RATE - w.OWN_FAIL_PCT / 100) > 3.5 * f.OWN_FAILURE_SE) AS RATE_OFF,
+           MAX(ABS(f.OWN_FAILURE_RATE - w.OWN_FAIL_PCT / 100) / NULLIF(f.OWN_FAILURE_SE, 0)) AS WORST_Z
+    FROM SID_ANALYTICS.SEMANTIC.FCT_CONTRACTOR f
+    LEFT JOIN SID_RAW.SYNTH.W_CONTRACTOR w ON w.CONTRACTOR_N = f.PARTNER_ID - 1210000000000200
+    WHERE f.PERIOD = 'Todo o período'
+), d AS (
+    SELECT COUNT(DISTINCT x.DISTRICT) AS DISTRICTS, COUNT_IF(x.IS_CURRENT) AS CURRENT_ROWS,
+           COUNT_IF(x.IS_CURRENT AND (w.CONTRACTOR_N IS NULL OR x.CANDIDATE_ID <> w.CONTRACTOR_N + 1210000000000200)) AS CURRENT_OFF,
+           COUNT_IF(NOT x.IS_CURRENT AND x.VIA_DISTRICTS IS NULL) AS NOT_NEXT_TO,
+           COUNT_IF(x.ACTION = 'Propor mudança' AND x.SAVING_EUR <= 0) AS BAD_PROPOSAL,
+           COUNT_IF(x.ACTION = 'Propor mudança') AS PROPOSALS, SUM(IFF(x.ACTION = 'Propor mudança', x.SAVING_EUR, 0)) AS SAVING
+    FROM SID_ANALYTICS.SEMANTIC.FCT_CONTRACTOR_DISTRICT x
+    LEFT JOIN SID_RAW.SYNTH.W_CONTRACTOR_DISTRICT w ON w.DISTRICT = x.DISTRICT
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_PARTNER_PLAN METRICS contractor_months.contractor_invoiced_eur)
+)
+SELECT IFF(COALESCE(c.N > 0 AND c.FOUND = c.N AND c.DISAGREE = 0 AND m.N = c.N AND m.INVOICES > 0 AND m.UNRECONCILED = 0
+                    AND s.N = 8 AND s.FOUND = s.N AND s.PRICE_OFF = 0 AND s.RATE_OFF = 0
+                    AND d.DISTRICTS = 20 AND d.CURRENT_ROWS = d.DISTRICTS AND d.CURRENT_OFF = 0 AND d.NOT_NEXT_TO = 0 AND d.BAD_PROPOSAL = 0
+                    AND ABS(v.CONTRACTOR_INVOICED_EUR - m.EUR) < 0.01, FALSE),
+           'OK (field contractors): ' || c.N || ' contractor-months as in the answer key, ' || m.INVOICES || ' invoices reconciled (EUR ' || ROUND(m.EUR)
+             || '), EUR ' || ROUND(c.NOT_INVOICED) || ' not yet invoiced; own-failure rates within ' || ROUND(s.WORST_Z, 1) || ' standard errors of the key; '
+             || d.PROPOSALS || ' districts could switch to a neighbour for EUR ' || ROUND(d.SAVING) || ' a year',
+           'CHECK FAILED (field contractors): ' || COALESCE(c.FOUND::VARCHAR, 'n/a') || ' of ' || COALESCE(c.N::VARCHAR, 'n/a') || ' contractor-months found, '
+             || COALESCE(c.DISAGREE::VARCHAR, 'n/a') || ' disagreeing, ' || COALESCE(m.N::VARCHAR, 'n/a') || ' rows, ' || COALESCE(m.UNRECONCILED::VARCHAR, 'n/a')
+             || ' invoices not reconciled; contractors ' || COALESCE(s.FOUND::VARCHAR, 'n/a') || ', prices off ' || COALESCE(s.PRICE_OFF::VARCHAR, 'n/a')
+             || ', rates off ' || COALESCE(s.RATE_OFF::VARCHAR, 'n/a') || '; districts ' || COALESCE(d.DISTRICTS::VARCHAR, 'n/a') || ', current off '
+             || COALESCE(d.CURRENT_OFF::VARCHAR, 'n/a') || ', not next to ' || COALESCE(d.NOT_NEXT_TO::VARCHAR, 'n/a') || ', bad proposals '
+             || COALESCE(d.BAD_PROPOSAL::VARCHAR, 'n/a') || '; view ' || COALESCE(v.CONTRACTOR_INVOICED_EUR::VARCHAR, 'n/a'))
+FROM c CROSS JOIN m CROSS JOIN s CROSS JOIN d
+LEFT JOIN v ON TRUE;
+
+-- Minimum term (2xb_minimum_term.sql): each renewal falling due in the data that SID shows is one the answer key drew
+-- and each one the key drew is in SID, with at most 0.1% either way; every renewal and, from 90 days into the data (an
+-- offer is made 30 to 90 days before), every retention offer and its answer is the key's draw; in every segment the
+-- share renewed is within a point of the segment's own rule (W_CHURN_RULE.RENEWAL_SHARE: the retention offers accepted,
+-- or, for large companies and public bodies, every term end of a customer who stays, so their term ends whose customer
+-- left for another operator, the price or the quality of service within RENEWAL_LOST_DAYS are left out), or 3.5
+-- standard errors where a segment is too small for that (the generator holds its own share to the point); in every
+-- term state the monthly rate of leaving is
+-- within 3 standard errors of the mean hazard the data was built with over the same customer-months (each exit is
+-- a draw at that hazard), and leaving after a term ended is more likely than in one; SV_PRICING reads the same months.
+WITH cal AS (
+    SELECT MIN(MONTH_START) AS FIRST_DAY, MAX(SNAPSHOT_DATE) AS DATA_END FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH
+), e AS (
+    SELECT * FROM SID_ANALYTICS.SEMANTIC.FCT_TERM_END WHERE IS_CUSTOMER_AT_TERM_END
+), kb AS (
+    -- the key's blocks that began (the customer still with us on the day) in the data, in the segments with minimum terms
+    SELECT t.* FROM SID_RAW.SYNTH.W_CONTRACT_TERM t CROSS JOIN cal
+    JOIN SID_ANALYTICS.SEMANTIC.DIM_CUSTOMER c ON c.CUSTOMER_ID = t.CUST_N + 1050000000000000 AND c.SEGMENT_CODE IN ('RES_BUNDLE', 'SOHO', 'SME', 'CORP', 'PUB')
+    WHERE t.TERM_K >= 1 AND t.STATUS IN ('CONCLUIDO', 'CESSADO', 'EM_CURSO') AND t.TERM_START BETWEEN cal.FIRST_DAY AND cal.DATA_END
+), r AS (
+    SELECT COUNT(e.CUSTOMER_ID) AS N, COUNT(kb.CUST_N) AS KEY_N,
+           COUNT_IF(e.CUSTOMER_ID IS NOT NULL AND kb.CUST_N IS NULL) AS SID_ONLY, COUNT_IF(kb.CUST_N IS NOT NULL AND e.CUSTOMER_ID IS NULL) AS KEY_ONLY,
+           COUNT_IF(e.IS_RENEWED <> kb.IS_IN_TERM) AS RENEW_DIFF,
+           COUNT_IF(e.TERM_END_DATE >= DATEADD(day, 90, cal.FIRST_DAY)
+                    AND (e.HAS_RETENTION_OFFER <> kb.OFFER_MADE OR (e.HAS_RETENTION_OFFER AND e.IS_OFFER_ACCEPTED <> kb.RET_ACCEPTED))) AS OFFER_DIFF
+    FROM e FULL OUTER JOIN kb ON kb.CUST_N = e.CUSTOMER_ID - 1050000000000000 AND kb.TERM_START = e.TERM_END_DATE
+    CROSS JOIN cal
+), g AS (
+    SELECT e.SEGMENT_CODE, COUNT(*) AS N, AVG(IFF(e.IS_RENEWED, 1, 0)) AS SHARE, MAX(k.VALUE) AS RULE_SHARE
+    FROM e
+    JOIN SID_RAW.SYNTH.W_CHURN_RULE k ON k.RULE_CODE = 'RENEWAL_SHARE' AND k.LEVEL = e.SEGMENT_CODE
+    LEFT JOIN SID_RAW.SYNTH.W_CHURN_RULE d ON d.RULE_CODE = 'RENEWAL_LOST_DAYS' AND d.LEVEL = e.SEGMENT_CODE
+    WHERE NOT COALESCE(e.CHURN_REASON IN ('Mudança de operador', 'Aumento de preço', 'Qualidade de serviço')
+                       AND e.CUSTOMER_UNTIL <= DATEADD(day, d.VALUE, e.TERM_END_DATE), FALSE)
+    GROUP BY 1
+), s AS (
+    SELECT COUNT(*) AS SEGMENTS, COUNT_IF(ABS(SHARE - RULE_SHARE) > GREATEST(0.01, 3.5 * SQRT(RULE_SHARE * (1 - RULE_SHARE) / N))) AS OFF,
+           MAX(ABS(SHARE - RULE_SHARE)) AS WORST, (SELECT AVG(IFF(IS_RENEWED, 1, 0)) FROM e) AS SHARE,
+           LISTAGG(SEGMENT_CODE || ' ' || ROUND(100 * SHARE, 1) || '% (rule ' || ROUND(100 * RULE_SHARE) || '%)', ', ')
+             WITHIN GROUP (ORDER BY SEGMENT_CODE) AS BY_SEGMENT
+    FROM g
+), h AS (
+    SELECT s.TERM_STATE_ORDER, COUNT(*) AS N, COUNT_IF(s.IS_VOLUNTARY_LEAVER)::FLOAT / COUNT(*) AS RATE, AVG(w.HAZARD) AS HAZARD,
+           (COUNT_IF(s.IS_VOLUNTARY_LEAVER)::FLOAT / COUNT(*) - AVG(w.HAZARD)) / NULLIF(SQRT(AVG(w.HAZARD) * (1 - AVG(w.HAZARD)) / COUNT(*)), 0) AS Z
+    FROM SID_ANALYTICS.SEMANTIC.FCT_TERM_STATE_MONTH s
+    JOIN SID_ANALYTICS.SEMANTIC.DIM_MONTH m ON m.MONTH_START = s.MONTH_START AND m.IS_COMPLETE
+    JOIN SID_RAW.SYNTH.W_CHURN_MONTH w ON w.CUST_N = s.CUSTOMER_ID - 1050000000000000 AND w.MONTH_START = s.MONTH_START
+    GROUP BY 1
+), hs AS (
+    SELECT COUNT(*) AS STATES, COUNT_IF(Z IS NULL OR ABS(Z) > 3) AS OFF, MAX(ABS(Z)) AS WORST_Z,
+           MAX(IFF(TERM_STATE_ORDER = 1, RATE, NULL)) AS IN_TERM, MAX(IFF(TERM_STATE_ORDER = 3, RATE, NULL)) AS AFTER_TERM
+    FROM h
+), t AS (
+    SELECT SUM(CUSTOMERS) AS CUSTOMERS FROM SID_ANALYTICS.SEMANTIC.FCT_MINIMUM_TERM_MONTH
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_PRICING METRICS term_months.term_customers)
+)
+SELECT IFF(COALESCE(r.N > 0 AND r.SID_ONLY <= 0.001 * r.N AND r.KEY_ONLY <= 0.001 * r.KEY_N AND r.RENEW_DIFF = 0 AND r.OFFER_DIFF = 0
+                    AND s.SEGMENTS = 5 AND s.OFF = 0 AND hs.STATES = 4 AND hs.OFF = 0 AND hs.AFTER_TERM > hs.IN_TERM
+                    AND t.CUSTOMERS > 0 AND v.TERM_CUSTOMERS = t.CUSTOMERS, FALSE),
+           'OK (minimum term): ' || r.N || ' renewals due, each renewal and retention offer the answer key''s; '
+             || ROUND(100 * s.SHARE, 2) || '% renewed, every segment within ' || ROUND(100 * s.WORST, 2) || ' points of its own rule ('
+             || s.BY_SEGMENT || '; large companies and public bodies over the term ends of customers who stay); leaving '
+             || ROUND(100 * hs.IN_TERM, 3) || '% a month in term and ' || ROUND(100 * hs.AFTER_TERM, 3)
+             || '% after, every state within ' || ROUND(hs.WORST_Z, 2) || ' standard errors of the hazard',
+           'CHECK FAILED (minimum term): ' || COALESCE(r.N::VARCHAR, 'n/a') || ' renewals due (' || COALESCE(r.SID_ONLY::VARCHAR, 'n/a')
+             || ' not in the key, ' || COALESCE(r.KEY_ONLY::VARCHAR, 'n/a') || ' of the key''s missing), ' || COALESCE(r.RENEW_DIFF::VARCHAR, 'n/a')
+             || ' renewals and ' || COALESCE(r.OFFER_DIFF::VARCHAR, 'n/a') || ' offers unlike the key; ' || COALESCE(s.OFF::VARCHAR, 'n/a') || ' of '
+             || COALESCE(s.SEGMENTS::VARCHAR, 'n/a') || ' segments off their rule (' || COALESCE(s.BY_SEGMENT, 'n/a') || '); '
+             || COALESCE(hs.OFF::VARCHAR, 'n/a') || ' of '
+             || COALESCE(hs.STATES::VARCHAR, 'n/a') || ' states off the hazard (worst ' || COALESCE(ROUND(hs.WORST_Z, 2)::VARCHAR, 'n/a')
+             || ' standard errors); in term ' || COALESCE(ROUND(100 * hs.IN_TERM, 3)::VARCHAR, 'n/a') || '%, after '
+             || COALESCE(ROUND(100 * hs.AFTER_TERM, 3)::VARCHAR, 'n/a') || '%; view ' || COALESCE(v.TERM_CUSTOMERS::VARCHAR, 'n/a')
+             || ' customer-months against ' || COALESCE(t.CUSTOMERS::VARCHAR, 'n/a'))
+FROM r CROSS JOIN s CROSS JOIN hs CROSS JOIN t
+LEFT JOIN v ON TRUE;
+
+-- The right plan (2xc_right_plan.sql): every customer-month's data packs on the bill are the packs the answer key bought
+-- for the customer's lines that month, and every customer-month the key has packs is there; at least 99% of the packs
+-- go to the line the key bought them on, and at least 99.9% of those SID rates on the line or the line's data shows
+-- (the rest are the account's packs left over, given to the line furthest past its allowance); the share of upsell
+-- contacts that said yes on each channel is within 3 standard errors of the response chance the data was drawn
+-- with over the same contacts (each answer is a draw); the steps are the six of the next best action, each on three
+-- channels; SV_PRICING reads the same revenue change.
+WITH cal AS (
+    SELECT MIN(MONTH_START) AS FIRST_MONTH, MAX(IFF(IS_COMPLETE, MONTH_START, NULL)) AS LAST_COMPLETE FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH
+), w AS (
+    SELECT 2020000000000000 + wl.LINE_SEQ AS ACCESS_ID, wu.CUST_N + 1050000000000000 AS CUSTOMER_ID, wu.MONTH_START, wu.EXTRA_PACKS
+    FROM SID_RAW.SYNTH.W_USAGE_MONTH wu
+    JOIN SID_RAW.SYNTH.W_LINE wl ON wl.LINE_N = wu.LINE_N
+    CROSS JOIN cal
+    WHERE wu.EXTRA_PACKS > 0 AND wu.MONTH_START BETWEEN cal.FIRST_MONTH AND cal.LAST_COMPLETE
+), wc AS (
+    SELECT CUSTOMER_ID, MONTH_START, SUM(EXTRA_PACKS) AS PACKS FROM w GROUP BY 1, 2
+), c AS (
+    SELECT COUNT(p.CUSTOMER_ID) AS N, COUNT_IF(p.CUSTOMER_ID IS NULL) AS KEY_ONLY, COUNT_IF(wc.CUSTOMER_ID IS NULL) AS SID_ONLY,
+           COUNT_IF(p.PACKS <> wc.PACKS) AS DIFF, SUM(p.PACKS) AS PACKS
+    FROM SID_ANALYTICS.SEMANTIC.FCT_PACK_CUSTOMER_MONTH p
+    FULL OUTER JOIN wc ON wc.CUSTOMER_ID = p.CUSTOMER_ID AND wc.MONTH_START = p.MONTH_START
+), l AS (
+    SELECT SUM(s.PACKS) AS PACKS, SUM(LEAST(s.PACKS, COALESCE(w.EXTRA_PACKS, 0))) AS RIGHT_LINE,
+           SUM(IFF(s.PACK_SOURCE <> 'Atribuído', s.PACKS, 0)) AS SHOWN, SUM(IFF(s.PACK_SOURCE <> 'Atribuído', LEAST(s.PACKS, COALESCE(w.EXTRA_PACKS, 0)), 0)) AS SHOWN_RIGHT
+    FROM SID_ANALYTICS.SEMANTIC.FCT_PACK_LINE_MONTH s
+    LEFT JOIN w ON w.ACCESS_ID = s.ACCESS_ID AND w.MONTH_START = s.MONTH_START
+), t AS (
+    -- each upsell contact against the chance its answer was drawn with
+    SELECT k.CHANNEL, COUNT(*) AS N, COUNT_IF(k.IS_RESPONDED)::FLOAT / COUNT(*) AS RATE, AVG(p.P_RESPONSE) AS P,
+           (COUNT_IF(k.IS_RESPONDED)::FLOAT / COUNT(*) - AVG(p.P_RESPONSE)) / NULLIF(SQRT(AVG(p.P_RESPONSE) * (1 - AVG(p.P_RESPONSE)) / COUNT(*)), 0) AS Z
+    FROM SID_ANALYTICS.SEMANTIC.FCT_CAMPAIGN_CONTACT k
+    JOIN SID_RAW.SYNTH.W_CAMPAIGN cp ON cp.NAME = k.CAMPAIGN
+    JOIN SID_RAW.SYNTH.W_CAMPAIGN_PLAN p ON p.CAMPAIGN_N = cp.CAMPAIGN_N AND p.CUST_N = k.CUSTOMER_ID - 1050000000000000
+    WHERE k.CAMPAIGN_TYPE = 'Upsell'
+    GROUP BY 1
+), tk AS (
+    SELECT COUNT(*) AS CHANNELS, MAX(ABS(Z)) AS WORST_Z,
+           -- the take-up RIGHT_PLAN_INFO states, to its five decimals
+           MAX(ABS(t.RATE - i.VALUE)) AS INFO_GAP, COUNT(i.VALUE) AS INFO_RATES
+    FROM t LEFT JOIN SID_ANALYTICS.SEMANTIC.RIGHT_PLAN_INFO i
+      ON i.ASSUMPTION_CODE = DECODE(t.CHANNEL, 'E-mail', 'TAKE_UP_EMAIL', 'SMS', 'TAKE_UP_SMS', 'Telemarketing', 'TAKE_UP_TELEMARKETING')
+), rp AS (
+    SELECT COUNT(DISTINCT FROM_OFFERING_CODE) AS STEPS, COUNT(*) AS ROWS_, SUM(IFF(CHANNEL_ORDER = 3, CHANGE_IF_ALL_EUR, 0)) AS CHANGE_ALL,
+           SUM(IFF(CHANNEL_ORDER = 3, LINES, 0)) AS LINES
+    FROM SID_ANALYTICS.SEMANTIC.FCT_RIGHT_PLAN
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_PRICING METRICS right_plan.rp_change_if_all_eur)
+)
+SELECT IFF(COALESCE(c.N > 0 AND c.DIFF = 0 AND c.KEY_ONLY = 0 AND c.SID_ONLY = 0
+                    AND l.RIGHT_LINE >= 0.99 * l.PACKS AND l.SHOWN_RIGHT >= 0.999 * l.SHOWN AND l.PACKS = c.PACKS
+                    AND tk.CHANNELS = 3 AND tk.WORST_Z <= 3 AND tk.INFO_GAP <= 0.000005 AND tk.INFO_RATES = 3
+                    AND rp.STEPS = 6 AND rp.ROWS_ = 18 AND rp.LINES > 0 AND ABS(v.RP_CHANGE_IF_ALL_EUR - rp.CHANGE_ALL) < 0.01, FALSE),
+           'OK (right plan): ' || c.N || ' customer-months of packs, each the answer key''s; ' || ROUND(100 * l.RIGHT_LINE / l.PACKS, 2)
+             || '% of ' || l.PACKS || ' packs on the key''s line; take-up within ' || ROUND(tk.WORST_Z, 2)
+             || ' standard errors of the response chance; ' || rp.LINES || ' repeat buyers, EUR ' || ROUND(rp.CHANGE_ALL)
+             || ' a year if all moved',
+           'CHECK FAILED (right plan): ' || COALESCE(c.DIFF::VARCHAR, 'n/a') || ' of ' || COALESCE(c.N::VARCHAR, 'n/a') || ' customer-months unlike the key ('
+             || COALESCE(c.KEY_ONLY::VARCHAR, 'n/a') || ' missing, ' || COALESCE(c.SID_ONLY::VARCHAR, 'n/a') || ' not in it); '
+             || COALESCE(ROUND(100 * l.RIGHT_LINE / NULLIF(l.PACKS, 0), 2)::VARCHAR, 'n/a') || '% of ' || COALESCE(l.PACKS::VARCHAR, 'n/a')
+             || ' packs on the key''s line, ' || COALESCE(ROUND(100 * l.SHOWN_RIGHT / NULLIF(l.SHOWN, 0), 3)::VARCHAR, 'n/a') || '% of those shown; '
+             || COALESCE(tk.CHANNELS::VARCHAR, 'n/a') || ' channels, worst ' || COALESCE(ROUND(tk.WORST_Z, 2)::VARCHAR, 'n/a')
+             || ' standard errors, info off by ' || COALESCE(ROUND(tk.INFO_GAP, 6)::VARCHAR, 'n/a') || '; ' || COALESCE(rp.STEPS::VARCHAR, 'n/a')
+             || ' steps in ' || COALESCE(rp.ROWS_::VARCHAR, 'n/a') || ' rows; view EUR ' || COALESCE(ROUND(v.RP_CHANGE_IF_ALL_EUR)::VARCHAR, 'n/a')
+             || ' against ' || COALESCE(ROUND(rp.CHANGE_ALL)::VARCHAR, 'n/a'))
+FROM c CROSS JOIN l CROSS JOIN tk CROSS JOIN rp
+LEFT JOIN v ON TRUE;
+
+-- The yearly price rise (2xd_price_rise.sql): every customer SID shows a price letter to is one the answer key wrote to
+-- and every letter of the key is in SID, on the same days, with the rise of each customer's list prices to the cent;
+-- each rise's extra leavers, read from churn in the two months the letter bites against the months either side, are
+-- within 3.5 standard errors of the leavers the letter caused in the data (customers who left in those months and
+-- would not have without it: W_CHURN_KEY), each draw being random; the reason customers gave overstates them; and
+-- SV_PRICING reads the same leavers.
+WITH l AS (
+    SELECT p.RISE_YEAR, p.CUSTOMER_ID, p.LETTER_ID, p.SENT_DATE, p.EFFECTIVE_DATE, p.RISE_EUR
+    FROM SID_ANALYTICS.SEMANTIC.FCT_PRICE_RISE_CUSTOMER p WHERE p.PRICE_GROUP = 'Com carta'
+), lj AS (
+    SELECT COUNT(l.CUSTOMER_ID) AS N, COUNT(w.CUST_N) AS KEY_N, COUNT_IF(l.CUSTOMER_ID IS NULL) AS KEY_ONLY, COUNT_IF(w.CUST_N IS NULL) AS SID_ONLY,
+           COUNT_IF(ABS(l.RISE_EUR - w.RISE_NET_EUR) > 0.005 OR l.LETTER_ID - 7030000000000000 <> w.NOTIF_N
+                    OR l.SENT_DATE <> w.SENT_DATE OR l.EFFECTIVE_DATE <> w.EFFECTIVE_DATE) AS DIFF
+    FROM l FULL OUTER JOIN SID_RAW.SYNTH.W_PRICE_LETTER w ON w.CUST_N = l.CUSTOMER_ID - 1050000000000000 AND YEAR(w.EFFECTIVE_DATE) = l.RISE_YEAR
+), caused AS (
+    -- the key's letter-caused leavers: they left in the month the rise took effect or the next, and without the letter would not have
+    SELECT YEAR(w.EFFECTIVE_DATE) AS RISE_YEAR, COUNT(*) AS N
+    FROM SID_RAW.SYNTH.W_PRICE_LETTER w
+    JOIN SID_RAW.SYNTH.W_CHURN_KEY k ON k.CUST_N = w.CUST_N
+    WHERE k.CHURN_MONTH IN (w.EFFECTIVE_DATE, DATEADD(month, 1, w.EFFECTIVE_DATE))
+      AND (k.CHURN_MONTH_IF_NO_LETTER IS NULL OR k.CHURN_MONTH_IF_NO_LETTER <> k.CHURN_MONTH)
+    GROUP BY 1
+), e AS (
+    SELECT COUNT(*) AS RISES, COUNT_IF(ABS(r.EXTRA_LEAVERS - c.N) > 3.5 * r.EXTRA_LEAVERS_SE) AS OFF,
+           MAX(ABS(r.EXTRA_LEAVERS - c.N) / NULLIF(r.EXTRA_LEAVERS_SE, 0)) AS WORST_Z, COUNT_IF(r.PRICE_REASON_LEAVERS <= r.EXTRA_LEAVERS) AS STATED_LOW,
+           SUM(r.EXTRA_LEAVERS) AS EXTRA, SUM(c.N) AS KEY_CAUSED,
+           LISTAGG(r.RISE_YEAR || ': ' || r.EXTRA_LEAVERS || ' against ' || c.N, ', ') WITHIN GROUP (ORDER BY r.RISE_YEAR) AS BY_YEAR
+    FROM SID_ANALYTICS.SEMANTIC.FCT_PRICE_RISE r JOIN caused c ON c.RISE_YEAR = r.RISE_YEAR
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_PRICING METRICS price_rises.pr_extra_leavers)
+)
+SELECT IFF(COALESCE(lj.N > 0 AND lj.KEY_ONLY = 0 AND lj.SID_ONLY = 0 AND lj.DIFF = 0
+                    AND e.RISES = 2 AND e.OFF = 0 AND e.STATED_LOW = 0 AND v.PR_EXTRA_LEAVERS = e.EXTRA, FALSE),
+           'OK (price rise): ' || lj.N || ' letters, each the answer key''s with its rise; leavers it drove away ' || e.BY_YEAR
+             || ' the letters caused, within ' || ROUND(e.WORST_Z, 2) || ' standard errors',
+           'CHECK FAILED (price rise): ' || COALESCE(lj.N::VARCHAR, 'n/a') || ' letters (' || COALESCE(lj.KEY_ONLY::VARCHAR, 'n/a') || ' of the key''s missing, '
+             || COALESCE(lj.SID_ONLY::VARCHAR, 'n/a') || ' not in it, ' || COALESCE(lj.DIFF::VARCHAR, 'n/a') || ' unlike it); '
+             || COALESCE(e.RISES::VARCHAR, 'n/a') || ' rises, ' || COALESCE(e.OFF::VARCHAR, 'n/a') || ' off the caused leavers ('
+             || COALESCE(e.BY_YEAR, 'n/a') || ', worst ' || COALESCE(ROUND(e.WORST_Z, 2)::VARCHAR, 'n/a') || ' standard errors), '
+             || COALESCE(e.STATED_LOW::VARCHAR, 'n/a') || ' with the stated reason no higher; view ' || COALESCE(v.PR_EXTRA_LEAVERS::VARCHAR, 'n/a')
+             || ' against ' || COALESCE(e.EXTRA::VARCHAR, 'n/a'))
+FROM lj CROSS JOIN e
+LEFT JOIN v ON TRUE;
+
+-- The retention offer's return (2xe_retention_return.sql): every term end of the trial is a block the answer key drew,
+-- with its arm (offered or held out) and its answer to the offer, but for held-out customers who left before the term
+-- ended (the key keeps no block that never began without an offer) and at most 0.1% more; the share held out and the share accepting are within
+-- 3.5 standard errors of the 10% and 40% the draws were made at; the leaving the offer prevents, read as the held-out
+-- arm's churn within the year less the offered arm's, is within 3.5 standard errors of what the offers prevented in
+-- the data over the same term ends (customers of the offered arm who left within the year without an offer and did
+-- not with one, less the reverse: W_CHURN_KEY); keeping customers costs discounts in the first year, so the offered
+-- arm pays more in loyalty discounts; and SV_PRICING reads the same first-year return.
+WITH tr AS (
+    SELECT t.*, w.CUST_N, w.RET_HOLDOUT, w.RET_OFFERED, w.OFFER_MADE, w.RET_ACCEPTED
+    FROM SID_ANALYTICS.SEMANTIC.FCT_RETENTION_TRIAL t
+    LEFT JOIN SID_RAW.SYNTH.W_CONTRACT_TERM w ON w.CUST_N = t.CUSTOMER_ID - 1050000000000000 AND w.TERM_START = t.TERM_END_DATE AND w.TERM_K >= 1
+), a AS (
+    SELECT COUNT(*) AS N, COUNT(CUST_N) AS FOUND, COUNT_IF(CUST_N IS NULL AND ARM_ORDER = 2 AND CUSTOMER_UNTIL <= TERM_END_DATE) AS NEVER_BEGAN,
+           COUNT_IF(CUST_N IS NOT NULL AND ((ARM_ORDER = 1) <> OFFER_MADE OR (ARM_ORDER = 1 AND IS_OFFER_ACCEPTED <> RET_ACCEPTED))) AS DIFF,
+           COUNT_IF(ARM_ORDER = 2) AS HELD, COUNT_IF(ARM_ORDER = 2 AND RET_OFFERED) AS HELD_BUT_DRAWN_OFFERED,
+           COUNT_IF(ARM_ORDER = 1) AS OFFERED, COUNT_IF(ARM_ORDER = 1 AND IS_OFFER_ACCEPTED) AS ACCEPTED
+    FROM tr
+), r AS (
+    SELECT MAX(IFF(RULE_CODE = 'RETENTION_OFFER_HOLDOUT', VALUE, NULL)) AS HOLDOUT, MAX(IFF(RULE_CODE = 'RETENTION_OFFER_ACCEPT', VALUE, NULL)) AS ACCEPT
+    FROM SID_RAW.SYNTH.W_CHURN_RULE
+), k AS (
+    -- the leaving the offers prevented, from each offered term end's churn with and without its offer
+    SELECT AVG(IFF(p.ARM_ORDER = 1, IFF(c.CHURN_MONTH_IF_NOT_OFFERED IS NOT NULL AND c.CHURN_MONTH_IF_NOT_OFFERED < DATEADD(month, 12, p.TERM_END_MONTH)
+                                        AND c.CHURN_MONTH_IF_NOT_OFFERED >= p.TERM_END_MONTH, 1, 0)
+                                    - IFF(c.CHURN_MONTH IS NOT NULL AND c.CHURN_MONTH < DATEADD(month, 12, p.TERM_END_MONTH)
+                                          AND c.CHURN_MONTH >= p.TERM_END_MONTH, 1, 0), NULL)) AS PREVENTED
+    FROM SID_ANALYTICS.SEMANTIC.FCT_RETENTION_TRIAL p
+    JOIN SID_RAW.SYNTH.W_CHURN_KEY c ON c.CUST_N = p.CUSTOMER_ID - 1050000000000000
+), s AS (
+    SELECT * FROM SID_ANALYTICS.SEMANTIC.FCT_RETENTION_RETURN WHERE SEGMENT_CODE = 'TOTAL'
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_PRICING METRICS retention_return.rr_year_one_return_eur WHERE retention_return.rr_segment_code = 'TOTAL')
+)
+SELECT IFF(COALESCE(a.N > 0 AND a.N - a.FOUND - a.NEVER_BEGAN <= 0.001 * a.N AND a.DIFF = 0
+                    AND ABS(a.HELD / NULLIF(a.N, 0) - r.HOLDOUT) <= 3.5 * SQRT(r.HOLDOUT * (1 - r.HOLDOUT) / NULLIF(a.N, 0))
+                    AND ABS(a.ACCEPTED / NULLIF(a.OFFERED, 0) - r.ACCEPT) <= 3.5 * SQRT(r.ACCEPT * (1 - r.ACCEPT) / NULLIF(a.OFFERED, 0))
+                    AND ABS(s.CHURN_PREVENTED - k.PREVENTED) <= 3.5 * s.CHURN_PREVENTED_SE
+                    AND s.OFFERED_DISCOUNT_12M_EUR > s.HELD_OUT_DISCOUNT_12M_EUR
+                    AND ABS(v.RR_YEAR_ONE_RETURN_EUR - s.YEAR_ONE_RETURN_EUR) < 0.01, FALSE),
+           'OK (retention return): ' || a.N || ' term ends, each arm and answer the answer key''s draw (' || a.NEVER_BEGAN
+             || ' held out left before the term ended); ' || ROUND(100 * a.HELD / a.N, 2)
+             || '% held out, ' || ROUND(100 * a.ACCEPTED / a.OFFERED, 2) || '% accepted; leaving prevented ' || ROUND(100 * s.CHURN_PREVENTED, 2)
+             || ' points against ' || ROUND(100 * k.PREVENTED, 2) || ' in the data; first year EUR ' || ROUND(s.NET_12M_GAP_EUR, 2)
+             || ' per term end, the gap turning positive ' || COALESCE(s.BREAK_EVEN_MONTH::VARCHAR, 'n/a') || ' months after the term end',
+           'CHECK FAILED (retention return): ' || COALESCE(a.N::VARCHAR, 'n/a') || ' term ends, ' || COALESCE((a.N - a.FOUND - a.NEVER_BEGAN)::VARCHAR, 'n/a')
+             || ' not in the key unexplained, ' || COALESCE(a.DIFF::VARCHAR, 'n/a') || ' unlike it; held out '
+             || COALESCE(ROUND(100 * a.HELD / NULLIF(a.N, 0), 2)::VARCHAR, 'n/a') || '%, accepted '
+             || COALESCE(ROUND(100 * a.ACCEPTED / NULLIF(a.OFFERED, 0), 2)::VARCHAR, 'n/a') || '%; leaving prevented '
+             || COALESCE(ROUND(100 * s.CHURN_PREVENTED, 2)::VARCHAR, 'n/a') || ' points (SE ' || COALESCE(ROUND(100 * s.CHURN_PREVENTED_SE, 2)::VARCHAR, 'n/a')
+             || ') against ' || COALESCE(ROUND(100 * k.PREVENTED, 2)::VARCHAR, 'n/a') || '; discounts ' || COALESCE(s.OFFERED_DISCOUNT_12M_EUR::VARCHAR, 'n/a')
+             || ' against ' || COALESCE(s.HELD_OUT_DISCOUNT_12M_EUR::VARCHAR, 'n/a') || '; view EUR ' || COALESCE(ROUND(v.RR_YEAR_ONE_RETURN_EUR)::VARCHAR, 'n/a')
+             || ' against ' || COALESCE(ROUND(s.YEAR_ONE_RETURN_EUR)::VARCHAR, 'n/a'))
+FROM a CROSS JOIN r CROSS JOIN k
+LEFT JOIN s ON TRUE
+LEFT JOIN v ON TRUE;
+
+-- Launch stock (2ud_launch_stock.sql): every launch model's handsets by month are the answer key's demand at the central
+-- warehouse, exactly, and its units in the first 30 days the key's handsets installed then; at every month-end count the
+-- shops stocking each launch model and those out of stock are the key's, one for one; the plan adds up (the central
+-- warehouse's courier share and the shops' share make the whole, the regional warehouses carry the shops' share), each
+-- location holds a Poisson quantile of its expected units, and the shop share is measured (not the key's 34%); SV_NETWORK_PLAN
+-- reads the same first-month units. Shop demand and the units to hold are not graded: the key's launch stock-outs are drawn
+-- at random whatever a shop holds.
+WITH cal AS (
+    SELECT MIN(MONTH_START) AS FIRST_DAY, MAX(SNAPSHOT_DATE) AS DATA_END FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH
+), km AS (
+    SELECT d.ITEM_N + 8740000000000000 AS STOCK_ITEM_ID, d.MONTH_START, d.DEMAND
+    FROM SID_RAW.SYNTH.W_STOCK_DEMAND d
+    WHERE d.LOC_N = 1 AND d.ITEM_N + 8740000000000000 IN (SELECT STOCK_ITEM_ID FROM SID_ANALYTICS.SEMANTIC.FCT_LAUNCH)
+), m AS (
+    -- the months with sales, both ways
+    SELECT COUNT(*) AS N, COUNT(km.STOCK_ITEM_ID) AS IN_KEY, COUNT(f.STOCK_ITEM_ID) AS IN_SID, COUNT_IF(f.UNITS = km.DEMAND) AS SAME, SUM(f.UNITS) AS UNITS
+    FROM (SELECT * FROM SID_ANALYTICS.SEMANTIC.FCT_LAUNCH_MONTH WHERE UNITS > 0) f
+    FULL JOIN km ON km.STOCK_ITEM_ID = f.STOCK_ITEM_ID AND km.MONTH_START = f.MONTH_START
+), kd AS (
+    SELECT si.ITEM_N + 8740000000000000 AS STOCK_ITEM_ID, d.INSTALL_DATE
+    FROM SID_RAW.SYNTH.W_DEVICE d
+    JOIN SID_RAW.SYNTH.W_STOCK_ITEM si ON si.DEVICE_TYPE = d.DEVICE_TYPE AND COALESCE(si.BRAND, '') = COALESCE(d.BRAND, '') AND si.MODEL = d.MODEL
+    WHERE d.DEVICE_TYPE = 'HANDSET' AND d.INSTALL_DATE >= (SELECT FIRST_DAY FROM cal)
+), u AS (
+    SELECT COUNT(*) AS N, COUNT_IF(l.UNITS_FIRST_30_DAYS = k.U30) AS SAME_30, COUNT_IF(l.UNITS_DAYS_31_60 IS NULL OR l.UNITS_DAYS_31_60 = k.U60) AS SAME_60,
+           COUNT_IF(l.IS_GRADEABLE) AS GRADED, SUM(l.UNITS_FIRST_30_DAYS) AS U30
+    FROM SID_ANALYTICS.SEMANTIC.FCT_LAUNCH l
+    JOIN (SELECT l.STOCK_ITEM_ID, COUNT_IF(kd.INSTALL_DATE BETWEEN l.LAUNCH_DATE AND DATEADD(day, 29, l.LAUNCH_DATE)) AS U30,
+                 COUNT_IF(kd.INSTALL_DATE BETWEEN DATEADD(day, 30, l.LAUNCH_DATE) AND DATEADD(day, 59, l.LAUNCH_DATE)) AS U60
+          FROM SID_ANALYTICS.SEMANTIC.FCT_LAUNCH l LEFT JOIN kd ON kd.STOCK_ITEM_ID = l.STOCK_ITEM_ID GROUP BY 1) k ON k.STOCK_ITEM_ID = l.STOCK_ITEM_ID
+    WHERE l.IS_GRADEABLE
+), ks AS (
+    SELECT s.ITEM_N + 8740000000000000 AS STOCK_ITEM_ID, s.MONTH_START, COUNT(*) AS SHOPS, COUNT_IF(s.QUANTITY = 0) AS SHOPS_OUT
+    FROM SID_RAW.SYNTH.W_STOCK_LEVEL s CROSS JOIN cal
+    WHERE s.KIND = 'LOJA' AND s.INVENTORY_DATE <= cal.DATA_END AND s.ITEM_N + 8740000000000000 IN (SELECT STOCK_ITEM_ID FROM SID_ANALYTICS.SEMANTIC.FCT_LAUNCH)
+    GROUP BY 1, 2
+), s AS (
+    SELECT COUNT(*) AS N, COUNT(ks.STOCK_ITEM_ID) AS IN_KEY, COUNT_IF(f.SHOPS_STOCKED = ks.SHOPS AND f.SHOPS_OUT = ks.SHOPS_OUT) AS SAME, SUM(ks.SHOPS_OUT) AS SHOPS_OUT
+    FROM SID_ANALYTICS.SEMANTIC.FCT_LAUNCH_MONTH f
+    LEFT JOIN ks ON ks.STOCK_ITEM_ID = f.STOCK_ITEM_ID AND ks.MONTH_START = f.MONTH_START
+    WHERE f.SHOPS_STOCKED > 0
+), f AS (
+    -- the count nearest day 30: the key's shops out on that day
+    SELECT COUNT(*) AS N, COUNT_IF(l.SHOPS_OUT = ks.SHOPS_OUT AND l.SHOPS_STOCKED = ks.SHOPS) AS SAME,
+           MAX(IFF(l.MODEL = 'Apple iPhone 17', l.SHOPS_OUT || ' of ' || l.SHOPS_STOCKED, NULL)) AS IPHONE_17
+    FROM SID_ANALYTICS.SEMANTIC.FCT_LAUNCH l
+    JOIN ks ON ks.STOCK_ITEM_ID = l.STOCK_ITEM_ID AND ks.MONTH_START = DATE_TRUNC(month, l.FIRST_COUNT_DATE)
+    WHERE l.SHOPS_STOCKED > 0
+), i AS (
+    SELECT MAX(IFF(ASSUMPTION_CODE = 'SHOP_SHARE', VALUE, NULL)) AS SHARE, MAX(IFF(ASSUMPTION_CODE = 'SERVICE_LEVEL', VALUE, NULL)) AS SL
+    FROM SID_ANALYTICS.SEMANTIC.LAUNCH_STOCK_INFO
+), p AS (
+    SELECT COUNT(*) AS N, COUNT(DISTINCT TIER) AS TIERS, COUNT(DISTINCT LOCATION_ID) AS LOCS,
+           COUNT_IF(ABS(EXPECTED_UNITS_30D - LOCATION_SHARE * BASIS_UNITS_30D) > 0.01) AS PRODUCT_OFF,
+           COUNT_IF(UNITS_TO_HOLD < FLOOR(EXPECTED_UNITS_30D - 0.7) OR UNITS_TO_HOLD > CEIL(EXPECTED_UNITS_30D + 3.5 * SQRT(EXPECTED_UNITS_30D) + 3)) AS QUANTILE_OFF,
+           SUM(IFF(TIER = 'iPhone' AND LOCATION_TYPE = 'Loja', UNITS_TO_HOLD, 0)) AS IPHONE_SHOPS,
+           SUM(IFF(TIER = 'iPhone' AND LOCATION_TYPE = 'Armazém central', UNITS_TO_HOLD, 0)) AS IPHONE_CENTRAL
+    FROM SID_ANALYTICS.SEMANTIC.FCT_LAUNCH_PLAN
+), pt AS (
+    -- by tier: the central warehouse and the shops make the whole, the regional warehouses carry the shops' share
+    SELECT COUNT(*) AS N,
+           COUNT_IF(ABS(CENTRAL + SHOPS - 1) > 0.0001 OR ABS(REGIONAL - SHOPS) > 0.0001 OR ABS(SHOPS - i.SHARE) > 0.0001) AS OFF
+    FROM (SELECT TIER, SUM(IFF(LOCATION_TYPE = 'Armazém central', LOCATION_SHARE, 0)) AS CENTRAL, SUM(IFF(LOCATION_TYPE = 'Armazém regional', LOCATION_SHARE, 0)) AS REGIONAL,
+                 SUM(IFF(LOCATION_TYPE = 'Loja', LOCATION_SHARE, 0)) AS SHOPS
+          FROM SID_ANALYTICS.SEMANTIC.FCT_LAUNCH_PLAN GROUP BY 1) t
+    CROSS JOIN i
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_NETWORK_PLAN METRICS launches.launch_units_30d)
+)
+SELECT IFF(COALESCE(m.N > 0 AND m.IN_KEY = m.N AND m.IN_SID = m.N AND m.SAME = m.N
+                    AND u.N > 0 AND u.SAME_30 = u.N AND u.SAME_60 = u.N
+                    AND s.N > 0 AND s.IN_KEY = s.N AND s.SAME = s.N AND f.N > 0 AND f.SAME = f.N
+                    AND i.SHARE > 0.1 AND i.SHARE < 0.3 AND i.SL BETWEEN 0.5 AND 0.999
+                    AND p.N = p.TIERS * (SELECT COUNT(*) FROM SID_ANALYTICS.SEMANTIC.DIM_STOCK_LOCATION) AND p.LOCS > 0 AND p.PRODUCT_OFF = 0 AND p.QUANTILE_OFF = 0
+                    AND pt.N = p.TIERS AND pt.OFF = 0
+                    AND v.LAUNCH_UNITS_30D = u.U30, FALSE),
+           'OK (launch stock): ' || m.N || ' launch-model months of handsets as the answer key''s central-warehouse demand (' || m.UNITS || ' handsets), '
+             || u.N || ' launches'' first 30 days as in the key; ' || s.N || ' month-end shop counts with the key''s shops out (' || s.SHOPS_OUT || '; iPhone 17 '
+             || f.IPHONE_17 || ' about day 30); at a shop share of ' || ROUND(100 * i.SHARE, 2) || '%, the next iPhone needs ' || p.IPHONE_SHOPS
+             || ' units in the shops and ' || p.IPHONE_CENTRAL || ' in the central warehouse',
+           'CHECK FAILED (launch stock): months ' || COALESCE(m.SAME::VARCHAR, 'n/a') || ' equal of ' || COALESCE(m.N::VARCHAR, 'n/a') || ' (key ' || COALESCE(m.IN_KEY::VARCHAR, 'n/a')
+             || ', SID ' || COALESCE(m.IN_SID::VARCHAR, 'n/a') || '); first 30 days ' || COALESCE(u.SAME_30::VARCHAR, 'n/a') || ' of ' || COALESCE(u.N::VARCHAR, 'n/a')
+             || ', days 31-60 ' || COALESCE(u.SAME_60::VARCHAR, 'n/a') || '; shop counts ' || COALESCE(s.SAME::VARCHAR, 'n/a') || ' of ' || COALESCE(s.N::VARCHAR, 'n/a')
+             || ', at day 30 ' || COALESCE(f.SAME::VARCHAR, 'n/a') || ' of ' || COALESCE(f.N::VARCHAR, 'n/a') || '; shop share ' || COALESCE(i.SHARE::VARCHAR, 'n/a')
+             || '; plan rows ' || COALESCE(p.N::VARCHAR, 'n/a') || ', product off ' || COALESCE(p.PRODUCT_OFF::VARCHAR, 'n/a') || ', quantile off ' || COALESCE(p.QUANTILE_OFF::VARCHAR, 'n/a')
+             || ', tiers not adding up ' || COALESCE(pt.OFF::VARCHAR, 'n/a') || '; view ' || COALESCE(v.LAUNCH_UNITS_30D::VARCHAR, 'n/a'))
+FROM m CROSS JOIN u CROSS JOIN s CROSS JOIN f CROSS JOIN i CROSS JOIN p CROSS JOIN pt
+LEFT JOIN v ON TRUE;
+
+-- One capex plan (2ye_capex_plan.sql): each plan's items are their source's. The hardenings are the resilience plan's
+-- ranked ones that a budget up to the curve's largest reaches, in its order, with the same cost, customer-hours and
+-- credits, and at every budget of the resilience curve those within it are that budget's row; the capacity items are the
+-- upgrades the latest review ordered that were not live at the end of the data, and no other, with their revenue at risk
+-- and never a euro value; CAPEX_PLAN_INFO counts the review's upgrades, those live and those to do as the review does;
+-- the carrier rule the items follow gives the carrier that went live at every upgrade of the review already live, and
+-- each item's couplings (2600 MHz, a link to widen) are its own; the spectrum items save the fees the answer key holds
+-- for their rights (the unused ones are the rights the key has not deployed), and the two steps of 2600 MHz save and
+-- congest what its scenarios do; the backhaul items are the links already ordered, to widen or likely, and no other,
+-- with their fees; the energy items are the sites above their peers, in their order, with their excess; only a hardening
+-- keeps a customer-hour or avoids a credit, so a site's backup counts once, and only a capacity upgrade carries revenue
+-- at risk; the inputs without a source have no value; on the curve no budget's capex exceeds it, each value case funds
+-- exactly the hardenings within the budget that pay back at its value within the payback term, the credits case is the
+-- credits' own rate, and each break-even is what is left over the upgrades still to do, or over the links to widen;
+-- SV_NETWORK_PLAN reads the same items. Exact on counts, EUR 1 on amounts (EUR 0.01 on the break-evens).
+WITH i AS (
+    SELECT * FROM SID_ANALYTICS.SEMANTIC.FCT_CAPEX_PLAN_ITEM
+), info AS (
+    SELECT MAX(IFF(ASSUMPTION_CODE = 'BUDGET_MAX', VALUE, NULL)) AS TOP, MAX(IFF(ASSUMPTION_CODE = 'PAYBACK_YEARS', VALUE, NULL)) AS YEARS,
+           COUNT_IF(ASSUMPTION_CODE IN ('CH_VALUE', 'CAPACITY_UPGRADE_EUR', 'BACKHAUL_HARDWARE_EUR', 'ENERGY_FIX_EUR', 'CONGESTED_SECTOR_DAY_EUR', 'DISCOUNT_RATE')
+                    AND VALUE IS NULL) AS UNSOURCED_EMPTY,
+           COUNT_IF(ASSUMPTION_CODE LIKE 'CH_VALUE_%' AND VALUE IS NOT NULL) AS CASES,
+           MAX(IFF(ASSUMPTION_CODE = 'CAPACITY_UPGRADES_ORDERED', VALUE, NULL)) AS ORDERED, MAX(IFF(ASSUMPTION_CODE = 'CAPACITY_UPGRADES_LIVE', VALUE, NULL)) AS LIVE,
+           MAX(IFF(ASSUMPTION_CODE = 'CAPACITY_UPGRADES', VALUE, NULL)) AS TO_DO
+    FROM SID_ANALYTICS.SEMANTIC.CAPEX_PLAN_INFO
+), r AS (
+    -- the hardenings against the resilience plan's ranked ones within the largest budget
+    SELECT COUNT(*) AS N, COUNT(i.ITEM_ID) AS FOUND, (SELECT COUNT(*) FROM i WHERE SOURCE_PLAN = 'Resiliência') AS ROWS_,
+           COUNT_IF(i.PLAN_RANK <> a.VALUE_RANK OR ABS(i.CAPEX_EUR - a.HARDENING_COST_EUR) > 1 OR ABS(i.CUMULATIVE_CAPEX_EUR - a.CUMULATIVE_COST_EUR) > 1
+                    OR ABS(i.CUSTOMER_HOURS_KEPT_YEAR - a.KEPT_CUSTOMER_HOURS_YEAR) > 0.01 OR ABS(i.CREDITS_AVOIDED_EUR_YEAR - a.KEPT_CREDITS_EUR_YEAR) > 1) AS OFF_,
+           SUM(i.CREDITS_AVOIDED_EUR_YEAR) / NULLIF(SUM(i.CUSTOMER_HOURS_KEPT_YEAR), 0) AS CREDIT_RATE
+    FROM SID_ANALYTICS.SEMANTIC.FCT_RESILIENCE_ASSET a
+    CROSS JOIN info
+    LEFT JOIN i ON i.SOURCE_PLAN = 'Resiliência' AND i.ASSET_ID = a.ASSET_ID AND i.ITEM = a.ASSET_CODE
+    WHERE a.VALUE_RANK IS NOT NULL AND a.CUMULATIVE_COST_EUR <= info.TOP
+), rc AS (
+    -- every budget of the resilience curve: the hardenings within it are its row
+    SELECT COUNT(*) AS N,
+           COUNT_IF(COALESCE(x.N, 0) <> c.ASSETS OR ABS(COALESCE(x.COST, 0) - c.COST_EUR) > 1 OR ABS(COALESCE(x.CH, 0) - c.KEPT_CUSTOMER_HOURS_YEAR) > 1
+                    OR ABS(COALESCE(x.CR, 0) - c.KEPT_CREDITS_EUR_YEAR) > 1) AS OFF_
+    FROM SID_ANALYTICS.SEMANTIC.FCT_RESILIENCE_CURVE c
+    LEFT JOIN (SELECT b.BUDGET_EUR, COUNT(*) AS N, SUM(i.CAPEX_EUR) AS COST, SUM(i.CUSTOMER_HOURS_KEPT_YEAR) AS CH, SUM(i.CREDITS_AVOIDED_EUR_YEAR) AS CR
+               FROM SID_ANALYTICS.SEMANTIC.FCT_RESILIENCE_CURVE b JOIN i ON i.SOURCE_PLAN = 'Resiliência' AND i.CUMULATIVE_CAPEX_EUR <= b.BUDGET_EUR
+               GROUP BY 1) x ON x.BUDGET_EUR = c.BUDGET_EUR
+), p AS (
+    -- the latest review: its upgrades, those live by the end of the data (spent) and those still to do
+    SELECT MAX(s.PLANNED_UPGRADES) AS PLANNED, COUNT_IF(s.IS_IN_PLAN) AS IN_PLAN, COUNT_IF(s.IS_IN_PLAN AND s.GO_LIVE_DATE <= cal.DATA_END) AS LIVE,
+           COUNT_IF(s.IS_IN_PLAN AND (s.GO_LIVE_DATE IS NULL OR s.GO_LIVE_DATE > cal.DATA_END)) AS TO_DO,
+           SUM(IFF(s.IS_IN_PLAN AND (s.GO_LIVE_DATE IS NULL OR s.GO_LIVE_DATE > cal.DATA_END), s.REVENUE_AT_RISK_EUR, 0)) AS RAR,
+           MAX(s.QUARTER_START) AS QUARTER_START, ANY_VALUE(cal.DATA_END) AS DATA_END
+    FROM SID_ANALYTICS.SEMANTIC.FCT_SITE_PRIORITY s
+    CROSS JOIN (SELECT MAX(SNAPSHOT_DATE) AS DATA_END FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH) cal
+    WHERE s.IS_LATEST_QUARTER
+), before AS (
+    -- the bands each site had on air before the review's upgrades, which go live in the quarter after it
+    SELECT c.SITE_ID, BOOLOR_AGG(c.BAND = 'B1') AS HAS_B1, BOOLOR_AGG(c.BAND = 'B7') AS HAS_B7
+    FROM SID_ANALYTICS.SEMANTIC.DIM_CELL c CROSS JOIN p
+    WHERE c.ON_AIR_DATE < DATEADD(quarter, 1, p.QUARTER_START)
+    GROUP BY 1
+), went AS (
+    -- the carrier each upgrade of the review put on air
+    SELECT c.SITE_ID, MAX(c.BAND) AS BAND
+    FROM SID_ANALYTICS.SEMANTIC.DIM_CELL c CROSS JOIN p
+    WHERE c.IS_CAPACITY_UPGRADE AND c.BAND IN ('B1', 'B7') AND c.ON_AIR_DATE >= DATEADD(quarter, 1, p.QUARTER_START)
+    GROUP BY 1
+), rule_ AS (
+    -- the rule the items' carriers follow, tried on the review's upgrades already live: 2100 MHz at a site without it, else 2600 MHz
+    SELECT COUNT(*) AS N, COUNT_IF(w.BAND IS DISTINCT FROM IFF(COALESCE(b.HAS_B1, FALSE), 'B7', 'B1')) AS OFF_
+    FROM SID_ANALYTICS.SEMANTIC.FCT_SITE_PRIORITY s
+    CROSS JOIN p
+    LEFT JOIN before b ON b.SITE_ID = s.SITE_ID
+    LEFT JOIN went w ON w.SITE_ID = s.SITE_ID
+    WHERE s.IS_LATEST_QUARTER AND s.IS_IN_PLAN AND s.GO_LIVE_DATE <= p.DATA_END
+), cp AS (
+    SELECT COUNT(*) AS N, COALESCE(SUM(i.REVENUE_AT_RISK_EUR), 0) AS RAR, COUNT(i.VALUE_EUR_YEAR) + COUNT(i.CAPEX_EUR) AS VALUED,
+           COUNT_IF(s.SITE_ID IS NULL) AS NOT_TO_DO, COUNT_IF(i.CARRIER LIKE '2600%') AS ON_2600, COUNT_IF(i.DEPENDS_ON LIKE '%BH-%') AS NEED_LINK,
+           COUNT_IF(i.CARRIER IS DISTINCT FROM IFF(COALESCE(b.HAS_B1, FALSE), IFF(COALESCE(b.HAS_B7, FALSE), NULL, '2600 MHz (B7)'), '2100 MHz (B1)')) AS CARRIER_OFF,
+           COUNT_IF(COALESCE(i.CARRIER LIKE '2600%', FALSE) <> COALESCE(i.DEPENDS_ON LIKE '%sem ESP-2600-40%', FALSE)) AS B7_COUPLING_OFF,
+           COUNT_IF((k.SITE_ID IS NOT NULL) <> COALESCE(i.DEPENDS_ON LIKE '%BH-' || i.ITEM || '%', FALSE)) AS LINK_COUPLING_OFF
+    FROM i
+    CROSS JOIN p
+    LEFT JOIN SID_ANALYTICS.SEMANTIC.FCT_SITE_PRIORITY s ON s.SITE_ID = i.SITE_ID AND s.IS_LATEST_QUARTER AND s.IS_IN_PLAN
+          AND (s.GO_LIVE_DATE IS NULL OR s.GO_LIVE_DATE > p.DATA_END)
+    LEFT JOIN before b ON b.SITE_ID = i.SITE_ID
+    LEFT JOIN (SELECT DISTINCT SITE_ID FROM i WHERE SOURCE_PLAN = 'Backhaul') k ON k.SITE_ID = i.SITE_ID
+    WHERE i.SOURCE_PLAN = 'Capacidade rádio'
+), w AS (
+    SELECT RIGHT_N + 3510000000000000 AS LICENCE_ITEM_ID, ANNUAL_FEE_EUR, DEPLOYED, VALID_TO FROM SID_RAW.SYNTH.W_SPECTRUM_RIGHT
+), sc AS (
+    SELECT MAX(IFF(SCENARIO_CODE = 'RENOVAR_20', SAVING_EUR, NULL)) AS SAVE_HALF, MAX(IFF(SCENARIO_CODE = 'DEVOLVER', SAVING_EUR, NULL)) AS SAVE_ALL,
+           MAX(IFF(SCENARIO_CODE = 'RENOVAR_20', EXTRA_DAYS_OVER_80, NULL)) AS DAYS_HALF, MAX(IFF(SCENARIO_CODE = 'DEVOLVER', EXTRA_DAYS_OVER_80, NULL)) AS DAYS_ALL
+    FROM SID_ANALYTICS.SEMANTIC.FCT_SPECTRUM_SCENARIO
+), hb AS (
+    -- the scenarios' extra congested sector-days, and the same as a share of each sector's days over a year
+    SELECT SUM(DAYS_OVER_80_HALF - DAYS_OVER_80_NOW) AS DAYS_HALF, SUM(DAYS_OVER_80_NONE - DAYS_OVER_80_NOW) AS DAYS_ALL,
+           SUM((DAYS_OVER_80_HALF - DAYS_OVER_80_NOW)::FLOAT / SECTOR_DAYS) * 365.25 AS YEAR_HALF,
+           SUM((DAYS_OVER_80_NONE - DAYS_OVER_80_NOW)::FLOAT / SECTOR_DAYS) * 365.25 AS YEAR_ALL
+    FROM SID_ANALYTICS.SEMANTIC.FCT_SPECTRUM_HANDBACK
+), sp AS (
+    SELECT COUNT(*) AS N, COUNT_IF(i.ITEM_ID NOT LIKE 'ESP-2600-%') AS UNUSED,
+           (SELECT COUNT(*) FROM w WHERE NOT w.DEPLOYED AND w.VALID_TO = '2027-03-09') AS KEY_UNUSED,
+           COUNT_IF(i.ITEM_ID NOT LIKE 'ESP-2600-%' AND (ABS(i.VALUE_EUR_YEAR - w.ANNUAL_FEE_EUR) > 1 OR w.DEPLOYED OR i.CONGESTED_SECTOR_DAYS_ADDED <> 0)) AS UNUSED_OFF,
+           SUM(IFF(i.ITEM_ID NOT LIKE 'ESP-2600-%', i.VALUE_EUR_YEAR, 0)) AS UNUSED_SAVED,
+           SUM(IFF(i.ITEM_ID LIKE 'ESP-2600-%', i.VALUE_EUR_YEAR, 0)) AS B7_SAVED, MAX(IFF(i.ITEM_ID LIKE 'ESP-2600-%', w.ANNUAL_FEE_EUR, NULL)) AS B7_KEY_FEE,
+           MAX(IFF(i.ITEM_ID = 'ESP-2600-20', i.VALUE_EUR_YEAR, NULL)) AS HALF_SAVED, MAX(IFF(i.ITEM_ID = 'ESP-2600-20', i.CONGESTED_SECTOR_DAYS_ADDED, NULL)) AS HALF_DAYS,
+           SUM(IFF(i.ITEM_ID LIKE 'ESP-2600-%', i.CONGESTED_SECTOR_DAYS_ADDED, 0)) AS ALL_DAYS, MAX(IFF(i.ITEM_ID = 'ESP-2600-40', i.DEPENDS_ON, NULL)) AS DEPENDS,
+           COUNT_IF(i.CAPEX_EUR <> 0) AS WITH_CAPEX
+    FROM i JOIN w ON w.LICENCE_ITEM_ID = i.LICENCE_ITEM_ID
+    WHERE i.SOURCE_PLAN = 'Espectro'
+), bs AS (
+    -- the links the backhaul plan will widen: already ordered, to widen (10 hot days) or likely
+    SELECT COUNT(*) AS N, SUM(FEE_INCREASE_EUR) AS FEES FROM SID_ANALYTICS.SEMANTIC.FCT_BACKHAUL_NOWCAST WHERE STATUS IN ('Já encomendado', 'Ampliar', 'Provável')
+), bh AS (
+    SELECT COUNT(*) AS N, COUNT_IF(n.LINK_ID IS NULL OR n.STATUS NOT IN ('Já encomendado', 'Ampliar', 'Provável')) AS OUTSIDE,
+           COUNT_IF(ABS(i.OPEX_CHANGE_EUR_YEAR - n.FEE_INCREASE_EUR) > 1) AS FEE_OFF, COALESCE(SUM(i.OPEX_CHANGE_EUR_YEAR), 0) AS FEES
+    FROM i LEFT JOIN SID_ANALYTICS.SEMANTIC.FCT_BACKHAUL_NOWCAST n ON n.LINK_ID = i.LINK_ID
+    WHERE i.SOURCE_PLAN = 'Backhaul'
+), en AS (
+    SELECT COUNT(*) AS N, COUNT(i.ITEM_ID) AS FOUND, (SELECT COUNT(*) FROM i WHERE SOURCE_PLAN = 'Energia') AS ROWS_,
+           COUNT_IF(i.PLAN_RANK <> e.ENERGY_RANK OR ABS(i.VALUE_EUR_YEAR - e.EXCESS_EUR) > 0.01) AS OFF_, SUM(e.EXCESS_EUR) AS EUR
+    FROM SID_ANALYTICS.SEMANTIC.FCT_SITE_ENERGY e
+    LEFT JOIN i ON i.SOURCE_PLAN = 'Energia' AND i.SITE_ID = e.SITE_ID
+    WHERE e.EXCESS_KWH > 0
+), once AS (
+    -- a site's backup counts once, and revenue at risk is only ever a capacity upgrade's weight
+    SELECT COUNT_IF(SOURCE_PLAN <> 'Resiliência' AND (CUSTOMER_HOURS_KEPT_YEAR <> 0 OR CREDITS_AVOIDED_EUR_YEAR <> 0)) AS KEPT_OUTSIDE,
+           (SELECT COUNT(*) FROM (SELECT SITE_ID FROM i WHERE CUSTOMER_HOURS_KEPT_YEAR > 0 AND SITE_ID IS NOT NULL GROUP BY 1 HAVING COUNT(*) > 1)) AS TWICE,
+           COUNT_IF(SOURCE_PLAN <> 'Capacidade rádio' AND REVENUE_AT_RISK_EUR IS NOT NULL) AS RAR_OUTSIDE,
+           COUNT(*) AS ITEMS, COUNT(DISTINCT ITEM_ID) AS KEYS_
+    FROM i
+), cv AS (
+    -- each budget and value case: the hardenings within the budget whose customer-hours at that value pay their cost within the term
+    SELECT COUNT(*) AS N, COUNT_IF(c.CAPEX_EUR > c.BUDGET_EUR) AS OVER_BUDGET,
+           COUNT_IF(c.HARDENINGS <> COALESCE(x.N, 0) OR ABS(c.CAPEX_EUR - COALESCE(x.COST, 0)) > 1 OR ABS(c.CUSTOMER_HOURS_KEPT_YEAR - COALESCE(x.CH, 0)) > 1
+                    OR c.BUDGET_LEFT_EUR <> c.BUDGET_EUR - c.CAPEX_EUR) AS OFF_,
+           COUNT_IF(ABS(c.CAPACITY_BREAK_EVEN_EUR - c.BUDGET_LEFT_EUR / NULLIF(cp.N, 0)) > 0.01 OR ABS(c.BACKHAUL_BREAK_EVEN_EUR - c.BUDGET_LEFT_EUR / NULLIF(bs.N, 0)) > 0.01
+                    OR cp.N = 0 OR bs.N = 0) AS BE_OFF,
+           MAX(IFF(NOT c.IS_HYPOTHETICAL, c.CUSTOMER_HOUR_EUR, NULL)) AS V_CREDITS,
+           MAX(IFF(c.BUDGET_EUR = 10000000 AND NOT c.IS_HYPOTHETICAL, c.HARDENINGS, NULL)) AS H_CREDITS,
+           MAX(IFF(c.BUDGET_EUR = 10000000 AND NOT c.IS_HYPOTHETICAL, c.CAPACITY_BREAK_EVEN_EUR, NULL)) AS BE_CREDITS,
+           MAX(IFF(c.BUDGET_EUR = 10000000 AND c.VALUE_CASE_ORDER = 3, c.HARDENINGS, NULL)) AS H_3,
+           MAX(IFF(c.BUDGET_EUR = 10000000 AND c.VALUE_CASE_ORDER = 3, c.CAPEX_EUR, NULL)) AS CAPEX_3,
+           MAX(IFF(c.BUDGET_EUR = 10000000 AND c.VALUE_CASE_ORDER = 3, c.CAPACITY_BREAK_EVEN_EUR, NULL)) AS BE_3,
+           MAX(IFF(c.BUDGET_EUR = 10000000 AND c.VALUE_CASE_ORDER = 3, c.CUSTOMER_HOUR_EUR, NULL)) AS V_3
+    FROM SID_ANALYTICS.SEMANTIC.FCT_CAPEX_PLAN_CURVE c
+    CROSS JOIN cp
+    CROSS JOIN bs
+    LEFT JOIN (SELECT b.BUDGET_EUR, b.VALUE_CASE, COUNT(*) AS N, SUM(i.CAPEX_EUR) AS COST, SUM(i.CUSTOMER_HOURS_KEPT_YEAR) AS CH
+               FROM SID_ANALYTICS.SEMANTIC.FCT_CAPEX_PLAN_CURVE b CROSS JOIN info
+               JOIN i ON i.SOURCE_PLAN = 'Resiliência' AND i.CUMULATIVE_CAPEX_EUR <= b.BUDGET_EUR
+                     AND i.CAPEX_EUR <= i.CUSTOMER_HOURS_KEPT_YEAR * b.CUSTOMER_HOUR_EUR * info.YEARS
+               GROUP BY 1, 2) x ON x.BUDGET_EUR = c.BUDGET_EUR AND x.VALUE_CASE = c.VALUE_CASE
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_NETWORK_PLAN METRICS capex_plan_items.capex_item_count)
+)
+SELECT IFF(COALESCE(r.N > 0 AND r.FOUND = r.N AND r.ROWS_ = r.N AND r.OFF_ = 0 AND rc.N > 0 AND rc.OFF_ = 0
+                    AND cp.N > 0 AND cp.N = p.TO_DO AND p.IN_PLAN = p.PLANNED AND p.LIVE + p.TO_DO = p.PLANNED AND cp.NOT_TO_DO = 0
+                    AND ABS(cp.RAR - p.RAR) <= 1 AND cp.VALUED = 0 AND info.ORDERED = p.PLANNED AND info.LIVE = p.LIVE AND info.TO_DO = cp.N
+                    AND cp.CARRIER_OFF = 0 AND rule_.N = p.LIVE AND rule_.OFF_ = 0 AND cp.B7_COUPLING_OFF = 0 AND cp.LINK_COUPLING_OFF = 0
+                    AND sp.N = sp.UNUSED + 2 AND sp.UNUSED > 0 AND sp.UNUSED = sp.KEY_UNUSED AND sp.UNUSED_OFF = 0 AND sp.WITH_CAPEX = 0
+                    AND ABS(sp.B7_SAVED - sp.B7_KEY_FEE) <= 1 AND ABS(sp.B7_SAVED - sc.SAVE_ALL) <= 1 AND ABS(sp.HALF_SAVED - sc.SAVE_HALF) <= 1
+                    AND hb.DAYS_HALF = sc.DAYS_HALF AND hb.DAYS_ALL = sc.DAYS_ALL AND ABS(sp.HALF_DAYS - hb.YEAR_HALF) <= 0.05 AND ABS(sp.ALL_DAYS - hb.YEAR_ALL) <= 0.1
+                    AND sp.DEPENDS = 'ESP-2600-20'
+                    AND bh.N > 0 AND bh.N = bs.N AND bh.OUTSIDE = 0 AND bh.FEE_OFF = 0 AND ABS(bh.FEES - bs.FEES) <= 1
+                    AND en.N > 0 AND en.FOUND = en.N AND en.ROWS_ = en.N AND en.OFF_ = 0
+                    AND once.KEPT_OUTSIDE = 0 AND once.TWICE = 0 AND once.RAR_OUTSIDE = 0 AND once.ITEMS = once.KEYS_ AND info.UNSOURCED_EMPTY = 6
+                    AND cv.N > 0 AND cv.N = rc.N * info.CASES AND cv.OVER_BUDGET = 0 AND cv.OFF_ = 0 AND cv.BE_OFF = 0 AND ABS(cv.V_CREDITS - r.CREDIT_RATE) < 0.000001
+                    AND v.CAPEX_ITEM_COUNT = once.ITEMS, FALSE),
+           'OK (capex plan): ' || once.ITEMS || ' items as their plans hold them: ' || sp.N || ' spectrum decisions saving the answer key''s fees (EUR '
+             || ROUND(sp.UNUSED_SAVED) || ' a year for rights no cell uses), ' || r.N || ' hardenings matching the resilience curve at all ' || rc.N || ' budgets, '
+             || cp.N || ' capacity upgrades still to do of the review''s ' || p.PLANNED || ' (' || p.LIVE || ' already live, every one on the carrier the rule gives; '
+             || cp.ON_2600 || ' to do on 2600 MHz, ' || cp.NEED_LINK || ' needing their link widened), ' || bh.N || ' links to widen (EUR ' || ROUND(bh.FEES) || ' a year more in fees) and '
+             || en.N || ' sites with EUR ' || ROUND(en.EUR) || ' a year of excess energy; with EUR 10M at the credits'' EUR ' || ROUND(cv.V_CREDITS, 3)
+             || ' a customer-hour ' || cv.H_CREDITS || ' hardenings pay back and the upgrades to do fit up to EUR ' || ROUND(cv.BE_CREDITS) || ' each; at EUR '
+             || ROUND(cv.V_3) || ', ' || cv.H_3 || ' for EUR ' || ROUND(cv.CAPEX_3) || ', up to EUR ' || ROUND(cv.BE_3),
+           'CHECK FAILED (capex plan): hardenings ' || COALESCE(r.FOUND::VARCHAR, 'n/a') || ' of ' || COALESCE(r.N::VARCHAR, 'n/a') || ' (' || COALESCE(r.ROWS_::VARCHAR, 'n/a')
+             || ' rows, ' || COALESCE(r.OFF_::VARCHAR, 'n/a') || ' off), curve budgets off ' || COALESCE(rc.OFF_::VARCHAR, 'n/a') || '; capacity ' || COALESCE(cp.N::VARCHAR, 'n/a')
+             || ' vs ' || COALESCE(p.TO_DO::VARCHAR, 'n/a') || ' to do (' || COALESCE(p.LIVE::VARCHAR, 'n/a') || ' live of ' || COALESCE(p.PLANNED::VARCHAR, 'n/a')
+             || '; info ' || COALESCE(ROUND(info.ORDERED)::VARCHAR, 'n/a') || '/' || COALESCE(ROUND(info.LIVE)::VARCHAR, 'n/a') || '/' || COALESCE(ROUND(info.TO_DO)::VARCHAR, 'n/a') || '), '
+             || COALESCE(cp.NOT_TO_DO::VARCHAR, 'n/a') || ' not to do, carrier rule off on ' || COALESCE(rule_.OFF_::VARCHAR, 'n/a') || ' of ' || COALESCE(rule_.N::VARCHAR, 'n/a')
+             || ' live, revenue at risk '
+             || COALESCE(ROUND(cp.RAR)::VARCHAR, 'n/a') || ' vs ' || COALESCE(ROUND(p.RAR)::VARCHAR, 'n/a') || ', valued ' || COALESCE(cp.VALUED::VARCHAR, 'n/a')
+             || ', carriers off ' || COALESCE(cp.CARRIER_OFF::VARCHAR, 'n/a') || ', couplings off ' || COALESCE(cp.B7_COUPLING_OFF::VARCHAR, 'n/a') || '/'
+             || COALESCE(cp.LINK_COUPLING_OFF::VARCHAR, 'n/a') || '; spectrum ' || COALESCE(sp.N::VARCHAR, 'n/a') || ' items, unused ' || COALESCE(sp.UNUSED::VARCHAR, 'n/a')
+             || ' vs ' || COALESCE(sp.KEY_UNUSED::VARCHAR, 'n/a') || ' (' || COALESCE(sp.UNUSED_OFF::VARCHAR, 'n/a') || ' off), 2600 MHz saved '
+             || COALESCE(ROUND(sp.B7_SAVED)::VARCHAR, 'n/a') || ' vs ' || COALESCE(ROUND(sp.B7_KEY_FEE)::VARCHAR, 'n/a') || ', sector-days ' || COALESCE(sp.ALL_DAYS::VARCHAR, 'n/a')
+             || ' vs ' || COALESCE(ROUND(hb.YEAR_ALL, 1)::VARCHAR, 'n/a') || '; links ' || COALESCE(bh.N::VARCHAR, 'n/a') || ' vs ' || COALESCE(bs.N::VARCHAR, 'n/a')
+             || ' (' || COALESCE(bh.OUTSIDE::VARCHAR, 'n/a') || ' outside, ' || COALESCE(bh.FEE_OFF::VARCHAR, 'n/a') || ' fees off), fees ' || COALESCE(ROUND(bh.FEES)::VARCHAR, 'n/a') || ' vs ' || COALESCE(ROUND(bs.FEES)::VARCHAR, 'n/a')
+             || '; energy ' || COALESCE(en.FOUND::VARCHAR, 'n/a') || ' of ' || COALESCE(en.N::VARCHAR, 'n/a') || ' (' || COALESCE(en.OFF_::VARCHAR, 'n/a') || ' off); kept outside resilience '
+             || COALESCE(once.KEPT_OUTSIDE::VARCHAR, 'n/a') || ', sites twice ' || COALESCE(once.TWICE::VARCHAR, 'n/a') || ', revenue at risk outside capacity '
+             || COALESCE(once.RAR_OUTSIDE::VARCHAR, 'n/a') || '; unsourced empty ' || COALESCE(info.UNSOURCED_EMPTY::VARCHAR, 'n/a') || ' of 6; curve ' || COALESCE(cv.N::VARCHAR, 'n/a')
+             || ' rows, over budget ' || COALESCE(cv.OVER_BUDGET::VARCHAR, 'n/a') || ', off ' || COALESCE(cv.OFF_::VARCHAR, 'n/a') || ', break-evens off '
+             || COALESCE(cv.BE_OFF::VARCHAR, 'n/a') || ', credits value '
+             || COALESCE(cv.V_CREDITS::VARCHAR, 'n/a') || ' vs ' || COALESCE(ROUND(r.CREDIT_RATE, 6)::VARCHAR, 'n/a') || '; view ' || COALESCE(v.CAPEX_ITEM_COUNT::VARCHAR, 'n/a'))
+FROM r CROSS JOIN rc CROSS JOIN p CROSS JOIN rule_ CROSS JOIN cp CROSS JOIN sc CROSS JOIN hb CROSS JOIN sp CROSS JOIN bs CROSS JOIN bh CROSS JOIN en CROSS JOIN once CROSS JOIN info CROSS JOIN cv
+LEFT JOIN v ON TRUE;
+
+-- Dealer channel value (2vb_dealers.sql): every dealer's commissions and clawbacks are the answer key's, to the cent; the
+-- new customers counted by channel, brand and quarter, and by dealer, are those whose first sign-up the data holds; the
+-- first-year churn of each channel and brand is within 3.5 standard errors of the churn the key's monthly hazards give
+-- the same customers (a random draw: the hazards have no channel term, and terminations for non-payment, which they
+-- leave out, are set aside), and so is every dealer's but at most one, none beyond 4.5: of 86 dealers' draws one past
+-- 3.5 is chance (V5's dealer 1066, 89 of 453 against 60.9, its leavers exactly the world's draws); a dealer is flagged
+-- only beyond 3.5 standard errors and kept
+-- otherwise; the gross margin and the other channels' own cost per sale carry no value; SV_PARTNER_PLAN reads the same
+-- commissions.
+WITH cal AS (
+    SELECT MAX(SNAPSHOT_DATE) AS DATA_END FROM SID_ANALYTICS.SEMANTIC.DIM_MONTH
+), kc AS (
+    SELECT c.ORG_N + 1200000000000000 AS PARTNER_ID, COUNT_IF(c.EARNED_DATE <= cal.DATA_END) AS SALES, SUM(IFF(c.EARNED_DATE <= cal.DATA_END, c.AMOUNT, 0)) AS EUR,
+           COUNT_IF(c.CLAWBACK_AMOUNT > 0 AND c.CLAWBACK_DATE <= cal.DATA_END) AS CB, SUM(IFF(c.CLAWBACK_AMOUNT > 0 AND c.CLAWBACK_DATE <= cal.DATA_END, c.CLAWBACK_AMOUNT, 0)) AS CB_EUR
+    FROM SID_RAW.SYNTH.W_COMMISSION c CROSS JOIN cal
+    GROUP BY 1
+), dc AS (
+    SELECT COUNT(*) AS N, COUNT(d.PARTNER_ID) AS FOUND, COUNT(kc.PARTNER_ID) AS IN_KEY,
+           COUNT_IF(d.SALES = kc.SALES AND d.COMMISSION_EUR = kc.EUR AND d.CLAWBACKS = kc.CB AND d.CLAWBACK_EUR = kc.CB_EUR) AS SAME,
+           SUM(kc.EUR) AS EUR, SUM(kc.CB_EUR) AS CB_EUR
+    FROM SID_ANALYTICS.SEMANTIC.FCT_DEALER_VALUE d FULL JOIN kc ON kc.PARTNER_ID = d.PARTNER_ID
+), q AS (
+    SELECT MIN(SIGNUP_QUARTER) AS F, DATEADD(day, -1, DATEADD(quarter, 1, MAX(SIGNUP_QUARTER))) AS T
+    FROM SID_ANALYTICS.SEMANTIC.FCT_CHANNEL_VALUE WHERE IS_COMPLETE
+), fo AS (
+    SELECT o.CUSTOMER_ID, o.ORDER_ID, o.SALES_CHANNEL
+    FROM SID_ANALYTICS.SEMANTIC.FCT_ORDER o WHERE o.ORDER_TYPE = 'Adesão'
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY o.CUSTOMER_ID ORDER BY o.ORDERED_TS, o.ORDER_ID) = 1
+), co AS (
+    SELECT c.CUSTOMER_ID, fo.ORDER_ID, fo.SALES_CHANNEL, c.BRAND, c.CUSTOMER_SINCE AS D0,
+           IFF(c.CUSTOMER_UNTIL < DATEADD(day, 365, c.CUSTOMER_SINCE), 1, 0) AS L,
+           IFF(c.CUSTOMER_UNTIL < DATEADD(day, 365, c.CUSTOMER_SINCE) AND c.CHURN_REASON = 'Cessação por incumprimento', 1, 0) AS NP
+    FROM SID_ANALYTICS.SEMANTIC.DIM_CUSTOMER c
+    JOIN fo ON fo.CUSTOMER_ID = c.CUSTOMER_ID
+    CROSS JOIN q
+    WHERE NOT c.IS_BUSINESS AND c.CUSTOMER_SINCE BETWEEN q.F AND q.T
+), e AS (
+    -- the key's chance of leaving of one's own accord within 365 days: its monthly hazards from the month after the
+    -- sign-up, the month the 365th day falls in only for its days before it
+    SELECT co.CUSTOMER_ID,
+           1 - EXP(SUM(LN(1 - LEAST(m.HAZARD, 0.999999)
+                     * IFF(m.MONTH_START < DATE_TRUNC(month, DATEADD(day, 365, co.D0)), 1, (DAY(DATEADD(day, 365, co.D0)) - 1) / DAY(LAST_DAY(m.MONTH_START)))))) AS P
+    FROM co JOIN SID_RAW.SYNTH.W_CHURN_MONTH m ON m.CUST_N = co.CUSTOMER_ID - 1050000000000000
+     AND m.MONTH_START BETWEEN DATEADD(month, 1, DATE_TRUNC(month, co.D0)) AND DATE_TRUNC(month, DATEADD(day, 365, co.D0))
+    GROUP BY 1
+), x AS (
+    SELECT co.*, COALESCE(e.P, 0) AS P FROM co LEFT JOIN e ON e.CUSTOMER_ID = co.CUSTOMER_ID
+), ch AS (
+    SELECT COUNT(*) AS N, COUNT_IF(t.N = k.N AND t.L = k.L AND t.NP = k.NP) AS SAME, MAX(ABS(k.L - k.NP - k.EXP_) / SQRT(k.V)) AS WORST_Z,
+           MAX(IFF(t.SALES_CHANNEL = 'Loja SnowTelco' AND t.BRAND = 'SnowTelco', t.VALUE_, NULL)) AS SHOP_VALUE,
+           MAX(IFF(t.SALES_CHANNEL = 'Agentes e revendedores' AND t.BRAND = 'SnowTelco', t.VALUE_, NULL)) AS AGENT_VALUE
+    FROM (SELECT SALES_CHANNEL, BRAND, SUM(SIGNUPS) AS N, SUM(LEFT_365D) AS L, SUM(LEFT_365D_NONPAYMENT) AS NP,
+                 (SUM(REVENUE_12M_EUR) - SUM(COMMISSION_EUR) + SUM(CLAWBACK_EUR)) / SUM(SIGNUPS) AS VALUE_
+          FROM SID_ANALYTICS.SEMANTIC.FCT_CHANNEL_VALUE WHERE IS_COMPLETE GROUP BY 1, 2) t
+    FULL JOIN (SELECT SALES_CHANNEL, BRAND, COUNT(*) AS N, SUM(L) AS L, SUM(NP) AS NP, SUM(P) AS EXP_, SUM(P * (1 - P)) AS V FROM x GROUP BY 1, 2) k
+      ON k.SALES_CHANNEL = t.SALES_CHANNEL AND k.BRAND = t.BRAND
+), dl AS (
+    SELECT COUNT(*) AS N, COUNT_IF(d.COHORT_SALES = COALESCE(k.N, 0) AND d.LEFT_365D = COALESCE(k.L, 0)) AS SAME,
+           MAX(ABS(k.L - k.NP - k.EXP_) / SQRT(NULLIF(k.V, 0))) AS WORST_Z,
+           COUNT_IF(ABS(k.L - k.NP - k.EXP_) / SQRT(NULLIF(k.V, 0)) > 3.5) AS BEYOND,
+           COUNT_IF(d.IS_OUTLIER <> COALESCE(ABS(d.Z_SCORE) > 3.5, FALSE) OR (d.DEALER_ACTION = 'Manter') = d.IS_OUTLIER) AS FLAG_OFF,
+           COUNT_IF(d.IS_OUTLIER) AS OUTLIERS, MAX(ABS(d.Z_SCORE)) AS WORST_Z_TYPE
+    FROM SID_ANALYTICS.SEMANTIC.FCT_DEALER_VALUE d
+    LEFT JOIN (SELECT k.PARTNER_ID, COUNT(*) AS N, SUM(x.L) AS L, SUM(x.NP) AS NP, SUM(x.P) AS EXP_, SUM(x.P * (1 - x.P)) AS V
+               FROM SID_ANALYTICS.SEMANTIC.FCT_COMMISSION k JOIN x ON x.ORDER_ID = k.ORDER_ID
+               WHERE NOT k.IS_CLAWBACK GROUP BY 1) k ON k.PARTNER_ID = d.PARTNER_ID
+), i AS (
+    SELECT COUNT_IF(ASSUMPTION_CODE IN ('GROSS_MARGIN', 'OWN_COST_PER_SALE') AND VALUE IS NULL) AS UNSOURCED_EMPTY,
+           MAX(IFF(ASSUMPTION_CODE = 'OUTLIER_SE', VALUE, NULL)) AS LIM
+    FROM SID_ANALYTICS.SEMANTIC.DEALER_VALUE_INFO
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_PARTNER_PLAN METRICS dealers.dealer_commission_eur)
+)
+SELECT IFF(COALESCE(dc.N > 0 AND dc.FOUND = dc.N AND dc.IN_KEY = dc.N AND dc.SAME = dc.N
+                    AND ch.N > 0 AND ch.SAME = ch.N AND ch.WORST_Z <= 3.5
+                    AND dl.N = dc.N AND dl.SAME = dl.N AND dl.BEYOND <= 1 AND dl.WORST_Z <= 4.5 AND dl.FLAG_OFF = 0
+                    AND i.UNSOURCED_EMPTY = 2 AND i.LIM = 3.5
+                    AND ABS(v.DEALER_COMMISSION_EUR - dc.EUR) < 0.01, FALSE),
+           'OK (dealer channel value): ' || dc.N || ' dealers'' commissions and clawbacks as in the answer key to the cent (EUR ' || ROUND(dc.EUR) || ', EUR '
+             || ROUND(dc.CB_EUR) || ' clawed back); ' || ch.N || ' channel-brand cohorts within ' || ROUND(ch.WORST_Z, 1) || ' and '
+             || IFF(dl.BEYOND = 0, 'every dealer', 'every dealer but one') || ' within 3.5 (worst ' || ROUND(dl.WORST_Z, 1)
+             || ') standard errors of the key''s first-year churn; ' || dl.OUTLIERS || ' dealers beyond 3.5 standard errors of their type (worst '
+             || ROUND(dl.WORST_Z_TYPE, 1) || '); a SnowTelco sale is worth EUR ' || ROUND(ch.SHOP_VALUE) || ' in the first year in shops, EUR ' || ROUND(ch.AGENT_VALUE)
+             || ' through agents, before the margin and the shops'' own costs',
+           'CHECK FAILED (dealer channel value): dealers ' || COALESCE(dc.SAME::VARCHAR, 'n/a') || ' equal of ' || COALESCE(dc.N::VARCHAR, 'n/a') || ' (found '
+             || COALESCE(dc.FOUND::VARCHAR, 'n/a') || ', in key ' || COALESCE(dc.IN_KEY::VARCHAR, 'n/a') || '); cohorts ' || COALESCE(ch.SAME::VARCHAR, 'n/a') || ' of '
+             || COALESCE(ch.N::VARCHAR, 'n/a') || ', worst z ' || COALESCE(ROUND(ch.WORST_Z, 2)::VARCHAR, 'n/a') || '; dealers'' cohorts ' || COALESCE(dl.SAME::VARCHAR, 'n/a')
+             || ' of ' || COALESCE(dl.N::VARCHAR, 'n/a') || ', worst z ' || COALESCE(ROUND(dl.WORST_Z, 2)::VARCHAR, 'n/a') || ' (' || COALESCE(dl.BEYOND::VARCHAR, 'n/a')
+             || ' beyond 3.5), flags off ' || COALESCE(dl.FLAG_OFF::VARCHAR, 'n/a')
+             || '; unsourced inputs empty ' || COALESCE(i.UNSOURCED_EMPTY::VARCHAR, 'n/a') || ' of 2; view ' || COALESCE(v.DEALER_COMMISSION_EUR::VARCHAR, 'n/a'))
+FROM dc CROSS JOIN ch CROSS JOIN dl CROSS JOIN i
+LEFT JOIN v ON TRUE;
+
+-- Care make-or-buy (2vc_make_or_buy.sql): every month the outsourcer has invoiced, its queues' hours bought cost what SID's
+-- invoice and the answer key's invoice lines say, to the cent, and their hours are the key's; SnowTelco's own queues cost
+-- its staff's loaded pay as the key's pay slips give it (the subsidies spread over the year, the key's social-security
+-- rate), to the cent, over the hours the key's shifts give; each queue's contacts are FCT_CARE_CONTACT's; each year adds up
+-- to its months, and its break-even is bought less made pay, also an hour; the in-house overheads carry no value, so no
+-- made cost or saving is stated; SV_PARTNER_PLAN reads the same bought cost.
+WITH i AS (
+    SELECT SERVICE_MONTH AS MONTH_START, NET_EUR FROM SID_ANALYTICS.SEMANTIC.FCT_OUTSOURCER_INVOICE
+), kb AS (
+    SELECT MONTH_START, SUM(AMOUNT_NET) AS EUR, SUM(HOURS) AS H FROM SID_RAW.SYNTH.W_CARE_BPO_INVOICE GROUP BY 1
+), kp AS (
+    SELECT w.MONTH_START, SUM((w.BASE_PAY * 14 / 12 + w.NIGHT_PAY) * (1 + p.EMPLOYER_SS) + w.MEAL_PAY) AS EUR
+    FROM SID_RAW.SYNTH.W_CARE_PAY w CROSS JOIN SID_RAW.SYNTH.W_CARE_PARAM p GROUP BY 1
+), kh AS (
+    SELECT DATE_TRUNC(month, s.D)::DATE AS MONTH_START,
+           SUM(DATEDIFF(minute, s.SHIFT_FROM, s.SHIFT_TO) - COALESCE(DATEDIFF(minute, s.BREAK_FROM, s.BREAK_TO), 0)) / 60 AS H
+    FROM SID_RAW.SYNTH.W_CARE_SHIFT s JOIN SID_RAW.SYNTH.W_CARE_AGENT a ON a.AGENT_N = s.AGENT_N
+    WHERE a.EMPLOYER = 'SNOWTELCO' AND s.STATUS IN ('TURNO', 'FORMACAO')
+    GROUP BY 1
+), m AS (
+    SELECT MONTH_START, SUM(IFF(IS_OUTSOURCED, BOUGHT_EUR, 0)) AS BOUGHT, SUM(IFF(IS_OUTSOURCED, AGENT_HOURS + SUPERVISOR_HOURS, 0)) AS OUT_H,
+           SUM(IFF(IS_OUTSOURCED, 0, MADE_PAY_EUR)) AS OWN_PAY, SUM(IFF(IS_OUTSOURCED, 0, AGENT_HOURS + SUPERVISOR_HOURS)) AS OWN_H, COUNT(*) AS QUEUES
+    FROM SID_ANALYTICS.SEMANTIC.FCT_CARE_SOURCING_MONTH GROUP BY 1
+), mm AS (
+    -- the months SID's invoices cover, each against the key
+    SELECT COUNT(*) AS N, COUNT(m.MONTH_START) AS FOUND,
+           COUNT_IF(ABS(m.BOUGHT - i.NET_EUR) < 0.005 AND ABS(m.BOUGHT - kb.EUR) < 0.005) AS BOUGHT_SAME, COUNT_IF(ABS(m.OUT_H - kb.H) < 0.25) AS HOURS_SAME,
+           COUNT_IF(ABS(m.OWN_PAY - kp.EUR) < 0.005) AS PAY_SAME, COUNT_IF(ABS(m.OWN_H - kh.H) < 0.05) AS OWN_HOURS_SAME,
+           MIN(m.QUEUES) AS MIN_QUEUES, SUM(i.NET_EUR) AS INVOICED
+    FROM i
+    LEFT JOIN m ON m.MONTH_START = i.MONTH_START
+    LEFT JOIN kb ON kb.MONTH_START = i.MONTH_START
+    LEFT JOIN kp ON kp.MONTH_START = i.MONTH_START
+    LEFT JOIN kh ON kh.MONTH_START = i.MONTH_START
+), c AS (
+    SELECT COUNT(*) AS N, COUNT_IF(f.CONTACTS = COALESCE(x.N, 0)) AS SAME
+    FROM SID_ANALYTICS.SEMANTIC.FCT_CARE_SOURCING_MONTH f
+    LEFT JOIN (SELECT CONTACT_MONTH, QUEUE_ID, COUNT(*) AS N FROM SID_ANALYTICS.SEMANTIC.FCT_CARE_CONTACT
+               WHERE IS_HANDLED_BY_AGENT AND IS_CONTACT_CENTRE_CHANNEL GROUP BY 1, 2) x ON x.CONTACT_MONTH = f.MONTH_START AND x.QUEUE_ID = f.QUEUE_ID
+), y AS (
+    SELECT COUNT(*) AS N,
+           COUNT_IF(ABS(s.BREAK_EVEN_OVERHEAD_EUR - (s.BOUGHT_EUR - s.MADE_PAY_EUR)) > 0.01
+                    OR ABS(s.BREAK_EVEN_OVERHEAD_EUR_HOUR - s.BREAK_EVEN_OVERHEAD_EUR / NULLIF(s.AGENT_HOURS + s.SUPERVISOR_HOURS, 0)) > 0.0001) AS BREAK_EVEN_OFF,
+           COUNT_IF(s.MADE_EUR IS NOT NULL OR s.SAVING_EUR IS NOT NULL OR s.MADE_EUR_PER_CONTACT IS NOT NULL) AS VALUED
+    FROM SID_ANALYTICS.SEMANTIC.FCT_CARE_SOURCING s
+), ym AS (
+    -- each year against its months: the bought cost, and SnowTelco's own pay on its own queues
+    SELECT COUNT(*) AS N, COUNT_IF(ABS(a.BOUGHT - b.BOUGHT) < 0.05 AND ABS(a.OWN_PAY - b.OWN_PAY) < 0.05) AS SAME
+    FROM (SELECT YEAR, SUM(BOUGHT_EUR) AS BOUGHT, SUM(IFF(IS_OUTSOURCED, 0, MADE_PAY_EUR)) AS OWN_PAY FROM SID_ANALYTICS.SEMANTIC.FCT_CARE_SOURCING GROUP BY 1) a
+    FULL JOIN (SELECT YEAR(MONTH_START) AS YEAR, SUM(BOUGHT_EUR) AS BOUGHT, SUM(IFF(IS_OUTSOURCED, 0, MADE_PAY_EUR)) AS OWN_PAY
+               FROM SID_ANALYTICS.SEMANTIC.FCT_CARE_SOURCING_MONTH GROUP BY 1) b ON b.YEAR = a.YEAR
+), h AS (
+    -- the latest whole year, on the outsourcer's care queues (Televendas sells and handles no care contacts)
+    SELECT MAX(YEAR) AS YEAR, SUM(BOUGHT_EUR) AS BOUGHT, SUM(MADE_PAY_EUR) AS MADE, SUM(CONTACTS) AS N, SUM(AGENT_HOURS + SUPERVISOR_HOURS) AS HOURS
+    FROM SID_ANALYTICS.SEMANTIC.FCT_CARE_SOURCING
+    WHERE IS_OUTSOURCED AND CONTACTS > 0 AND YEAR = (SELECT MAX(YEAR) FROM SID_ANALYTICS.SEMANTIC.FCT_CARE_SOURCING WHERE IS_COMPLETE_YEAR)
+), info AS (
+    SELECT COUNT_IF(ASSUMPTION_CODE = 'OVERHEAD_EUR_HOUR' AND VALUE IS NULL) AS UNSOURCED_EMPTY,
+           MAX(IFF(ASSUMPTION_CODE = 'SOCIAL_SECURITY', VALUE, NULL)) = (SELECT MAX(EMPLOYER_SS) FROM SID_RAW.SYNTH.W_CARE_PARAM) AS SS_SAME
+    FROM SID_ANALYTICS.SEMANTIC.CARE_SOURCING_INFO
+), v AS (
+    SELECT * FROM SEMANTIC_VIEW(SID_ANALYTICS.SEMANTIC.SV_PARTNER_PLAN METRICS care_sourcing.care_bought_eur)
+)
+SELECT IFF(COALESCE(mm.N > 0 AND mm.FOUND = mm.N AND mm.BOUGHT_SAME = mm.N AND mm.HOURS_SAME = mm.N AND mm.PAY_SAME = mm.N AND mm.OWN_HOURS_SAME = mm.N
+                    AND mm.MIN_QUEUES = (SELECT COUNT(*) FROM SID_ANALYTICS.SEMANTIC.DIM_CARE_QUEUE)
+                    AND c.N > 0 AND c.SAME = c.N AND y.N > 0 AND y.BREAK_EVEN_OFF = 0 AND y.VALUED = 0 AND ym.N > 0 AND ym.SAME = ym.N
+                    AND h.N > 0 AND info.UNSOURCED_EMPTY = 1 AND info.SS_SAME
+                    AND ABS(v.CARE_BOUGHT_EUR - (SELECT SUM(BOUGHT_EUR) FROM SID_ANALYTICS.SEMANTIC.FCT_CARE_SOURCING)) < 0.01, FALSE),
+           'OK (care make-or-buy): ' || mm.N || ' invoiced months bought as the answer key''s invoices to the cent (EUR ' || ROUND(mm.INVOICED)
+             || '), SnowTelco''s own pay and hours as the key''s; in ' || h.YEAR || ' a care contact cost EUR ' || ROUND(h.BOUGHT / h.N, 2) || ' bought and EUR '
+             || ROUND(h.MADE / h.N, 2) || ' at in-house pay; making breaks even at EUR ' || ROUND((h.BOUGHT - h.MADE) / h.HOURS, 2) || ' of overheads an hour ('
+             || ROUND(100 * (h.BOUGHT - h.MADE) / h.MADE, 1) || '% of the pay), which SID does not value',
+           'CHECK FAILED (care make-or-buy): months ' || COALESCE(mm.FOUND::VARCHAR, 'n/a') || ' of ' || COALESCE(mm.N::VARCHAR, 'n/a') || ', bought equal '
+             || COALESCE(mm.BOUGHT_SAME::VARCHAR, 'n/a') || ', hours ' || COALESCE(mm.HOURS_SAME::VARCHAR, 'n/a') || ', own pay ' || COALESCE(mm.PAY_SAME::VARCHAR, 'n/a')
+             || ', own hours ' || COALESCE(mm.OWN_HOURS_SAME::VARCHAR, 'n/a') || ', queues ' || COALESCE(mm.MIN_QUEUES::VARCHAR, 'n/a') || '; contacts '
+             || COALESCE(c.SAME::VARCHAR, 'n/a') || ' of ' || COALESCE(c.N::VARCHAR, 'n/a') || '; years ' || COALESCE(ym.SAME::VARCHAR, 'n/a') || ' of ' || COALESCE(ym.N::VARCHAR, 'n/a')
+             || ', break-even off ' || COALESCE(y.BREAK_EVEN_OFF::VARCHAR, 'n/a') || ', valued ' || COALESCE(y.VALUED::VARCHAR, 'n/a') || '; overhead empty '
+             || COALESCE(info.UNSOURCED_EMPTY::VARCHAR, 'n/a') || ', social security as the key ' || COALESCE(info.SS_SAME::VARCHAR, 'n/a') || '; view '
+             || COALESCE(v.CARE_BOUGHT_EUR::VARCHAR, 'n/a'))
+FROM mm CROSS JOIN c CROSS JOIN y CROSS JOIN ym CROSS JOIN h CROSS JOIN info
 LEFT JOIN v ON TRUE;

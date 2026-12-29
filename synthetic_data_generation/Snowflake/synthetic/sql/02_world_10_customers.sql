@@ -19,10 +19,12 @@ n AS (
 base AS (
   SELECT n.CUST_N,
          n.CUST_N > p.N_EXISTING AS IS_NEW,
+         -- The customers Floco wins from other operators (N_FLOCO_MARKET) are numbered after the others.
+         n.CUST_N > p.N_EXISTING + ROUND(p.N_NEW * cal.WIDEN) AS IS_FLOCO_MARKET,
          SYN_U(n.CUST_N, 'type') AS U_TYPE,
          p.START_DATE, p.END_DATE
   FROM n, p, cal
-  WHERE n.CUST_N <= p.N_EXISTING + ROUND(p.N_NEW * cal.WIDEN)
+  WHERE n.CUST_N <= p.N_EXISTING + ROUND(p.N_NEW * cal.WIDEN) + p.N_FLOCO_MARKET
 ),
 typed AS (
   SELECT b.*,
@@ -32,6 +34,8 @@ typed AS (
                 CASE WHEN U_TYPE < 0.5178 THEN 'RES_BUNDLE' WHEN U_TYPE < 0.5583 THEN 'RES_MOBILE'
                      WHEN U_TYPE < 0.9434 THEN 'RES_PREPAID' WHEN U_TYPE < 0.9717 THEN 'SOHO'
                      WHEN U_TYPE < 0.99935 THEN 'SME' WHEN U_TYPE < 0.99988 THEN 'CORP' ELSE 'PUB' END
+              -- Floco sells residential mobile and fibre, mobile ~55% as in its other sign-ups (est.).
+              WHEN IS_FLOCO_MARKET THEN IFF(U_TYPE < 0.55, 'RES_MOBILE', 'RES_BUNDLE')
               ELSE
                 CASE WHEN U_TYPE < 0.42 THEN 'RES_BUNDLE' WHEN U_TYPE < 0.60 THEN 'RES_MOBILE'
                      WHEN U_TYPE < 0.88 THEN 'RES_PREPAID' WHEN U_TYPE < 0.94 THEN 'SOHO'
@@ -40,18 +44,20 @@ typed AS (
          -- Existing customers: tenure ~ exponential, mean 6 years, from 2005 at the earliest.
          -- New customers: the day they signed up follows the real commercial calendar
          -- (W_SALES_DAY: Black Friday, Christmas, iPhone and Galaxy launches, back to school;
-         -- 02_world_05_events), and the service goes live after the usual lead time: a prepaid
-         -- card the same day, a SIM by courier or in a shop 1-4 days later, a fibre install a
-         -- few days later (est., as in 02_world_85).
+         -- 02_world_05_events; Floco's market wins from its launch), and the service goes live
+         -- after the usual lead time: a prepaid card the same day, a SIM by courier or in a shop
+         -- 1-4 days later, a fibre install a few days later (est., as in 02_world_85).
+         IFF(IS_FLOCO_MARKET, fb.D, sb.D) AS SALE_DRAW,
          CASE WHEN NOT IS_NEW THEN
                 GREATEST('2005-01-02'::DATE,
                          DATEADD(day, -GREATEST(20, ROUND(-LN(1 - SYN_U(CUST_N, 'tenure')) * 6 * 365.25)), START_DATE))
               ELSE DATEADD(day, CASE CUST_TYPE WHEN 'RES_PREPAID' THEN 0 WHEN 'RES_MOBILE' THEN 1 + FLOOR(SYN_U(CUST_N, 'slead') * 4)
-                                     ELSE 4 + FLOOR(EXP(0.9 + 0.55 * SYN_N(CUST_N, 'slead'))) END::INT, sb.D)
+                                     ELSE 4 + FLOOR(EXP(0.9 + 0.55 * SYN_N(CUST_N, 'slead'))) END::INT, SALE_DRAW)
          END AS ACQ_DRAW,
-         IFF(IS_NEW, sb.D, NULL) AS SALE_DATE
+         IFF(IS_NEW, SALE_DRAW, NULL) AS SALE_DATE
   FROM base b
   LEFT JOIN W_SALES_BIN sb ON sb.B = SYN_B(b.CUST_N, 'saleday')
+  LEFT JOIN W_FLOCO_SALES_BIN fb ON fb.B = SYN_B(b.CUST_N, 'flday')
 ),
 dated AS (
   -- Fixed installations are not activated on Sundays or national holidays (no installer
@@ -63,13 +69,22 @@ dated AS (
 ),
 branded AS (
   SELECT t.*,
-         -- Floco (launched 2025-02-03) wins a share of new residential mobile and broadband sales.
-         IFF(IS_NEW AND ACQ_DATE >= '2025-02-03' AND (
+         -- Floco (launched 2025-02-03) wins a share of new residential mobile and broadband sales,
+         -- and customers of its own from other operators.
+         IFF(IS_FLOCO_MARKET OR (IS_NEW AND ACQ_DATE >= '2025-02-03' AND (
                (CUST_TYPE = 'RES_MOBILE' AND SYN_U(CUST_N, 'floco') < 0.40) OR
-               (CUST_TYPE = 'RES_BUNDLE' AND SYN_U(CUST_N, 'floco') < 0.14)), 'Floco', 'SnowTelco') AS BRAND,
+               (CUST_TYPE = 'RES_BUNDLE' AND SYN_U(CUST_N, 'floco') < 0.14))), 'Floco', 'SnowTelco') AS BRAND,
          CUST_TYPE IN ('SOHO', 'SME', 'CORP', 'PUB') AS IS_BUSINESS,
-         CUST_TYPE IN ('SME', 'CORP', 'PUB') AS IS_ORGANIZATION
+         CUST_TYPE IN ('SME', 'CORP', 'PUB') AS IS_ORGANIZATION,
+         -- Where a new customer came from (SID cannot tell): won by Floco from another operator
+         -- (FLOCO_MARKET), a Floco sale SnowTelco would otherwise have made (FLOCO_DIVERTED), or a
+         -- SnowTelco sale; and the operator a Floco market win leaves, by the shares its ported
+         -- numbers come from (W_PICK DONOR).
+         CASE WHEN IS_FLOCO_MARKET THEN 'FLOCO_MARKET' WHEN IS_NEW AND BRAND = 'Floco' THEN 'FLOCO_DIVERTED'
+              WHEN IS_NEW THEN 'SNOWTELCO' END::VARCHAR AS ACQ_SOURCE,
+         IFF(IS_FLOCO_MARKET, dn.ITEM, NULL)::VARCHAR AS WON_FROM
   FROM dated t
+  LEFT JOIN W_PICK dn ON dn.LIST = 'DONOR' AND dn.B = SYN_B(t.CUST_N, 'flwin')
 )
 SELECT c.*,
        -- Home / head-office municipality: population-weighted (business more urban).
@@ -156,7 +171,10 @@ SELECT CASE WHEN COUNT(*) = 0 OR COUNT_IF(DICOFRE IS NULL) > 0
                           WHERE MONTH(sd.D) = 11 AND YEAR(sd.D) IN (2024, 2025) GROUP BY 1, 2, 3) s
                     GROUP BY 1)) < 1.5
               THEN 'CHECK FAILED (customers): Black Friday sign-ups are not a peak'
-            ELSE 'customers OK: ' || COUNT(*) || ' (' || COUNT_IF(IS_BUSINESS) || ' business, ' || COUNT_IF(BRAND = 'Floco') || ' Floco); Black Friday 2025 sign-ups '
+            WHEN COUNT_IF(ACQ_SOURCE = 'FLOCO_MARKET' AND (BRAND <> 'Floco' OR SALE_DATE < '2025-02-03' OR WON_FROM IS NULL)) > 0
+              THEN 'CHECK FAILED (customers): Floco market wins off brand, before its launch or without the operator they left'
+            ELSE 'customers OK: ' || COUNT(*) || ' (' || COUNT_IF(IS_BUSINESS) || ' business, ' || COUNT_IF(BRAND = 'Floco') || ' Floco, '
+                 || COUNT_IF(ACQ_SOURCE = 'FLOCO_MARKET') || ' of them won from other operators); Black Friday 2025 sign-ups '
                  || COUNT_IF(SALE_DATE = '2025-11-28') || ' vs ' || ROUND(COUNT_IF(SALE_DATE BETWEEN '2025-11-03' AND '2025-11-21' AND DAYOFWEEKISO(SALE_DATE) < 6) / 15)
                  || ' on an early-November weekday' END
 FROM W_CUSTOMER;

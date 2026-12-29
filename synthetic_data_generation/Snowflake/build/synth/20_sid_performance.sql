@@ -42,12 +42,13 @@ FROM (VALUES
     (3, 'Integridade', 'Qualidade da transferência de dados: débito e latência', '3GPP TS 28.554 / TS 32.450'),
     (4, 'Utilização', 'Ocupação dos recursos face à capacidade instalada', '3GPP TS 28.554'),
     (5, 'Tráfego', 'Volume de tráfego transportado', '3GPP TS 32.425 / TS 28.552'),
-    (6, 'Atendimento', 'Acessibilidade e eficiência do atendimento telefónico ao cliente', 'DL 134/2009; EN 15838')) AS v(N, NAME, DESCR, REF);
+    (6, 'Atendimento', 'Acessibilidade e eficiência do atendimento telefónico ao cliente', 'DL 134/2009; EN 15838'),
+    (7, 'Energia', 'Consumo e eficiência energética dos sites da rede', 'ITU-T L.1331 / ETSI ES 203 228')) AS v(N, NAME, DESCR, REF);
 
 -- KPI definitions (network, contact-centre queues): PERFORMANCE_METRIC_DEFINITION -> METRIC_DEFINITION
 INSERT ALL
-  INTO SID_CORE.COMMON.METRIC_DEFINITION (METRIC_DEFINITION_ID, ID, NAME, DESCRIPTION, COLLECTION_TYPE, METRIC_LEVEL, PERSPECTIVE, STATUS, ENTRY_DATE, LAST_USED, VALID_FOR_START_DATE_TIME, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
-    VALUES (SID_ID, V0, V1, V2, V3, V4, V5, V6, V7, V8, V9, 'SNOWTELCO_SYNTH', '<% batch %>')
+  INTO SID_CORE.COMMON.METRIC_DEFINITION (METRIC_DEFINITION_ID, ID, NAME, DESCRIPTION, COLLECTION_TYPE, METRIC_LEVEL, PERSPECTIVE, STATUS, ENTRY_DATE, LAST_USED, VALID_FOR_START_DATE_TIME, METRIC_DEFINITION_HIERARCHY_MEMBER_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V0, V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, 'SNOWTELCO_SYNTH', '<% batch %>')
   INTO SID_CORE.RESOURCE.PERFORMANCE_METRIC_DEFINITION (PERFORMANCE_METRIC_DEFINITION_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
     VALUES (SID_ID, 'SNOWTELCO_SYNTH', '<% batch %>')
 SELECT SID_RAW.SYNTH.SYN_ID(859, v.N) AS SID_ID,
@@ -60,7 +61,8 @@ SELECT SID_RAW.SYNTH.SYN_ID(859, v.N) AS SID_ID,
        'Ativo' AS V6,
        '2016-01-01'::TIMESTAMP_NTZ AS V7,
        '<% end_date %>'::TIMESTAMP_NTZ AS V8,
-       '2016-01-01'::TIMESTAMP_NTZ AS V9
+       '2016-01-01'::TIMESTAMP_NTZ AS V9,
+       CASE v.N WHEN 1 THEN SID_RAW.SYNTH.SYN_ID(178, 3000000000000 + 1) WHEN 14 THEN SID_RAW.SYNTH.SYN_ID(178, 3000000000000 + 2) END AS V10
 FROM (VALUES
     (1, 'RAN-DISP', 'Disponibilidade da célula', '%', 'Célula', 1, 'Contador cumulativo (tempo de indisponibilidade)', 'Percentagem do período em que a célula esteve disponível para tráfego (3GPP TS 32.450 / TS 28.554)'),
     (2, 'RAN-QUEDAS', 'Taxa de quedas de chamadas e sessões', '%', 'Célula', 2, 'Contador cumulativo', 'Quedas anormais de chamadas VoLTE (LTE) e de sessões de dados (NR) em percentagem das ligações terminadas'),
@@ -80,7 +82,10 @@ FROM (VALUES
     (16, 'CC-TMA', 'Tempo médio de atendimento', 's', 'Fila de atendimento', 6, 'Contador cumulativo (ACD)', 'Conversa, espera em linha e pós-chamada, em média por chamada atendida ou de retorno (AHT)'),
     (17, 'CC-ABANDONO', 'Taxa de abandono', '%', 'Fila de atendimento', 6, 'Contador cumulativo (ACD)', 'Chamadas desligadas em espera ou terminadas pela mensagem de fim de horário, em percentagem das oferecidas'),
     (18, 'CC-OCUPACAO', 'Taxa de ocupação dos assistentes', '%', 'Fila de atendimento', 6, 'Contador cumulativo (ACD e WFM)', 'Tempo a tratar chamadas a dividir pelo tempo dos assistentes em turno na fila'),
-    (19, 'CC-AGENTES', 'Assistentes em turno', 'n.º', 'Fila de atendimento', 6, 'Medidor (WFM)', 'Assistentes em turno na fila no intervalo, fora da pausa para refeição')) AS v(N, CODE, NAME, UNIT, MO, CAT, COLL, DESCR);
+    (19, 'CC-AGENTES', 'Assistentes em turno', 'n.º', 'Fila de atendimento', 6, 'Medidor (WFM)', 'Assistentes em turno na fila no intervalo, fora da pausa para refeição'),
+    (20, 'ENE-KWH', 'Energia consumida pelo site', 'kWh', 'Sistema de energia', 7, 'Contador cumulativo (contador de energia)', 'Energia consumida pelo site no período, da rede elétrica e do gerador'),
+    (21, 'ENE-KWHGB', 'Intensidade energética do site', 'kWh/GB', 'Sistema de energia', 7, 'Calculado (energia e tráfego)', 'Energia consumida pelo site a dividir pelo tráfego de dados das suas células (ITU-T L.1331)'),
+    (22, 'ENE-GASOLEO', 'Gasóleo consumido pelo gerador', 'l', 'Sistema de energia', 7, 'Medidor (nível do depósito)', 'Gasóleo queimado pelo gerador do site, ou por um gerador móvel, quando falhou a rede elétrica')) AS v(N, CODE, NAME, UNIT, MO, CAT, COLL, DESCR);
 
 -- KPI -> category
 INSERT INTO SID_CORE.COMMON.METRIC_DEFINITION_CATEGORIZED_BY (MERTIC_DEFINITION_CATEGORY_ID, METRIC_DEFINITION_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
@@ -107,7 +112,10 @@ FROM (VALUES
     (16, 'CC-TMA', 'Tempo médio de atendimento', 's', 'Fila de atendimento', 6, 'Contador cumulativo (ACD)', 'Conversa, espera em linha e pós-chamada, em média por chamada atendida ou de retorno (AHT)'),
     (17, 'CC-ABANDONO', 'Taxa de abandono', '%', 'Fila de atendimento', 6, 'Contador cumulativo (ACD)', 'Chamadas desligadas em espera ou terminadas pela mensagem de fim de horário, em percentagem das oferecidas'),
     (18, 'CC-OCUPACAO', 'Taxa de ocupação dos assistentes', '%', 'Fila de atendimento', 6, 'Contador cumulativo (ACD e WFM)', 'Tempo a tratar chamadas a dividir pelo tempo dos assistentes em turno na fila'),
-    (19, 'CC-AGENTES', 'Assistentes em turno', 'n.º', 'Fila de atendimento', 6, 'Medidor (WFM)', 'Assistentes em turno na fila no intervalo, fora da pausa para refeição')) AS v(N, CODE, NAME, UNIT, MO, CAT, COLL, DESCR);
+    (19, 'CC-AGENTES', 'Assistentes em turno', 'n.º', 'Fila de atendimento', 6, 'Medidor (WFM)', 'Assistentes em turno na fila no intervalo, fora da pausa para refeição'),
+    (20, 'ENE-KWH', 'Energia consumida pelo site', 'kWh', 'Sistema de energia', 7, 'Contador cumulativo (contador de energia)', 'Energia consumida pelo site no período, da rede elétrica e do gerador'),
+    (21, 'ENE-KWHGB', 'Intensidade energética do site', 'kWh/GB', 'Sistema de energia', 7, 'Calculado (energia e tráfego)', 'Energia consumida pelo site a dividir pelo tráfego de dados das suas células (ITU-T L.1331)'),
+    (22, 'ENE-GASOLEO', 'Gasóleo consumido pelo gerador', 'l', 'Sistema de energia', 7, 'Medidor (nível do depósito)', 'Gasóleo queimado pelo gerador do site, ou por um gerador móvel, quando falhou a rede elétrica')) AS v(N, CODE, NAME, UNIT, MO, CAT, COLL, DESCR);
 
 -- KPI -> resource specification
 INSERT INTO SID_CORE.COMMON.METRIC_DEFINITION_DEFINED_FOR (METRIC_DEFINITION_ID, SPECIFICATION_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
@@ -134,12 +142,16 @@ FROM (VALUES
     (16, 'CC-TMA', 'Tempo médio de atendimento', 's', 'Fila de atendimento', 6, 'Contador cumulativo (ACD)', 'Conversa, espera em linha e pós-chamada, em média por chamada atendida ou de retorno (AHT)'),
     (17, 'CC-ABANDONO', 'Taxa de abandono', '%', 'Fila de atendimento', 6, 'Contador cumulativo (ACD)', 'Chamadas desligadas em espera ou terminadas pela mensagem de fim de horário, em percentagem das oferecidas'),
     (18, 'CC-OCUPACAO', 'Taxa de ocupação dos assistentes', '%', 'Fila de atendimento', 6, 'Contador cumulativo (ACD e WFM)', 'Tempo a tratar chamadas a dividir pelo tempo dos assistentes em turno na fila'),
-    (19, 'CC-AGENTES', 'Assistentes em turno', 'n.º', 'Fila de atendimento', 6, 'Medidor (WFM)', 'Assistentes em turno na fila no intervalo, fora da pausa para refeição')) AS v(N, CODE, NAME, UNIT, MO, CAT, COLL, DESCR) JOIN (SELECT * FROM (VALUES
+    (19, 'CC-AGENTES', 'Assistentes em turno', 'n.º', 'Fila de atendimento', 6, 'Medidor (WFM)', 'Assistentes em turno na fila no intervalo, fora da pausa para refeição'),
+    (20, 'ENE-KWH', 'Energia consumida pelo site', 'kWh', 'Sistema de energia', 7, 'Contador cumulativo (contador de energia)', 'Energia consumida pelo site no período, da rede elétrica e do gerador'),
+    (21, 'ENE-KWHGB', 'Intensidade energética do site', 'kWh/GB', 'Sistema de energia', 7, 'Calculado (energia e tráfego)', 'Energia consumida pelo site a dividir pelo tráfego de dados das suas células (ITU-T L.1331)'),
+    (22, 'ENE-GASOLEO', 'Gasóleo consumido pelo gerador', 'l', 'Sistema de energia', 7, 'Medidor (nível do depósito)', 'Gasóleo queimado pelo gerador do site, ou por um gerador móvel, quando falhou a rede elétrica')) AS v(N, CODE, NAME, UNIT, MO, CAT, COLL, DESCR) JOIN (SELECT * FROM (VALUES
     ('Célula', 6),
     ('Célula', 7),
     ('OLT', 8),
     ('Ligação de backhaul', 36),
-    ('Ligação de backhaul', 37)) AS v(MO, RS)) r ON r.MO = v.MO;
+    ('Ligação de backhaul', 37),
+    ('Sistema de energia', 49)) AS v(MO, RS)) r ON r.MO = v.MO;
 
 -- KPI measure groups
 INSERT INTO SID_CORE.COMMON.METRIC_DEF_MEASURE_GROUP (METRIC_DEF_MEASURE_GROUP_ID, NAME, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
@@ -153,12 +165,12 @@ FROM (VALUES
     (3, 'KPI diários de OLT GPON'),
     (5, 'KPI diários de backhaul'),
     (6, 'KPI de meia hora das filas de atendimento'),
-    (7, 'KPI diários das filas de atendimento')) AS v(N, NAME);
+    (7, 'KPI diários das filas de atendimento'),
+    (8, 'KPI diários de energia dos sites')) AS v(N, NAME);
 
 -- KPI measures (daily, hourly, half-hourly)
-INSERT INTO SID_CORE.COMMON.METRIC_DEF_MEASURE (METRIC_DEF_MEASURE_ID, ACCURACY, CAPTURE_FREQUENCY, CAPTURE_METHOD, CAPTURE_PERIOD, UNIT_OF_MEASURE, VALUE_TYPE, VALID_FOR_START_DATE_TIME, METRIC_DEFINITION_ID, METRIC_DEF_MEASURE_GROUP_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
-SELECT SID_RAW.SYNTH.SYN_ID(860, v.N),
-       v.ACC,
+INSERT INTO SID_CORE.COMMON.METRIC_DEF_MEASURE (ACCURACY, CAPTURE_FREQUENCY, CAPTURE_METHOD, CAPTURE_PERIOD, UNIT_OF_MEASURE, VALUE_TYPE, VALID_FOR_START_DATE_TIME, METRIC_DEFINITION_ID, METRIC_DEF_MEASURE_GROUP_ID, METRIC_DEF_MEASURE_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+SELECT v.ACC,
        v.FREQ,
        v.METHOD,
        v.PERIOD,
@@ -167,6 +179,7 @@ SELECT SID_RAW.SYNTH.SYN_ID(860, v.N),
        '2016-01-01'::TIMESTAMP_NTZ,
        SID_RAW.SYNTH.SYN_ID(859, v.KPI),
        SID_RAW.SYNTH.SYN_ID(861, v.GRP),
+       SID_RAW.SYNTH.SYN_ID(860, v.N),
        'SNOWTELCO_SYNTH',
        '<% batch %>'
 FROM (VALUES
@@ -198,7 +211,62 @@ FROM (VALUES
     (151, 15, 7, 'Diária', 'P1D', 0.1, 'decimal', 's', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
     (161, 16, 7, 'Diária', 'P1D', 1, 'integer', 's', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
     (171, 17, 7, 'Diária', 'P1D', 0.01, 'decimal', '%', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
-    (181, 18, 7, 'Diária', 'P1D', 0.01, 'decimal', '%', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)')) AS v(N, KPI, GRP, FREQ, PERIOD, ACC, VTYPE, UNIT, METHOD);
+    (181, 18, 7, 'Diária', 'P1D', 0.01, 'decimal', '%', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (201, 20, 8, 'Diária', 'P1D', 0.01, 'decimal', 'kWh', 'Leituras diárias dos contadores de energia dos sites e do nível de gasóleo dos geradores (sistema de gestão de energia)'),
+    (211, 21, 8, 'Diária', 'P1D', 0.0001, 'decimal', 'kWh/GB', 'Leituras diárias dos contadores de energia dos sites e do nível de gasóleo dos geradores (sistema de gestão de energia)'),
+    (221, 22, 8, 'Diária', 'P1D', 0.1, 'decimal', 'l', 'Leituras diárias dos contadores de energia dos sites e do nível de gasóleo dos geradores (sistema de gestão de energia)')) AS v(N, KPI, GRP, FREQ, PERIOD, ACC, VTYPE, UNIT, METHOD)
+WHERE v.N <> 81;
+
+-- KPI-OLT-LAT daily measure (TWAMP test measure): TEST_MEASURE_DEFINITION -> METRIC_DEF_MEASURE
+INSERT ALL
+  INTO SID_CORE.COMMON.METRIC_DEF_MEASURE (METRIC_DEF_MEASURE_ID, ACCURACY, CAPTURE_FREQUENCY, CAPTURE_METHOD, CAPTURE_PERIOD, UNIT_OF_MEASURE, VALUE_TYPE, VALID_FOR_START_DATE_TIME, METRIC_DEFINITION_ID, METRIC_DEF_MEASURE_GROUP_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V0, V1, V2, V3, V4, V5, V6, V7, V8, 'SNOWTELCO_SYNTH', '<% batch %>')
+  INTO SID_CORE.COMMON.TEST_MEASURE_DEFINITION (TEST_MEASURE_DEFINITION_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, 'SNOWTELCO_SYNTH', '<% batch %>')
+SELECT SID_RAW.SYNTH.SYN_ID(860, v.N) AS SID_ID,
+       v.ACC AS V0,
+       v.FREQ AS V1,
+       v.METHOD AS V2,
+       v.PERIOD AS V3,
+       v.UNIT AS V4,
+       v.VTYPE AS V5,
+       '2016-01-01'::TIMESTAMP_NTZ AS V6,
+       SID_RAW.SYNTH.SYN_ID(859, v.KPI) AS V7,
+       SID_RAW.SYNTH.SYN_ID(861, v.GRP) AS V8
+FROM (VALUES
+    (11, 1, 1, 'Diária', 'P1D', 0.001, 'decimal', '%', 'Agregação dos contadores PM de 15 min (ficheiros XML 3GPP TS 32.435) do Ericsson ENM e do Nokia NetAct'),
+    (21, 2, 1, 'Diária', 'P1D', 0.001, 'decimal', '%', 'Agregação dos contadores PM de 15 min (ficheiros XML 3GPP TS 32.435) do Ericsson ENM e do Nokia NetAct'),
+    (31, 3, 1, 'Diária', 'P1D', 0.1, 'decimal', 'Mbit/s', 'Agregação dos contadores PM de 15 min (ficheiros XML 3GPP TS 32.435) do Ericsson ENM e do Nokia NetAct'),
+    (41, 4, 1, 'Diária', 'P1D', 0.1, 'decimal', '%', 'Agregação dos contadores PM de 15 min (ficheiros XML 3GPP TS 32.435) do Ericsson ENM e do Nokia NetAct'),
+    (51, 5, 1, 'Diária', 'P1D', 0.01, 'decimal', 'GB', 'Agregação dos contadores PM de 15 min (ficheiros XML 3GPP TS 32.435) do Ericsson ENM e do Nokia NetAct'),
+    (12, 1, 2, 'Horária', 'PT1H', 0.01, 'decimal', '%', 'Agregação dos contadores PM de 15 min (ficheiros XML 3GPP TS 32.435) do Ericsson ENM e do Nokia NetAct'),
+    (22, 2, 2, 'Horária', 'PT1H', 0.001, 'decimal', '%', 'Agregação dos contadores PM de 15 min (ficheiros XML 3GPP TS 32.435) do Ericsson ENM e do Nokia NetAct'),
+    (52, 5, 2, 'Horária', 'PT1H', 0.001, 'decimal', 'GB', 'Agregação dos contadores PM de 15 min (ficheiros XML 3GPP TS 32.435) do Ericsson ENM e do Nokia NetAct'),
+    (61, 6, 3, 'Diária', 'P1D', 0.001, 'decimal', '%', 'Agregação dos contadores de 15 min do Huawei iMaster NCE e do Nokia Altiplano e das sondas TWAMP'),
+    (71, 7, 3, 'Diária', 'P1D', 0.1, 'decimal', '%', 'Agregação dos contadores de 15 min do Huawei iMaster NCE e do Nokia Altiplano e das sondas TWAMP'),
+    (81, 8, 3, 'Diária', 'P1D', 0.01, 'decimal', 'ms', 'Agregação dos contadores de 15 min do Huawei iMaster NCE e do Nokia Altiplano e das sondas TWAMP'),
+    (91, 9, 3, 'Diária', 'P1D', 1, 'integer', 'n.º', 'Agregação dos contadores de 15 min do Huawei iMaster NCE e do Nokia Altiplano e das sondas TWAMP'),
+    (101, 10, 5, 'Diária', 'P1D', 0.1, 'decimal', '%', 'Agregação dos contadores de 15 min das interfaces de backhaul (rádios dos feixes hertzianos e portas de fibra), recolhidos por SNMP'),
+    (111, 11, 5, 'Diária', 'P1D', 0.1, 'decimal', 'Mbit/s', 'Agregação dos contadores de 15 min das interfaces de backhaul (rádios dos feixes hertzianos e portas de fibra), recolhidos por SNMP'),
+    (123, 12, 6, 'Meia hora', 'PT30M', 1, 'integer', 'n.º', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (133, 13, 6, 'Meia hora', 'PT30M', 1, 'integer', 'n.º', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (143, 14, 6, 'Meia hora', 'PT30M', 0.1, 'decimal', '%', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (153, 15, 6, 'Meia hora', 'PT30M', 0.1, 'decimal', 's', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (163, 16, 6, 'Meia hora', 'PT30M', 1, 'integer', 's', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (173, 17, 6, 'Meia hora', 'PT30M', 0.1, 'decimal', '%', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (183, 18, 6, 'Meia hora', 'PT30M', 0.1, 'decimal', '%', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (193, 19, 6, 'Meia hora', 'PT30M', 1, 'integer', 'n.º', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (121, 12, 7, 'Diária', 'P1D', 1, 'integer', 'n.º', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (131, 13, 7, 'Diária', 'P1D', 1, 'integer', 'n.º', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (141, 14, 7, 'Diária', 'P1D', 0.01, 'decimal', '%', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (151, 15, 7, 'Diária', 'P1D', 0.1, 'decimal', 's', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (161, 16, 7, 'Diária', 'P1D', 1, 'integer', 's', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (171, 17, 7, 'Diária', 'P1D', 0.01, 'decimal', '%', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (181, 18, 7, 'Diária', 'P1D', 0.01, 'decimal', '%', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (201, 20, 8, 'Diária', 'P1D', 0.01, 'decimal', 'kWh', 'Leituras diárias dos contadores de energia dos sites e do nível de gasóleo dos geradores (sistema de gestão de energia)'),
+    (211, 21, 8, 'Diária', 'P1D', 0.0001, 'decimal', 'kWh/GB', 'Leituras diárias dos contadores de energia dos sites e do nível de gasóleo dos geradores (sistema de gestão de energia)'),
+    (221, 22, 8, 'Diária', 'P1D', 0.1, 'decimal', 'l', 'Leituras diárias dos contadores de energia dos sites e do nível de gasóleo dos geradores (sistema de gestão de energia)')) AS v(N, KPI, GRP, FREQ, PERIOD, ACC, VTYPE, UNIT, METHOD)
+WHERE v.N = 81;
 
 -- KPI threshold sets
 INSERT INTO SID_CORE.COMMON.METRIC_DEF_MEASURE_THRESHOLD_SET (METRIC_DEF_MEASURE_THRESHOLD_SET_ID, ID, NAME, THRESHOLD_TYPE, DESCRIPTION, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
@@ -265,6 +333,9 @@ FROM (VALUES
     (91, 'media(ONT em estado operacional)', 'Média diária do número de ONT em estado operacional', 'Período com ficheiros PM em falta marcado como suspeito e recalculado na recolha seguinte', 'Cálculo do KPI ONT em linha (diária)'),
     (101, '100 * min(debito_hora_ponta, capacidade) / capacidade', 'Débito na hora de maior tráfego do dia a dividir pela capacidade da ligação (porta de fibra ou canal do feixe hertziano), x 100; uma ligação saturada regista 100', 'Período com ficheiros PM em falta marcado como suspeito e recalculado na recolha seguinte', 'Cálculo do KPI Ocupação do backhaul na hora de ponta (diária)'),
     (111, 'max por hora(octetos transmitidos x 8 / 3600) / 10^6', 'Débito médio transmitido na hora de maior tráfego do dia, em Mbit/s', 'Período com ficheiros PM em falta marcado como suspeito e recalculado na recolha seguinte', 'Cálculo do KPI Débito do backhaul na hora de ponta (diária)'),
+    (201, 'soma(energia ativa do contador do site, rede e gerador)', 'Energia consumida pelo site no dia, da rede elétrica e do gerador, em kWh', 'Período com ficheiros PM em falta marcado como suspeito e recalculado na recolha seguinte', 'Cálculo do KPI Energia consumida pelo site (diária)'),
+    (211, 'energia do dia (kWh) / tráfego de dados das células do site no dia (GB)', 'Energia consumida pelo site a dividir pelo tráfego de dados das suas células, em kWh/GB', 'Não calculado num dia sem tráfego', 'Cálculo do KPI Intensidade energética do site (diária)'),
+    (221, 'nível do depósito no início do dia - nível no fim + abastecimentos', 'Gasóleo consumido pelo gerador no dia, em litros', 'Período com ficheiros PM em falta marcado como suspeito e recalculado na recolha seguinte', 'Cálculo do KPI Gasóleo consumido pelo gerador (diária)'),
     (121, 'contagem(chamadas em espera na fila)', 'Chamadas que entraram em espera na fila no período', 'Rácios não calculados num período sem chamadas (fila fechada ou sem tráfego)', 'Cálculo do KPI Chamadas oferecidas (diária)'),
     (131, 'contagem(chamadas atendidas)', 'Chamadas atendidas por um assistente no período', 'Rácios não calculados num período sem chamadas (fila fechada ou sem tráfego)', 'Cálculo do KPI Chamadas atendidas (diária)'),
     (141, '100 * atendidas_ate_60s / (atendidas + abandonadas)', 'Chamadas atendidas em 60 s ou menos a dividir pelas atendidas e abandonadas, x 100', 'Rácios não calculados num período sem chamadas (fila fechada ou sem tráfego)', 'Cálculo do KPI Nível de serviço (60 s) (diária)'),
@@ -375,7 +446,9 @@ FROM (VALUES
     (13, 'P', 'KPI-BH-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Engenharia de transmissão', 12, 5),
     (14, 'C', 'PM-CC-ACD', 'PT30M', 'CSV', 'Plataforma de contact center (ACD/IVR)', 'SnowTelco PMS', NULL, NULL),
     (15, 'P', 'KPI-CC-30M', 'PT30M', NULL, 'SnowTelco PMS', 'Planeamento do contact center (WFM)', 14, 6),
-    (16, 'P', 'KPI-CC-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Direção de Apoio ao Cliente', 14, 7)) AS v(N, KIND, JOB, GRAN, FMT, PROD, CONS, CJOB, GRP)
+    (16, 'P', 'KPI-CC-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Direção de Apoio ao Cliente', 14, 7),
+    (17, 'C', 'PM-ENE-EMS', 'P1D', 'CSV', 'Sistema de gestão de energia (EMS)', 'SnowTelco PMS', NULL, NULL),
+    (18, 'P', 'KPI-ENE-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Engenharia de energia e ambiente', 17, 8)) AS v(N, KIND, JOB, GRAN, FMT, PROD, CONS, CJOB, GRP)
 WHERE v.KIND = 'C';
 
 -- KPI production jobs: METRIC_MEASUREMENT_PRODUCTION_JOB -> METRIC_MEASUREMENT_JOB
@@ -410,7 +483,9 @@ FROM (VALUES
     (13, 'P', 'KPI-BH-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Engenharia de transmissão', 12, 5),
     (14, 'C', 'PM-CC-ACD', 'PT30M', 'CSV', 'Plataforma de contact center (ACD/IVR)', 'SnowTelco PMS', NULL, NULL),
     (15, 'P', 'KPI-CC-30M', 'PT30M', NULL, 'SnowTelco PMS', 'Planeamento do contact center (WFM)', 14, 6),
-    (16, 'P', 'KPI-CC-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Direção de Apoio ao Cliente', 14, 7)) AS v(N, KIND, JOB, GRAN, FMT, PROD, CONS, CJOB, GRP)
+    (16, 'P', 'KPI-CC-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Direção de Apoio ao Cliente', 14, 7),
+    (17, 'C', 'PM-ENE-EMS', 'P1D', 'CSV', 'Sistema de gestão de energia (EMS)', 'SnowTelco PMS', NULL, NULL),
+    (18, 'P', 'KPI-ENE-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Engenharia de energia e ambiente', 17, 8)) AS v(N, KIND, JOB, GRAN, FMT, PROD, CONS, CJOB, GRP)
 WHERE v.KIND = 'P';
 
 -- KPI threshold monitoring job: METRIC_MEASUREMENT_THRESHOLD_JOB -> METRIC_MEASUREMENT_JOB
@@ -444,7 +519,9 @@ FROM (VALUES
     (13, 'P', 'KPI-BH-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Engenharia de transmissão', 12, 5),
     (14, 'C', 'PM-CC-ACD', 'PT30M', 'CSV', 'Plataforma de contact center (ACD/IVR)', 'SnowTelco PMS', NULL, NULL),
     (15, 'P', 'KPI-CC-30M', 'PT30M', NULL, 'SnowTelco PMS', 'Planeamento do contact center (WFM)', 14, 6),
-    (16, 'P', 'KPI-CC-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Direção de Apoio ao Cliente', 14, 7)) AS v(N, KIND, JOB, GRAN, FMT, PROD, CONS, CJOB, GRP)
+    (16, 'P', 'KPI-CC-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Direção de Apoio ao Cliente', 14, 7),
+    (17, 'C', 'PM-ENE-EMS', 'P1D', 'CSV', 'Sistema de gestão de energia (EMS)', 'SnowTelco PMS', NULL, NULL),
+    (18, 'P', 'KPI-ENE-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Engenharia de energia e ambiente', 17, 8)) AS v(N, KIND, JOB, GRAN, FMT, PROD, CONS, CJOB, GRP)
 WHERE v.KIND = 'T';
 
 -- KPI measure -> production jobs
@@ -469,7 +546,9 @@ FROM (VALUES
     (13, 'P', 'KPI-BH-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Engenharia de transmissão', 12, 5),
     (14, 'C', 'PM-CC-ACD', 'PT30M', 'CSV', 'Plataforma de contact center (ACD/IVR)', 'SnowTelco PMS', NULL, NULL),
     (15, 'P', 'KPI-CC-30M', 'PT30M', NULL, 'SnowTelco PMS', 'Planeamento do contact center (WFM)', 14, 6),
-    (16, 'P', 'KPI-CC-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Direção de Apoio ao Cliente', 14, 7)) AS v(N, KIND, JOB, GRAN, FMT, PROD, CONS, CJOB, GRP) JOIN (SELECT * FROM (VALUES
+    (16, 'P', 'KPI-CC-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Direção de Apoio ao Cliente', 14, 7),
+    (17, 'C', 'PM-ENE-EMS', 'P1D', 'CSV', 'Sistema de gestão de energia (EMS)', 'SnowTelco PMS', NULL, NULL),
+    (18, 'P', 'KPI-ENE-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Engenharia de energia e ambiente', 17, 8)) AS v(N, KIND, JOB, GRAN, FMT, PROD, CONS, CJOB, GRP) JOIN (SELECT * FROM (VALUES
     (11, 1, 1, 'Diária', 'P1D', 0.001, 'decimal', '%', 'Agregação dos contadores PM de 15 min (ficheiros XML 3GPP TS 32.435) do Ericsson ENM e do Nokia NetAct'),
     (21, 2, 1, 'Diária', 'P1D', 0.001, 'decimal', '%', 'Agregação dos contadores PM de 15 min (ficheiros XML 3GPP TS 32.435) do Ericsson ENM e do Nokia NetAct'),
     (31, 3, 1, 'Diária', 'P1D', 0.1, 'decimal', 'Mbit/s', 'Agregação dos contadores PM de 15 min (ficheiros XML 3GPP TS 32.435) do Ericsson ENM e do Nokia NetAct'),
@@ -498,7 +577,10 @@ FROM (VALUES
     (151, 15, 7, 'Diária', 'P1D', 0.1, 'decimal', 's', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
     (161, 16, 7, 'Diária', 'P1D', 1, 'integer', 's', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
     (171, 17, 7, 'Diária', 'P1D', 0.01, 'decimal', '%', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
-    (181, 18, 7, 'Diária', 'P1D', 0.01, 'decimal', '%', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)')) AS v(N, KPI, GRP, FREQ, PERIOD, ACC, VTYPE, UNIT, METHOD)) m ON m.GRP = v.GRP;
+    (181, 18, 7, 'Diária', 'P1D', 0.01, 'decimal', '%', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (201, 20, 8, 'Diária', 'P1D', 0.01, 'decimal', 'kWh', 'Leituras diárias dos contadores de energia dos sites e do nível de gasóleo dos geradores (sistema de gestão de energia)'),
+    (211, 21, 8, 'Diária', 'P1D', 0.0001, 'decimal', 'kWh/GB', 'Leituras diárias dos contadores de energia dos sites e do nível de gasóleo dos geradores (sistema de gestão de energia)'),
+    (221, 22, 8, 'Diária', 'P1D', 0.1, 'decimal', 'l', 'Leituras diárias dos contadores de energia dos sites e do nível de gasóleo dos geradores (sistema de gestão de energia)')) AS v(N, KPI, GRP, FREQ, PERIOD, ACC, VTYPE, UNIT, METHOD)) m ON m.GRP = v.GRP;
 
 -- threshold job -> threshold sets
 INSERT INTO SID_CORE.COMMON.METRIC_MEASUREMENT_THRESHOLD_JOB_EVALUATES (METRIC_MEASUREMENT_THRESHOLD_JOB_ID, METRIC_DEF_MEASURE_THRESHOLD_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
@@ -522,16 +604,65 @@ FROM (VALUES
     (13, 'P', 'KPI-BH-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Engenharia de transmissão', 12, 5),
     (14, 'C', 'PM-CC-ACD', 'PT30M', 'CSV', 'Plataforma de contact center (ACD/IVR)', 'SnowTelco PMS', NULL, NULL),
     (15, 'P', 'KPI-CC-30M', 'PT30M', NULL, 'SnowTelco PMS', 'Planeamento do contact center (WFM)', 14, 6),
-    (16, 'P', 'KPI-CC-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Direção de Apoio ao Cliente', 14, 7)) AS v(N, KIND, JOB, GRAN, FMT, PROD, CONS, CJOB, GRP) CROSS JOIN (SELECT DISTINCT SET_N, SRC, KPI_NAME FROM SID_RAW.SYNTH.L_PERFORMANCE_RULE r) t
+    (16, 'P', 'KPI-CC-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Direção de Apoio ao Cliente', 14, 7),
+    (17, 'C', 'PM-ENE-EMS', 'P1D', 'CSV', 'Sistema de gestão de energia (EMS)', 'SnowTelco PMS', NULL, NULL),
+    (18, 'P', 'KPI-ENE-DIA', 'P1D', NULL, 'SnowTelco PMS', 'Engenharia de energia e ambiente', 17, 8)) AS v(N, KIND, JOB, GRAN, FMT, PROD, CONS, CJOB, GRP) CROSS JOIN (SELECT DISTINCT SET_N, SRC, KPI_NAME FROM SID_RAW.SYNTH.L_PERFORMANCE_RULE r) t
 WHERE v.KIND = 'T';
 
--- performance specifications
-INSERT INTO SID_CORE.RESOURCE.PERFORMANCE_SPECIFICATION (PERFORMANCE_SPECIFICATION_ID, ID, NAME, DESCRIPTION, VALID_FOR_START_DATE_TIME, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
-SELECT SID_RAW.SYNTH.SYN_ID(866, v.N),
-       v.CODE,
+-- service performance specification (SLA months): SERVICE_PERFORMANCE_SPEC -> PERFORMANCE_SPECIFICATION
+INSERT ALL
+  INTO SID_CORE.RESOURCE.PERFORMANCE_SPECIFICATION (PERFORMANCE_SPECIFICATION_ID, ID, NAME, DESCRIPTION, VALID_FOR_START_DATE_TIME, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V0, V1, V2, V3, 'SNOWTELCO_SYNTH', '<% batch %>')
+  INTO SID_CORE.RESOURCE.SERVICE_PERFORMANCE_SPEC (SERVICE_PERFORMANCE_SPEC_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, 'SNOWTELCO_SYNTH', '<% batch %>')
+SELECT SID_RAW.SYNTH.SYN_ID(866, v.N) AS SID_ID,
+       v.CODE AS V0,
+       v.NAME AS V1,
+       v.DESCR AS V2,
+       IFF(v.N = 4, DATE_TRUNC(month, (SELECT MIN(START_DATE) FROM SID_RAW.SYNTH.W_SLA))::TIMESTAMP_NTZ, '2016-01-01'::TIMESTAMP_NTZ) AS V3
+FROM (VALUES
+    (1, 'PS-RAN-DIA', 'Desempenho diário de célula rádio (LTE/NR)', 'Disponibilidade, quedas, débito, ocupação de PRB e tráfego por célula e dia', 1),
+    (2, 'PS-RAN-HORA', 'Desempenho horário de célula rádio (LTE/NR)', 'Disponibilidade, quedas e tráfego por célula e hora', 2),
+    (3, 'PS-OLT-DIA', 'Desempenho diário de OLT GPON', 'Disponibilidade, ocupação PON, latência e ONT em linha por OLT e dia', 1),
+    (4, 'PS-SLA-MES', 'Desempenho mensal de SLA empresarial', 'Indicadores mensais dos acordos de nível de serviço Ouro e Prata', 3),
+    (5, 'PS-BH-DIA', 'Desempenho diário de backhaul', 'Ocupação e débito na hora de ponta por ligação de backhaul e dia', 1),
+    (6, 'PS-CC-30M', 'Desempenho de meia hora das filas de atendimento', 'Chamadas oferecidas e atendidas, nível de serviço, esperas, abandono, ocupação e assistentes em turno por fila e meia hora', 4),
+    (7, 'PS-CC-DIA', 'Desempenho diário das filas de atendimento', 'Chamadas oferecidas e atendidas, nível de serviço, esperas, abandono e ocupação por fila e dia', 1),
+    (8, 'PS-CC-ASSIST-MES', 'Desempenho mensal dos assistentes de contact center', 'Turnos, horas, contactos tratados, tempo médio de atendimento, ocupação e ausências por assistente e mês', 3),
+    (9, 'PS-ENE-DIA', 'Desempenho energético diário do site', 'Energia consumida, intensidade energética e gasóleo por site e dia', 1)) AS v(N, CODE, NAME, DESCR, IV)
+WHERE v.N = 4;
+
+-- resource performance specifications: RESOURCE_PERFORMANCE_SPEC -> PERFORMANCE_SPECIFICATION
+INSERT ALL
+  INTO SID_CORE.RESOURCE.PERFORMANCE_SPECIFICATION (PERFORMANCE_SPECIFICATION_ID, ID, NAME, DESCRIPTION, VALID_FOR_START_DATE_TIME, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V0, V1, V2, V3, 'SNOWTELCO_SYNTH', '<% batch %>')
+  INTO SID_CORE.RESOURCE.RESOURCE_PERFORMANCE_SPEC (RESOURCE_PERFORMANCE_SPEC_ID, RESOURCE_SPECIFICATION_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V4, 'SNOWTELCO_SYNTH', '<% batch %>')
+SELECT SID_RAW.SYNTH.SYN_ID(866, v.N) AS SID_ID,
+       v.CODE AS V0,
+       v.NAME AS V1,
+       v.DESCR AS V2,
+       IFF(v.N = 4, DATE_TRUNC(month, (SELECT MIN(START_DATE) FROM SID_RAW.SYNTH.W_SLA))::TIMESTAMP_NTZ, '2016-01-01'::TIMESTAMP_NTZ) AS V3,
+       CASE v.N WHEN 3 THEN SID_RAW.SYNTH.SYN_ID(22, 8) WHEN 9 THEN SID_RAW.SYNTH.SYN_ID(22, 49) END AS V4
+FROM (VALUES
+    (1, 'PS-RAN-DIA', 'Desempenho diário de célula rádio (LTE/NR)', 'Disponibilidade, quedas, débito, ocupação de PRB e tráfego por célula e dia', 1),
+    (2, 'PS-RAN-HORA', 'Desempenho horário de célula rádio (LTE/NR)', 'Disponibilidade, quedas e tráfego por célula e hora', 2),
+    (3, 'PS-OLT-DIA', 'Desempenho diário de OLT GPON', 'Disponibilidade, ocupação PON, latência e ONT em linha por OLT e dia', 1),
+    (4, 'PS-SLA-MES', 'Desempenho mensal de SLA empresarial', 'Indicadores mensais dos acordos de nível de serviço Ouro e Prata', 3),
+    (5, 'PS-BH-DIA', 'Desempenho diário de backhaul', 'Ocupação e débito na hora de ponta por ligação de backhaul e dia', 1),
+    (6, 'PS-CC-30M', 'Desempenho de meia hora das filas de atendimento', 'Chamadas oferecidas e atendidas, nível de serviço, esperas, abandono, ocupação e assistentes em turno por fila e meia hora', 4),
+    (7, 'PS-CC-DIA', 'Desempenho diário das filas de atendimento', 'Chamadas oferecidas e atendidas, nível de serviço, esperas, abandono e ocupação por fila e dia', 1),
+    (8, 'PS-CC-ASSIST-MES', 'Desempenho mensal dos assistentes de contact center', 'Turnos, horas, contactos tratados, tempo médio de atendimento, ocupação e ausências por assistente e mês', 3),
+    (9, 'PS-ENE-DIA', 'Desempenho energético diário do site', 'Energia consumida, intensidade energética e gasóleo por site e dia', 1)) AS v(N, CODE, NAME, DESCR, IV)
+WHERE v.N IN (1, 2, 3, 5, 9);
+
+-- performance specifications (queues, agents)
+INSERT INTO SID_CORE.RESOURCE.PERFORMANCE_SPECIFICATION (ID, NAME, DESCRIPTION, VALID_FOR_START_DATE_TIME, PERFORMANCE_SPECIFICATION_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+SELECT v.CODE,
        v.NAME,
        v.DESCR,
        IFF(v.N = 4, DATE_TRUNC(month, (SELECT MIN(START_DATE) FROM SID_RAW.SYNTH.W_SLA))::TIMESTAMP_NTZ, '2016-01-01'::TIMESTAMP_NTZ),
+       SID_RAW.SYNTH.SYN_ID(866, v.N),
        'SNOWTELCO_SYNTH',
        '<% batch %>'
 FROM (VALUES
@@ -542,7 +673,9 @@ FROM (VALUES
     (5, 'PS-BH-DIA', 'Desempenho diário de backhaul', 'Ocupação e débito na hora de ponta por ligação de backhaul e dia', 1),
     (6, 'PS-CC-30M', 'Desempenho de meia hora das filas de atendimento', 'Chamadas oferecidas e atendidas, nível de serviço, esperas, abandono, ocupação e assistentes em turno por fila e meia hora', 4),
     (7, 'PS-CC-DIA', 'Desempenho diário das filas de atendimento', 'Chamadas oferecidas e atendidas, nível de serviço, esperas, abandono e ocupação por fila e dia', 1),
-    (8, 'PS-CC-ASSIST-MES', 'Desempenho mensal dos assistentes de contact center', 'Turnos, horas, contactos tratados, tempo médio de atendimento, ocupação e ausências por assistente e mês', 3)) AS v(N, CODE, NAME, DESCR, IV);
+    (8, 'PS-CC-ASSIST-MES', 'Desempenho mensal dos assistentes de contact center', 'Turnos, horas, contactos tratados, tempo médio de atendimento, ocupação e ausências por assistente e mês', 3),
+    (9, 'PS-ENE-DIA', 'Desempenho energético diário do site', 'Energia consumida, intensidade energética e gasóleo por site e dia', 1)) AS v(N, CODE, NAME, DESCR, IV)
+WHERE v.N NOT IN (1, 2, 3, 5, 9, 4);
 
 -- measurement intervals
 INSERT INTO SID_CORE.COMMON.PERFORMANCE_SPECIFICATION_INTERVAL (PERFORMANCE_SPECIFICATION_INTERVAL_ID, ID, NAME, INTERVAL, DESCRIPTION, VALID_FOR_START_DATE_TIME, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
@@ -574,7 +707,8 @@ FROM (VALUES
     (5, 'PS-BH-DIA', 'Desempenho diário de backhaul', 'Ocupação e débito na hora de ponta por ligação de backhaul e dia', 1),
     (6, 'PS-CC-30M', 'Desempenho de meia hora das filas de atendimento', 'Chamadas oferecidas e atendidas, nível de serviço, esperas, abandono, ocupação e assistentes em turno por fila e meia hora', 4),
     (7, 'PS-CC-DIA', 'Desempenho diário das filas de atendimento', 'Chamadas oferecidas e atendidas, nível de serviço, esperas, abandono e ocupação por fila e dia', 1),
-    (8, 'PS-CC-ASSIST-MES', 'Desempenho mensal dos assistentes de contact center', 'Turnos, horas, contactos tratados, tempo médio de atendimento, ocupação e ausências por assistente e mês', 3)) AS v(N, CODE, NAME, DESCR, IV);
+    (8, 'PS-CC-ASSIST-MES', 'Desempenho mensal dos assistentes de contact center', 'Turnos, horas, contactos tratados, tempo médio de atendimento, ocupação e ausências por assistente e mês', 3),
+    (9, 'PS-ENE-DIA', 'Desempenho energético diário do site', 'Energia consumida, intensidade energética e gasóleo por site e dia', 1)) AS v(N, CODE, NAME, DESCR, IV);
 
 -- resource specification -> performance specification
 INSERT INTO SID_CORE.RESOURCE.RESOURCE_SPECIFICATION_PERF_ROLE (RESOURCE_SPECIFICATION_PERF_ROLE_ID, ROLE_TYPE, VALID_FOR_START_DATE_TIME, RESOURCE_SPECIFICATION_ID, PERFORMANCE_SPECIFICATION_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
@@ -593,12 +727,14 @@ FROM (VALUES
     (5, 'PS-BH-DIA', 'Desempenho diário de backhaul', 'Ocupação e débito na hora de ponta por ligação de backhaul e dia', 1),
     (6, 'PS-CC-30M', 'Desempenho de meia hora das filas de atendimento', 'Chamadas oferecidas e atendidas, nível de serviço, esperas, abandono, ocupação e assistentes em turno por fila e meia hora', 4),
     (7, 'PS-CC-DIA', 'Desempenho diário das filas de atendimento', 'Chamadas oferecidas e atendidas, nível de serviço, esperas, abandono e ocupação por fila e dia', 1),
-    (8, 'PS-CC-ASSIST-MES', 'Desempenho mensal dos assistentes de contact center', 'Turnos, horas, contactos tratados, tempo médio de atendimento, ocupação e ausências por assistente e mês', 3)) AS v(N, CODE, NAME, DESCR, IV) JOIN (SELECT * FROM (VALUES
+    (8, 'PS-CC-ASSIST-MES', 'Desempenho mensal dos assistentes de contact center', 'Turnos, horas, contactos tratados, tempo médio de atendimento, ocupação e ausências por assistente e mês', 3),
+    (9, 'PS-ENE-DIA', 'Desempenho energético diário do site', 'Energia consumida, intensidade energética e gasóleo por site e dia', 1)) AS v(N, CODE, NAME, DESCR, IV) JOIN (SELECT * FROM (VALUES
     ('Célula', 6),
     ('Célula', 7),
     ('OLT', 8),
     ('Ligação de backhaul', 36),
-    ('Ligação de backhaul', 37)) AS v(MO, RS)) r ON r.MO = CASE v.N WHEN 3 THEN 'OLT' WHEN 5 THEN 'Ligação de backhaul' WHEN 1 THEN 'Célula' WHEN 2 THEN 'Célula' END
+    ('Ligação de backhaul', 37),
+    ('Sistema de energia', 49)) AS v(MO, RS)) r ON r.MO = CASE v.N WHEN 3 THEN 'OLT' WHEN 5 THEN 'Ligação de backhaul' WHEN 1 THEN 'Célula' WHEN 2 THEN 'Célula' WHEN 9 THEN 'Sistema de energia' END
 WHERE v.N NOT IN (4, 6, 7, 8);
 
 -- KPI -> performance specification
@@ -636,13 +772,16 @@ FROM (SELECT DISTINCT KPI, GRP FROM (VALUES
     (151, 15, 7, 'Diária', 'P1D', 0.1, 'decimal', 's', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
     (161, 16, 7, 'Diária', 'P1D', 1, 'integer', 's', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
     (171, 17, 7, 'Diária', 'P1D', 0.01, 'decimal', '%', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
-    (181, 18, 7, 'Diária', 'P1D', 0.01, 'decimal', '%', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)')) AS v(N, KPI, GRP, FREQ, PERIOD, ACC, VTYPE, UNIT, METHOD)) d;
+    (181, 18, 7, 'Diária', 'P1D', 0.01, 'decimal', '%', 'Estatísticas de 30 min da plataforma de contact center (ACD/IVR) e escala do planeamento (WFM)'),
+    (201, 20, 8, 'Diária', 'P1D', 0.01, 'decimal', 'kWh', 'Leituras diárias dos contadores de energia dos sites e do nível de gasóleo dos geradores (sistema de gestão de energia)'),
+    (211, 21, 8, 'Diária', 'P1D', 0.0001, 'decimal', 'kWh/GB', 'Leituras diárias dos contadores de energia dos sites e do nível de gasóleo dos geradores (sistema de gestão de energia)'),
+    (221, 22, 8, 'Diária', 'P1D', 0.1, 'decimal', 'l', 'Leituras diárias dos contadores de energia dos sites e do nível de gasóleo dos geradores (sistema de gestão de energia)')) AS v(N, KPI, GRP, FREQ, PERIOD, ACC, VTYPE, UNIT, METHOD)) d;
 
 -- KPI measure groups (one per source and period)
 INSERT INTO SID_CORE.COMMON.METRIC_MEASURE_GROUP (METRIC_MEASURE_GROUP_ID, MEASURE_DATE_TIME, NAME, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
 SELECT SID_RAW.SYNTH.SYN_ID(605, g.GROUP_N),
        TO_VARCHAR(g.T, 'YYYY-MM-DD"T"HH24:MI:SS'),
-       CASE g.DG WHEN 1 THEN 'KPI diários de célula rádio - ' WHEN 2 THEN 'KPI horários de célula rádio - ' WHEN 5 THEN 'KPI diários de backhaul - ' WHEN 6 THEN 'KPI de meia hora das filas de atendimento - ' WHEN 7 THEN 'KPI diários das filas de atendimento - ' ELSE 'KPI diários de OLT GPON - ' END || IFF(g.DG IN (2, 6), TO_VARCHAR(g.T, 'YYYY-MM-DD HH24:MI'), TO_VARCHAR(g.T, 'YYYY-MM-DD')),
+       CASE g.DG WHEN 1 THEN 'KPI diários de célula rádio - ' WHEN 2 THEN 'KPI horários de célula rádio - ' WHEN 5 THEN 'KPI diários de backhaul - ' WHEN 6 THEN 'KPI de meia hora das filas de atendimento - ' WHEN 7 THEN 'KPI diários das filas de atendimento - ' WHEN 8 THEN 'KPI diários de energia dos sites - ' ELSE 'KPI diários de OLT GPON - ' END || IFF(g.DG IN (2, 6), TO_VARCHAR(g.T, 'YYYY-MM-DD HH24:MI'), TO_VARCHAR(g.T, 'YYYY-MM-DD')),
        'SNOWTELCO_SYNTH',
        '<% batch %>'
 FROM (SELECT 1 AS DG, 1000000 + DAY_IDX AS GROUP_N, D::TIMESTAMP_NTZ AS T FROM (SELECT DISTINCT D, DAY_IDX FROM SID_RAW.SYNTH.W_CELL_KPI_DAY)
@@ -653,7 +792,8 @@ FROM (SELECT 1 AS DG, 1000000 + DAY_IDX AS GROUP_N, D::TIMESTAMP_NTZ AS T FROM (
  UNION ALL SELECT 6, 5000000 + d.DAY_IDX * 100 + i.IV, i.INTERVAL_START
             FROM (SELECT DISTINCT D, IV, INTERVAL_START FROM SID_RAW.SYNTH.W_CARE_QUEUE_INTERVAL WHERE OFFERED > 0 OR ON_SHIFT > 0) i
             JOIN SID_RAW.SYNTH.W_DAY d ON d.D = i.D
- UNION ALL SELECT 7, 6000000 + d.DAY_IDX, d.D::TIMESTAMP_NTZ FROM (SELECT DISTINCT D FROM SID_RAW.SYNTH.W_CARE_QUEUE_DAY) q JOIN SID_RAW.SYNTH.W_DAY d ON d.D = q.D) g;
+ UNION ALL SELECT 7, 6000000 + d.DAY_IDX, d.D::TIMESTAMP_NTZ FROM (SELECT DISTINCT D FROM SID_RAW.SYNTH.W_CARE_QUEUE_DAY) q JOIN SID_RAW.SYNTH.W_DAY d ON d.D = q.D
+ UNION ALL SELECT 8, 7000000 + d.DAY_IDX, d.D::TIMESTAMP_NTZ FROM (SELECT DISTINCT D FROM SID_RAW.SYNTH.W_SITE_ENERGY_DAY) e JOIN SID_RAW.SYNTH.W_DAY d ON d.D = e.D) g;
 
 -- measure group -> definition
 INSERT INTO SID_CORE.COMMON.METRIC_DEF_MEASURE_GROUP_DEFINES (METRIC_MEASURE_GROUP_ID, METRIC_DEF_MEASURE_GROUP_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
@@ -669,7 +809,8 @@ FROM (SELECT 1 AS DG, 1000000 + DAY_IDX AS GROUP_N, D::TIMESTAMP_NTZ AS T FROM (
  UNION ALL SELECT 6, 5000000 + d.DAY_IDX * 100 + i.IV, i.INTERVAL_START
             FROM (SELECT DISTINCT D, IV, INTERVAL_START FROM SID_RAW.SYNTH.W_CARE_QUEUE_INTERVAL WHERE OFFERED > 0 OR ON_SHIFT > 0) i
             JOIN SID_RAW.SYNTH.W_DAY d ON d.D = i.D
- UNION ALL SELECT 7, 6000000 + d.DAY_IDX, d.D::TIMESTAMP_NTZ FROM (SELECT DISTINCT D FROM SID_RAW.SYNTH.W_CARE_QUEUE_DAY) q JOIN SID_RAW.SYNTH.W_DAY d ON d.D = q.D) g;
+ UNION ALL SELECT 7, 6000000 + d.DAY_IDX, d.D::TIMESTAMP_NTZ FROM (SELECT DISTINCT D FROM SID_RAW.SYNTH.W_CARE_QUEUE_DAY) q JOIN SID_RAW.SYNTH.W_DAY d ON d.D = q.D
+ UNION ALL SELECT 8, 7000000 + d.DAY_IDX, d.D::TIMESTAMP_NTZ FROM (SELECT DISTINCT D FROM SID_RAW.SYNTH.W_SITE_ENERGY_DAY) e JOIN SID_RAW.SYNTH.W_DAY d ON d.D = e.D) g;
 
 -- daily cell KPIs (availability, drops, throughput, PRB, traffic)
 INSERT INTO SID_CORE.COMMON.METRIC_MEASURE (METRIC_MEASURE_ID, VALUE, ROOT_ENTITY_ID, METRIC_DEF_MEASURE_ID, METRIC_MEASURE_GROUP_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
@@ -694,7 +835,23 @@ SELECT SID_RAW.SYNTH.SYN_ID(612, (k.OLT_N * 1000 + k.DAY_IDX) * 10 + x.VALUE:k::
        'SNOWTELCO_SYNTH',
        '<% batch %>'
 FROM SID_RAW.SYNTH.W_OLT_KPI_DAY k,
-LATERAL FLATTEN(INPUT => ARRAY_CONSTRUCT_COMPACT(OBJECT_CONSTRUCT('k', 6, 'v', (ROUND(k.AVAILABILITY_PCT::FLOAT, 3))::VARCHAR), OBJECT_CONSTRUCT('k', 7, 'v', (ROUND(k.PON_PEAK_PCT, 1))::VARCHAR), OBJECT_CONSTRUCT('k', 8, 'v', (ROUND(k.LATENCY_MS, 2))::VARCHAR), OBJECT_CONSTRUCT('k', 9, 'v', (k.ONTS_ONLINE)::VARCHAR))) x
+LATERAL FLATTEN(INPUT => ARRAY_CONSTRUCT_COMPACT(OBJECT_CONSTRUCT('k', 6, 'v', (ROUND(k.AVAILABILITY_PCT::FLOAT, 3))::VARCHAR), OBJECT_CONSTRUCT('k', 7, 'v', (ROUND(k.PON_PEAK_PCT, 1))::VARCHAR), OBJECT_CONSTRUCT('k', 9, 'v', (k.ONTS_ONLINE)::VARCHAR))) x
+WHERE x.VALUE:v IS NOT NULL;
+
+-- daily OLT-BNG latency (TWAMP test measures): TEST_MEASURE -> METRIC_MEASURE
+INSERT ALL
+  INTO SID_CORE.COMMON.METRIC_MEASURE (METRIC_MEASURE_ID, VALUE, ROOT_ENTITY_ID, METRIC_DEF_MEASURE_ID, METRIC_MEASURE_GROUP_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V0, V1, V2, V3, 'SNOWTELCO_SYNTH', '<% batch %>')
+  INTO SID_CORE.COMMON.TEST_MEASURE (TEST_MEASURE_ID, TEST_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V4, 'SNOWTELCO_SYNTH', '<% batch %>')
+SELECT SID_RAW.SYNTH.SYN_ID(612, (k.OLT_N * 1000 + k.DAY_IDX) * 10 + x.VALUE:k::INT) AS SID_ID,
+       x.VALUE:v::VARCHAR AS V0,
+       SID_RAW.SYNTH.SYN_ID(303, k.OLT_N) AS V1,
+       SID_RAW.SYNTH.SYN_ID(860, x.VALUE:k::INT * 10 + 1) AS V2,
+       SID_RAW.SYNTH.SYN_ID(605, 2000000 + k.DAY_IDX) AS V3,
+       SID_RAW.SYNTH.SYN_ID(181, k.OLT_N) AS V4
+FROM SID_RAW.SYNTH.W_OLT_KPI_DAY k,
+LATERAL FLATTEN(INPUT => ARRAY_CONSTRUCT_COMPACT(OBJECT_CONSTRUCT('k', 8, 'v', (ROUND(k.LATENCY_MS, 2))::VARCHAR))) x
 WHERE x.VALUE:v IS NOT NULL;
 
 -- daily backhaul KPIs (busy-hour utilisation and throughput)
@@ -747,6 +904,19 @@ SELECT SID_RAW.SYNTH.SYN_ID(639, 100000000000 + (k.QUEUE_K * 1000 + d.DAY_IDX) *
        '<% batch %>'
 FROM SID_RAW.SYNTH.W_CARE_QUEUE_DAY k JOIN SID_RAW.SYNTH.W_DAY d ON d.D = k.D,
 LATERAL FLATTEN(INPUT => ARRAY_CONSTRUCT_COMPACT(OBJECT_CONSTRUCT('k', 12, 'v', (k.OFFERED)::VARCHAR), OBJECT_CONSTRUCT('k', 13, 'v', (k.ANSWERED)::VARCHAR), OBJECT_CONSTRUCT('k', 14, 'v', (k.SERVICE_LEVEL_PCT)::VARCHAR), OBJECT_CONSTRUCT('k', 15, 'v', (k.ASA_S)::VARCHAR), OBJECT_CONSTRUCT('k', 16, 'v', (ROUND(k.AHT_S))::VARCHAR), OBJECT_CONSTRUCT('k', 17, 'v', (k.ABANDON_PCT)::VARCHAR), OBJECT_CONSTRUCT('k', 18, 'v', (k.OCCUPANCY_PCT)::VARCHAR))) x
+WHERE x.VALUE:v IS NOT NULL;
+
+-- daily site energy KPIs (energy, energy per GB, generator diesel)
+INSERT INTO SID_CORE.COMMON.METRIC_MEASURE (METRIC_MEASURE_ID, VALUE, ROOT_ENTITY_ID, METRIC_DEF_MEASURE_ID, METRIC_MEASURE_GROUP_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+SELECT SID_RAW.SYNTH.SYN_ID(332, (k.SITE_N * 1000 + d.DAY_IDX) * 100 + x.VALUE:k::INT),
+       x.VALUE:v::VARCHAR,
+       SID_RAW.SYNTH.SYN_ID(330, k.SITE_N * 10 + 1),
+       SID_RAW.SYNTH.SYN_ID(860, x.VALUE:k::INT * 10 + 1),
+       SID_RAW.SYNTH.SYN_ID(605, 7000000 + d.DAY_IDX),
+       'SNOWTELCO_SYNTH',
+       '<% batch %>'
+FROM SID_RAW.SYNTH.W_SITE_ENERGY_DAY k JOIN SID_RAW.SYNTH.W_DAY d ON d.D = k.D,
+LATERAL FLATTEN(INPUT => ARRAY_CONSTRUCT_COMPACT(OBJECT_CONSTRUCT('k', 20, 'v', (k.KWH)::VARCHAR), OBJECT_CONSTRUCT('k', 21, 'v', (k.KWH_PER_GB)::VARCHAR), OBJECT_CONSTRUCT('k', 22, 'v', (IFF(k.DIESEL_L > 0, k.DIESEL_L, NULL))::VARCHAR))) x
 WHERE x.VALUE:v IS NOT NULL;
 
 -- Threshold crossings in the measured KPIs (one row per crossing value).
@@ -895,14 +1065,21 @@ FROM SID_RAW.SYNTH.L_PERFORMANCE_CROSSING c
 WHERE c.IS_ALERT AND c.NOTIFY_TS < DATEADD(day, 1, '<% end_date %>'::DATE);
 
 -- Load-time SLA keys: tiers (from the world model), each SLA with the first fibre line it is
--- measured on, and each SLA-month with its notice date and the credit billed for it.
+-- measured on, and each SLA-month with its notice date and the credit billed for it. A tier's
+-- template terms are those of its SLAs that did not negotiate their own (02_world_67, V5).
 CREATE OR REPLACE TABLE SID_RAW.SYNTH.L_PERFORMANCE_TIER AS
-SELECT TIER, IFF(TIER = 'OURO', 1, 2) AS TIER_N, INITCAP(TIER) AS TIER_NAME, TARGET_PCT, RESTORE_TARGET_H,
-       DATE_TRUNC(month, MIN(START_DATE)) AS SINCE
-FROM SID_RAW.SYNTH.W_SLA GROUP BY TIER, TARGET_PCT, RESTORE_TARGET_H;
+SELECT t.TIER, IFF(t.TIER = 'OURO', 1, 2) AS TIER_N, INITCAP(t.TIER) AS TIER_NAME, t.TARGET_PCT, t.RESTORE_TARGET_H, a.SINCE
+FROM (SELECT DISTINCT TIER, TARGET_PCT, RESTORE_TARGET_H FROM SID_RAW.SYNTH.W_SLA WHERE NOT IS_NEGOTIATED) t
+JOIN (SELECT TIER, DATE_TRUNC(month, MIN(START_DATE)) AS SINCE FROM SID_RAW.SYNTH.W_SLA GROUP BY TIER) a ON a.TIER = t.TIER;
+-- SLS_N: the SLA's service level specification (the tier's template, or its negotiated one);
+-- THR_BASE + k: its thresholds and credits (k 1 availability, 2 restore).
 CREATE OR REPLACE TABLE SID_RAW.SYNTH.L_PERFORMANCE_SLA AS
 SELECT s.*, t.TIER_N, t.TIER_NAME, c.IS_ORGANIZATION, mf.LINE_SEQ, cn.COMP_N, cn.NAME AS COMP_NAME, o.OFFER_N, o.NAME AS OFFER_NAME,
-       cf.SPEC_N AS CFS_SPEC_N, org.LEGAL_NAME, olt.OLT_CODE, IFF(s.END_DATE <= '<% end_date %>', s.END_DATE, NULL) AS ENDED_ON
+       cf.SPEC_N AS CFS_SPEC_N, org.LEGAL_NAME, olt.OLT_CODE, IFF(s.END_DATE <= '<% end_date %>', s.END_DATE, NULL) AS ENDED_ON,
+       IFF(s.IS_NEGOTIATED, 1000000000000 + s.SLA_N, t.TIER_N) AS SLS_N, IFF(s.IS_NEGOTIATED, 1000000000000 + s.SLA_N * 10, t.TIER_N * 10) AS THR_BASE,
+       IFF(s.IS_NEGOTIATED, ROUND(100 * s.CREDIT_STEP_PCT) || '% da mensalidade do serviço por cada 0.1 p.p. (ou fração) abaixo do objetivo '
+                            || 'de disponibilidade, mais ' || ROUND(100 * s.RESTORE_CREDIT_PCT) || '% se a reposição exceder ' || s.RESTORE_TARGET_H
+                            || ' h, até ' || ROUND(100 * s.CREDIT_CAP_PCT) || '%, na fatura do período seguinte', '5% da mensalidade do serviço por cada 0.1 p.p. (ou fração) abaixo do objetivo de disponibilidade, mais 10% se a reposição exceder o prazo, até 30%, na fatura do período seguinte') AS CREDIT_RULE_TXT
 FROM SID_RAW.SYNTH.W_SLA s
 JOIN SID_RAW.SYNTH.L_PERFORMANCE_TIER t ON t.TIER = s.TIER
 JOIN SID_RAW.SYNTH.W_CUSTOMER c ON c.CUST_N = s.CUST_N
@@ -917,7 +1094,7 @@ LEFT JOIN SID_RAW.SYNTH.W_ORG org ON org.ORG_N = s.CUST_N
 LEFT JOIN SID_RAW.SYNTH.W_OLT olt ON olt.OLT_N = s.OLT_N;
 CREATE OR REPLACE TABLE SID_RAW.SYNTH.L_PERFORMANCE_SLA_MONTH AS
 SELECT sm.*, s.TIER_N, s.TIER_NAME, s.OLT_N, s.IS_ORGANIZATION, m.IS_PARTIAL, sm.SLA_N * 100 + sm.MONTH_IDX AS PERF_N,
-       nd.D AS NOTICE_DATE, cr.CREDIT_EUR, lb.LABEL AS FM_LABEL
+       nd.D AS NOTICE_DATE, cr.CREDIT_EUR, lb.LABEL AS FM_LABEL, s.IS_NEGOTIATED, s.THR_BASE
 FROM SID_RAW.SYNTH.W_SLA_MONTH sm
 JOIN SID_RAW.SYNTH.L_PERFORMANCE_SLA s ON s.SLA_N = sm.SLA_N
 JOIN SID_RAW.SYNTH.W_MONTH m ON m.MONTH_START = sm.MONTH_START
@@ -1047,7 +1224,7 @@ FROM (VALUES
     (6, 'SLA-MTTR', 'Tempo médio de reposição (MTTR)', 'KPI', 'Reposição', 'h', 'Serviço', 2, 'Minutos de indisponibilidade imputáveis / 60 / incidentes imputáveis'),
     (7, 'SLA-REP-MAX', 'Tempo máximo de reposição', 'KQI', 'Reposição', 'h', 'Cliente', 2, 'Maior duração de um incidente imputável no mês'),
     (8, 'SLA-DISP-MOVEL', 'Disponibilidade móvel no site principal', 'KPI', 'Disponibilidade', '%', 'Serviço', 1, '100 x (1 - minutos sem serviço do site que serve a maioria das linhas móveis / minutos do período); informativo'),
-    (9, 'SLA-CREDITO', 'Crédito calculado', 'KPI', 'Compensação', '% da mensalidade', 'Cliente', 3, '5% da mensalidade do serviço por cada 0.1 p.p. (ou fração) abaixo do objetivo de disponibilidade, mais 10% se a reposição exceder o prazo, até 30%, na fatura do período seguinte')) AS v(K, CODE, NAME, CAT, TYPE, UNIT, PERSP, GRP, ALG) CROSS JOIN SID_RAW.SYNTH.L_PERFORMANCE_TIER t
+    (9, 'SLA-CREDITO', 'Crédito calculado', 'KPI', 'Compensação', '% da mensalidade', 'Cliente', 3, '5% da mensalidade do serviço por cada 0.1 p.p. (ou fração) abaixo do objetivo de disponibilidade, mais 10% se a reposição exceder o prazo, até 30%, na fatura do período seguinte (SLA Ouro e Prata; nos SLA negociados, as condições do próprio acordo)')) AS v(K, CODE, NAME, CAT, TYPE, UNIT, PERSP, GRP, ALG) CROSS JOIN SID_RAW.SYNTH.L_PERFORMANCE_TIER t
 WHERE v.CAT = 'KQI' AND v.K IN (1, 3, 5, 6, 7, 8);
 
 -- service level parameters (KPI): KEY_PERFORMANCE_INDICATOR_SLS_PARM -> SERVICE_LEVEL_SPEC_PARAMETER
@@ -1070,7 +1247,7 @@ FROM (VALUES
     (6, 'SLA-MTTR', 'Tempo médio de reposição (MTTR)', 'KPI', 'Reposição', 'h', 'Serviço', 2, 'Minutos de indisponibilidade imputáveis / 60 / incidentes imputáveis'),
     (7, 'SLA-REP-MAX', 'Tempo máximo de reposição', 'KQI', 'Reposição', 'h', 'Cliente', 2, 'Maior duração de um incidente imputável no mês'),
     (8, 'SLA-DISP-MOVEL', 'Disponibilidade móvel no site principal', 'KPI', 'Disponibilidade', '%', 'Serviço', 1, '100 x (1 - minutos sem serviço do site que serve a maioria das linhas móveis / minutos do período); informativo'),
-    (9, 'SLA-CREDITO', 'Crédito calculado', 'KPI', 'Compensação', '% da mensalidade', 'Cliente', 3, '5% da mensalidade do serviço por cada 0.1 p.p. (ou fração) abaixo do objetivo de disponibilidade, mais 10% se a reposição exceder o prazo, até 30%, na fatura do período seguinte')) AS v(K, CODE, NAME, CAT, TYPE, UNIT, PERSP, GRP, ALG) CROSS JOIN SID_RAW.SYNTH.L_PERFORMANCE_TIER t
+    (9, 'SLA-CREDITO', 'Crédito calculado', 'KPI', 'Compensação', '% da mensalidade', 'Cliente', 3, '5% da mensalidade do serviço por cada 0.1 p.p. (ou fração) abaixo do objetivo de disponibilidade, mais 10% se a reposição exceder o prazo, até 30%, na fatura do período seguinte (SLA Ouro e Prata; nos SLA negociados, as condições do próprio acordo)')) AS v(K, CODE, NAME, CAT, TYPE, UNIT, PERSP, GRP, ALG) CROSS JOIN SID_RAW.SYNTH.L_PERFORMANCE_TIER t
 WHERE v.CAT = 'KPI' AND v.K IN (1, 3, 5, 6, 7, 8);
 
 -- service level objectives (availability, restore time)
@@ -1165,6 +1342,145 @@ SELECT SID_RAW.SYNTH.SYN_ID(855, o.TIER_N),
        '<% batch %>'
 FROM (SELECT DISTINCT OFFER_N, TIER_N FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA) o;
 
+-- negotiated service level specifications (largest accounts): NEGOTIATED_SERVICE_LEVEL_SPEC -> SERVICE_LEVEL_SPECIFICATION
+INSERT ALL
+  INTO SID_CORE.COMMON.SERVICE_LEVEL_SPECIFICATION (SERVICE_LEVEL_SPECIFICATION_ID, VALID_FOR_START_DATE_TIME, VALID_FOR_END_DATE_TIME, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V0, V1, 'SNOWTELCO_SYNTH', '<% batch %>')
+  INTO SID_CORE.COMMON.NEGOTIATED_SERVICE_LEVEL_SPEC (NEGOTIATED_SERVICE_LEVEL_SPEC_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, 'SNOWTELCO_SYNTH', '<% batch %>')
+SELECT SID_RAW.SYNTH.SYN_ID(855, n.SLS_N) AS SID_ID,
+       n.START_DATE::TIMESTAMP_NTZ AS V0,
+       n.ENDED_ON::TIMESTAMP_NTZ AS V1
+FROM (SELECT * FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n;
+
+-- negotiated service level parameters (KQI): KEY_QUALITY_INDICATOR_SLS_PARM -> SERVICE_LEVEL_SPEC_PARAMETER
+INSERT ALL
+  INTO SID_CORE.COMMON.SERVICE_LEVEL_SPEC_PARAMETER (SERVICE_LEVEL_SPEC_PARAMETER_ID, CATEGORY, PERSPECTIVE, VALID_FOR_START_DATE_TIME, VALID_FOR_END_DATE_TIME, SERVICE_LEVEL_SPECIFICATION_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V0, V1, V2, V3, V4, 'SNOWTELCO_SYNTH', '<% batch %>')
+  INTO SID_CORE.COMMON.KEY_QUALITY_INDICATOR_SLS_PARM (KEY_QUALITY_INDICATOR_SLS_PARM_ID, TRANSFORMATION_ALGORITHM, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V5, 'SNOWTELCO_SYNTH', '<% batch %>')
+SELECT SID_RAW.SYNTH.SYN_ID(856, n.THR_BASE + v.K) AS SID_ID,
+       v.NAME || ' (' || v.UNIT || ')' AS V0,
+       v.PERSP AS V1,
+       n.START_DATE::TIMESTAMP_NTZ AS V2,
+       n.ENDED_ON::TIMESTAMP_NTZ AS V3,
+       SID_RAW.SYNTH.SYN_ID(855, n.SLS_N) AS V4,
+       v.ALG AS V5
+FROM (VALUES
+    (1, 'SLA-DISP', 'Disponibilidade mensal do serviço', 'KQI', 'Disponibilidade', '%', 'Cliente', 1, '100 x (1 - minutos de indisponibilidade imputáveis / minutos do período); exclui força maior'),
+    (2, 'SLA-DISP-FM', 'Disponibilidade mensal com força maior', 'KPI', 'Disponibilidade', '%', 'Serviço', 1, '100 x (1 - minutos de indisponibilidade totais / minutos do período); informativo'),
+    (3, 'SLA-MIN-IND', 'Minutos de indisponibilidade imputáveis', 'KPI', 'Disponibilidade', 'min', 'Serviço', 1, 'Minutos com a OLT de acesso fora de serviço mais minutos de avaria do acesso do cliente, sem força maior'),
+    (4, 'SLA-MIN-FM', 'Minutos de indisponibilidade por força maior', 'KPI', 'Disponibilidade', 'min', 'Serviço', 1, 'Minutos com a OLT de acesso fora de serviço em dias de força maior; reportados ao cliente, sem crédito'),
+    (5, 'SLA-INCID', 'Incidentes imputáveis', 'KPI', 'Reposição', 'n.º', 'Serviço', 2, 'Dias com indisponibilidade imputável da OLT mais avarias do acesso do cliente'),
+    (6, 'SLA-MTTR', 'Tempo médio de reposição (MTTR)', 'KPI', 'Reposição', 'h', 'Serviço', 2, 'Minutos de indisponibilidade imputáveis / 60 / incidentes imputáveis'),
+    (7, 'SLA-REP-MAX', 'Tempo máximo de reposição', 'KQI', 'Reposição', 'h', 'Cliente', 2, 'Maior duração de um incidente imputável no mês'),
+    (8, 'SLA-DISP-MOVEL', 'Disponibilidade móvel no site principal', 'KPI', 'Disponibilidade', '%', 'Serviço', 1, '100 x (1 - minutos sem serviço do site que serve a maioria das linhas móveis / minutos do período); informativo'),
+    (9, 'SLA-CREDITO', 'Crédito calculado', 'KPI', 'Compensação', '% da mensalidade', 'Cliente', 3, '5% da mensalidade do serviço por cada 0.1 p.p. (ou fração) abaixo do objetivo de disponibilidade, mais 10% se a reposição exceder o prazo, até 30%, na fatura do período seguinte (SLA Ouro e Prata; nos SLA negociados, as condições do próprio acordo)')) AS v(K, CODE, NAME, CAT, TYPE, UNIT, PERSP, GRP, ALG) CROSS JOIN (SELECT * FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n
+WHERE v.CAT = 'KQI' AND v.K IN (1, 3, 5, 6, 7, 8);
+
+-- negotiated service level parameters (KPI): KEY_PERFORMANCE_INDICATOR_SLS_PARM -> SERVICE_LEVEL_SPEC_PARAMETER
+INSERT ALL
+  INTO SID_CORE.COMMON.SERVICE_LEVEL_SPEC_PARAMETER (SERVICE_LEVEL_SPEC_PARAMETER_ID, CATEGORY, PERSPECTIVE, VALID_FOR_START_DATE_TIME, VALID_FOR_END_DATE_TIME, SERVICE_LEVEL_SPECIFICATION_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V0, V1, V2, V3, V4, 'SNOWTELCO_SYNTH', '<% batch %>')
+  INTO SID_CORE.COMMON.KEY_PERFORMANCE_INDICATOR_SLS_PARM (KEY_PERFORMANCE_INDICATOR_SLS_PARM_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, 'SNOWTELCO_SYNTH', '<% batch %>')
+SELECT SID_RAW.SYNTH.SYN_ID(856, n.THR_BASE + v.K) AS SID_ID,
+       v.NAME || ' (' || v.UNIT || ')' AS V0,
+       v.PERSP AS V1,
+       n.START_DATE::TIMESTAMP_NTZ AS V2,
+       n.ENDED_ON::TIMESTAMP_NTZ AS V3,
+       SID_RAW.SYNTH.SYN_ID(855, n.SLS_N) AS V4
+FROM (VALUES
+    (1, 'SLA-DISP', 'Disponibilidade mensal do serviço', 'KQI', 'Disponibilidade', '%', 'Cliente', 1, '100 x (1 - minutos de indisponibilidade imputáveis / minutos do período); exclui força maior'),
+    (2, 'SLA-DISP-FM', 'Disponibilidade mensal com força maior', 'KPI', 'Disponibilidade', '%', 'Serviço', 1, '100 x (1 - minutos de indisponibilidade totais / minutos do período); informativo'),
+    (3, 'SLA-MIN-IND', 'Minutos de indisponibilidade imputáveis', 'KPI', 'Disponibilidade', 'min', 'Serviço', 1, 'Minutos com a OLT de acesso fora de serviço mais minutos de avaria do acesso do cliente, sem força maior'),
+    (4, 'SLA-MIN-FM', 'Minutos de indisponibilidade por força maior', 'KPI', 'Disponibilidade', 'min', 'Serviço', 1, 'Minutos com a OLT de acesso fora de serviço em dias de força maior; reportados ao cliente, sem crédito'),
+    (5, 'SLA-INCID', 'Incidentes imputáveis', 'KPI', 'Reposição', 'n.º', 'Serviço', 2, 'Dias com indisponibilidade imputável da OLT mais avarias do acesso do cliente'),
+    (6, 'SLA-MTTR', 'Tempo médio de reposição (MTTR)', 'KPI', 'Reposição', 'h', 'Serviço', 2, 'Minutos de indisponibilidade imputáveis / 60 / incidentes imputáveis'),
+    (7, 'SLA-REP-MAX', 'Tempo máximo de reposição', 'KQI', 'Reposição', 'h', 'Cliente', 2, 'Maior duração de um incidente imputável no mês'),
+    (8, 'SLA-DISP-MOVEL', 'Disponibilidade móvel no site principal', 'KPI', 'Disponibilidade', '%', 'Serviço', 1, '100 x (1 - minutos sem serviço do site que serve a maioria das linhas móveis / minutos do período); informativo'),
+    (9, 'SLA-CREDITO', 'Crédito calculado', 'KPI', 'Compensação', '% da mensalidade', 'Cliente', 3, '5% da mensalidade do serviço por cada 0.1 p.p. (ou fração) abaixo do objetivo de disponibilidade, mais 10% se a reposição exceder o prazo, até 30%, na fatura do período seguinte (SLA Ouro e Prata; nos SLA negociados, as condições do próprio acordo)')) AS v(K, CODE, NAME, CAT, TYPE, UNIT, PERSP, GRP, ALG) CROSS JOIN (SELECT * FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n
+WHERE v.CAT = 'KPI' AND v.K IN (1, 3, 5, 6, 7, 8);
+
+-- negotiated service level objectives (availability, restore time)
+INSERT INTO SID_CORE.COMMON.SERVICE_LEVEL_OBJECTIVE (SERVICE_LEVEL_OBJECTIVE_ID, CONFORMANCE_COMPARATOR, CONFORMANCE_TARGET, CONFORMANCE_PERIOD, GRACE_PERIODS, VALID_FOR_START_DATE_TIME, VALID_FOR_END_DATE_TIME, SERVICE_LEVEL_SPECIFICATION_ID, SERVICE_LEVEL_SPEC_PARAMETER_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+SELECT SID_RAW.SYNTH.SYN_ID(857, n.THR_BASE + o.K),
+       IFF(o.K = 1, '>=', '<='),
+       IFF(o.K = 1, TO_VARCHAR(n.TARGET_PCT), TO_VARCHAR(n.RESTORE_TARGET_H)),
+       'Mês civil',
+       0,
+       n.START_DATE::TIMESTAMP_NTZ,
+       n.ENDED_ON::TIMESTAMP_NTZ,
+       SID_RAW.SYNTH.SYN_ID(855, n.SLS_N),
+       SID_RAW.SYNTH.SYN_ID(856, n.THR_BASE + o.PARAM),
+       'SNOWTELCO_SYNTH',
+       '<% batch %>'
+FROM (SELECT * FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n CROSS JOIN (SELECT 1 AS K, 1 AS PARAM UNION ALL SELECT 2, 7) o;
+
+-- negotiated service level consequences (credits)
+INSERT INTO SID_CORE.COMMON.SERVICE_LEVEL_SPEC_CONSEQUENCE (SERVICE_LEVEL_SPEC_CONSEQUENCE_ID, PRESCRIBED_ACTION, VALID_FOR_START_DATE_TIME, VALID_FOR_END_DATE_TIME, SERVICE_LEVEL_SPECIFICATION_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+SELECT SID_RAW.SYNTH.SYN_ID(858, n.THR_BASE + o.K),
+       IFF(o.K = 1, 'Crédito de ' || ROUND(100 * n.CREDIT_STEP_PCT) || '% da mensalidade por cada 0.1 p.p. (ou fração) abaixo de ' || TO_VARCHAR(n.TARGET_PCT) || '%', 'Crédito adicional de ' || ROUND(100 * n.RESTORE_CREDIT_PCT) || '% da mensalidade se a reposição exceder ' || n.RESTORE_TARGET_H || ' h') || ' (máximo de ' || ROUND(100 * n.CREDIT_CAP_PCT) || '%, na fatura do período seguinte)',
+       n.START_DATE::TIMESTAMP_NTZ,
+       n.ENDED_ON::TIMESTAMP_NTZ,
+       SID_RAW.SYNTH.SYN_ID(855, n.SLS_N),
+       'SNOWTELCO_SYNTH',
+       '<% batch %>'
+FROM (SELECT * FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n CROSS JOIN (SELECT 1 AS K, 1 AS PARAM UNION ALL SELECT 2, 7) o;
+
+-- negotiated: unmet objective -> credit
+INSERT INTO SID_CORE.COMMON.SERVICE_LEVEL_OBJECTIVE_UNMET_RESULT_IN (SERVICE_LEVEL_OBJECTIVE_ID, SERVICE_LEVEL_SPEC_CONSEQUENCE_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+SELECT SID_RAW.SYNTH.SYN_ID(857, n.THR_BASE + o.K),
+       SID_RAW.SYNTH.SYN_ID(858, n.THR_BASE + o.K),
+       'SNOWTELCO_SYNTH',
+       '<% batch %>'
+FROM (SELECT * FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n CROSS JOIN (SELECT 1 AS K, 1 AS PARAM UNION ALL SELECT 2, 7) o;
+
+-- negotiated: force majeure exclusion
+INSERT INTO SID_CORE.COMMON.SERVICE_LEVEL_SPEC_APPLICABILITY (SERVICE_LEVEL_SPEC_APPLICABILITY_ID, UNAPPLICABLE_APPLICABLE_CODE, UNAPP_APP_DAYS, UNAPP_APP_DURATION, SERVICE_LEVEL_SPECIFICATION_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+SELECT SID_RAW.SYNTH.SYN_ID(618, n.SLS_N),
+       'Não aplicável (força maior)',
+       'Dias declarados de força maior',
+       'Duração do evento de força maior',
+       SID_RAW.SYNTH.SYN_ID(855, n.SLS_N),
+       'SNOWTELCO_SYNTH',
+       '<% batch %>'
+FROM (SELECT * FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n;
+
+-- negotiated: force majeure -> objectives
+INSERT INTO SID_CORE.COMMON.SERVICE_LEVEL_OBJECTIVE_IMPACTED_BY (SERVICE_LEVEL_SPEC_APPLICABILITY_ID, SERVICE_LEVEL_OBJECTIVE_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+SELECT SID_RAW.SYNTH.SYN_ID(618, n.SLS_N),
+       SID_RAW.SYNTH.SYN_ID(857, n.THR_BASE + o.K),
+       'SNOWTELCO_SYNTH',
+       '<% batch %>'
+FROM (SELECT * FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n CROSS JOIN (SELECT 1 AS K, 1 AS PARAM UNION ALL SELECT 2, 7) o;
+
+-- negotiated: force majeure -> credits
+INSERT INTO SID_CORE.COMMON.SERVICE_LEVEL_SPEC_CONSEQUENCE_IMPACTED_BY (SERVICE_LEVEL_SPEC_APPLICABILITY_ID, SERVICE_LEVEL_SPEC_CONSEQUENCE_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+SELECT SID_RAW.SYNTH.SYN_ID(618, n.SLS_N),
+       SID_RAW.SYNTH.SYN_ID(858, n.THR_BASE + o.K),
+       'SNOWTELCO_SYNTH',
+       '<% batch %>'
+FROM (SELECT * FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n CROSS JOIN (SELECT 1 AS K, 1 AS PARAM UNION ALL SELECT 2, 7) o;
+
+-- negotiated: parameter + objective + exclusion + credit
+INSERT INTO SID_CORE.COMMON.SERVICE_LEVEL_SPEC_EXPRESSION (SERVICE_LEVEL_SPEC_EXPRESSION_ID, SERVICE_LEVEL_OBJECTIVE, SERVICE_LEVEL_SPEC_APPLICABILITY, SERVICE_LEVEL_SPEC_CONSEQUENCE, SERVICE_LEVEL_SPEC_PARAMETER, VALID_FOR_START_DATE_TIME, VALID_FOR_END_DATE_TIME, SERVICE_LEVEL_OBJECTIVE1_ID, SERVICE_LEVEL_SPEC_APPLICABILITY1_ID, SERVICE_LEVEL_SPEC_CONSEQUENCE1_ID, SERVICE_LEVEL_SPEC_PARAMETER1_ID, SERVICE_LEVEL_SPECIFICATION_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+SELECT SID_RAW.SYNTH.SYN_ID(619, n.THR_BASE + o.K),
+       TRUE,
+       TRUE,
+       TRUE,
+       TRUE,
+       n.START_DATE::TIMESTAMP_NTZ,
+       n.ENDED_ON::TIMESTAMP_NTZ,
+       SID_RAW.SYNTH.SYN_ID(857, n.THR_BASE + o.K),
+       SID_RAW.SYNTH.SYN_ID(618, n.SLS_N),
+       SID_RAW.SYNTH.SYN_ID(858, n.THR_BASE + o.K),
+       SID_RAW.SYNTH.SYN_ID(856, n.THR_BASE + o.PARAM),
+       SID_RAW.SYNTH.SYN_ID(855, n.SLS_N),
+       'SNOWTELCO_SYNTH',
+       '<% batch %>'
+FROM (SELECT * FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n CROSS JOIN (SELECT 1 AS K, 1 AS PARAM UNION ALL SELECT 2, 7) o;
+
 -- SLA indicator group specifications
 INSERT INTO SID_CORE.COMMON.PERFORMANCE_INDICATOR_GROUP_SPECIFICATION (PERFORMANCE_INDICATOR_GROUP_SPECIFICATION_ID, NAME, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
 SELECT SID_RAW.SYNTH.SYN_ID(630, v.N),
@@ -1224,7 +1540,7 @@ FROM (VALUES
     (6, 'SLA-MTTR', 'Tempo médio de reposição (MTTR)', 'KPI', 'Reposição', 'h', 'Serviço', 2, 'Minutos de indisponibilidade imputáveis / 60 / incidentes imputáveis'),
     (7, 'SLA-REP-MAX', 'Tempo máximo de reposição', 'KQI', 'Reposição', 'h', 'Cliente', 2, 'Maior duração de um incidente imputável no mês'),
     (8, 'SLA-DISP-MOVEL', 'Disponibilidade móvel no site principal', 'KPI', 'Disponibilidade', '%', 'Serviço', 1, '100 x (1 - minutos sem serviço do site que serve a maioria das linhas móveis / minutos do período); informativo'),
-    (9, 'SLA-CREDITO', 'Crédito calculado', 'KPI', 'Compensação', '% da mensalidade', 'Cliente', 3, '5% da mensalidade do serviço por cada 0.1 p.p. (ou fração) abaixo do objetivo de disponibilidade, mais 10% se a reposição exceder o prazo, até 30%, na fatura do período seguinte')) AS v(K, CODE, NAME, CAT, TYPE, UNIT, PERSP, GRP, ALG);
+    (9, 'SLA-CREDITO', 'Crédito calculado', 'KPI', 'Compensação', '% da mensalidade', 'Cliente', 3, '5% da mensalidade do serviço por cada 0.1 p.p. (ou fração) abaixo do objetivo de disponibilidade, mais 10% se a reposição exceder o prazo, até 30%, na fatura do período seguinte (SLA Ouro e Prata; nos SLA negociados, as condições do próprio acordo)')) AS v(K, CODE, NAME, CAT, TYPE, UNIT, PERSP, GRP, ALG);
 
 -- SLA performance specification -> indicators
 INSERT INTO SID_CORE.RESOURCE.PERFORMANCE_SPECIFICATION_MEASURED_USING (PERFORMANCE_INDICATOR_SPECIFICATION_ID, PERFORMANCE_SPECIFICATION_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
@@ -1241,28 +1557,37 @@ FROM (VALUES
     (6, 'SLA-MTTR', 'Tempo médio de reposição (MTTR)', 'KPI', 'Reposição', 'h', 'Serviço', 2, 'Minutos de indisponibilidade imputáveis / 60 / incidentes imputáveis'),
     (7, 'SLA-REP-MAX', 'Tempo máximo de reposição', 'KQI', 'Reposição', 'h', 'Cliente', 2, 'Maior duração de um incidente imputável no mês'),
     (8, 'SLA-DISP-MOVEL', 'Disponibilidade móvel no site principal', 'KPI', 'Disponibilidade', '%', 'Serviço', 1, '100 x (1 - minutos sem serviço do site que serve a maioria das linhas móveis / minutos do período); informativo'),
-    (9, 'SLA-CREDITO', 'Crédito calculado', 'KPI', 'Compensação', '% da mensalidade', 'Cliente', 3, '5% da mensalidade do serviço por cada 0.1 p.p. (ou fração) abaixo do objetivo de disponibilidade, mais 10% se a reposição exceder o prazo, até 30%, na fatura do período seguinte')) AS v(K, CODE, NAME, CAT, TYPE, UNIT, PERSP, GRP, ALG);
+    (9, 'SLA-CREDITO', 'Crédito calculado', 'KPI', 'Compensação', '% da mensalidade', 'Cliente', 3, '5% da mensalidade do serviço por cada 0.1 p.p. (ou fração) abaixo do objetivo de disponibilidade, mais 10% se a reposição exceder o prazo, até 30%, na fatura do período seguinte (SLA Ouro e Prata; nos SLA negociados, as condições do próprio acordo)')) AS v(K, CODE, NAME, CAT, TYPE, UNIT, PERSP, GRP, ALG);
 
 -- SLA contractual thresholds
-INSERT INTO SID_CORE.COMMON.PERFORMANCE_THRESHOLD (PERFORMANCE_THRESHOLD_ID, ID, NAME, DESCRIPTION, THRESHOLD_TYPE, VALID_FOR_START_DATE_TIME, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+INSERT INTO SID_CORE.COMMON.PERFORMANCE_THRESHOLD (PERFORMANCE_THRESHOLD_ID, ID, NAME, DESCRIPTION, THRESHOLD_TYPE, VALID_FOR_START_DATE_TIME, MONITORED_CLASS_CRITERIA_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
 SELECT SID_RAW.SYNTH.SYN_ID(631, t.TIER_N * 10 + o.K),
        'OBJ-SLA-' || t.TIER || IFF(o.K = 1, '-DISP', '-REP'),
        'SLA ' || t.TIER_NAME || IFF(o.K = 1, ' - disponibilidade mensal mínima de ' || TO_VARCHAR(t.TARGET_PCT) || '%', ' - reposição em ' || t.RESTORE_TARGET_H || ' h'),
        'Objetivo contratual avaliado no fecho de cada mês civil',
        'Objetivo contratual',
        t.SINCE::TIMESTAMP_NTZ,
+       SID_RAW.SYNTH.SYN_ID(289, 3000000000000 + t.TIER_N),
        'SNOWTELCO_SYNTH',
        '<% batch %>'
 FROM SID_RAW.SYNTH.L_PERFORMANCE_TIER t CROSS JOIN (SELECT 1 AS K, 1 AS PARAM UNION ALL SELECT 2, 7) o;
 
--- SLA threshold rules
-INSERT INTO SID_CORE.COMMON.PERFORMANCE_THRESHOLD_RULE (PERFORMANCE_THRESHOLD_RULE_ID, THRESHOLD_RULE_CONDITION, THRESHOLD_RULE_SEVERITY, PERFORMANCE_THRESHOLD_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
-SELECT SID_RAW.SYNTH.SYN_ID(632, t.TIER_N * 10 + o.K),
-       IFF(o.K = 1, 'Disponibilidade mensal < ' || TO_VARCHAR(t.TARGET_PCT) || '%', 'Tempo máximo de reposição > ' || t.RESTORE_TARGET_H || ' h'),
-       'major',
-       SID_RAW.SYNTH.SYN_ID(631, t.TIER_N * 10 + o.K),
-       'SNOWTELCO_SYNTH',
-       '<% batch %>'
+-- SLA threshold rules (explicit comparisons): PERFORMANCE_THRESHOLD_RULE_DEFINITION -> PERFORMANCE_THRESHOLD_RULE
+INSERT ALL
+  INTO SID_CORE.COMMON.PERFORMANCE_THRESHOLD_RULE (PERFORMANCE_THRESHOLD_RULE_ID, THRESHOLD_RULE_CONDITION, THRESHOLD_RULE_SEVERITY, PERFORMANCE_THRESHOLD_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V0, V1, V2, 'SNOWTELCO_SYNTH', '<% batch %>')
+  INTO SID_CORE.COMMON.PERFORMANCE_THRESHOLD_RULE_DEFINITION (PERFORMANCE_THRESHOLD_RULE_DEFINITION_ID, CONFORMANCE_COMPARATOR_LOWER, CONFORMANCE_TARGET_LOWER, CONFORMANCE_COMPARATOR_UPPER, CONFORMANCE_TARGET_UPPER, CONFORMANCE_PERIOD, GRACE_PERIODS, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V3, V4, V5, V6, V7, V8, 'SNOWTELCO_SYNTH', '<% batch %>')
+SELECT SID_RAW.SYNTH.SYN_ID(632, t.TIER_N * 10 + o.K) AS SID_ID,
+       IFF(o.K = 1, 'Disponibilidade mensal < ' || TO_VARCHAR(t.TARGET_PCT) || '%', 'Tempo máximo de reposição > ' || t.RESTORE_TARGET_H || ' h') AS V0,
+       'major' AS V1,
+       SID_RAW.SYNTH.SYN_ID(631, t.TIER_N * 10 + o.K) AS V2,
+       IFF(o.K = 1, '>=', NULL) AS V3,
+       IFF(o.K = 1, TO_VARCHAR(t.TARGET_PCT), NULL) AS V4,
+       IFF(o.K = 2, '<=', NULL) AS V5,
+       IFF(o.K = 2, TO_VARCHAR(t.RESTORE_TARGET_H), NULL) AS V6,
+       'P1M' AS V7,
+       0 AS V8
 FROM SID_RAW.SYNTH.L_PERFORMANCE_TIER t CROSS JOIN (SELECT 1 AS K, 1 AS PARAM UNION ALL SELECT 2, 7) o;
 
 -- SLA indicator -> thresholds
@@ -1314,7 +1639,7 @@ FROM (VALUES
     (6, 'SLA-MTTR', 'Tempo médio de reposição (MTTR)', 'KPI', 'Reposição', 'h', 'Serviço', 2, 'Minutos de indisponibilidade imputáveis / 60 / incidentes imputáveis'),
     (7, 'SLA-REP-MAX', 'Tempo máximo de reposição', 'KQI', 'Reposição', 'h', 'Cliente', 2, 'Maior duração de um incidente imputável no mês'),
     (8, 'SLA-DISP-MOVEL', 'Disponibilidade móvel no site principal', 'KPI', 'Disponibilidade', '%', 'Serviço', 1, '100 x (1 - minutos sem serviço do site que serve a maioria das linhas móveis / minutos do período); informativo'),
-    (9, 'SLA-CREDITO', 'Crédito calculado', 'KPI', 'Compensação', '% da mensalidade', 'Cliente', 3, '5% da mensalidade do serviço por cada 0.1 p.p. (ou fração) abaixo do objetivo de disponibilidade, mais 10% se a reposição exceder o prazo, até 30%, na fatura do período seguinte')) AS v(K, CODE, NAME, CAT, TYPE, UNIT, PERSP, GRP, ALG) CROSS JOIN SID_RAW.SYNTH.L_PERFORMANCE_FM f
+    (9, 'SLA-CREDITO', 'Crédito calculado', 'KPI', 'Compensação', '% da mensalidade', 'Cliente', 3, '5% da mensalidade do serviço por cada 0.1 p.p. (ou fração) abaixo do objetivo de disponibilidade, mais 10% se a reposição exceder o prazo, até 30%, na fatura do período seguinte (SLA Ouro e Prata; nos SLA negociados, as condições do próprio acordo)')) AS v(K, CODE, NAME, CAT, TYPE, UNIT, PERSP, GRP, ALG) CROSS JOIN SID_RAW.SYNTH.L_PERFORMANCE_FM f
 WHERE v.K IN (1, 3, 5, 6, 7);
 
 -- SLA breach notice specification: CONSEQUENCE_PERFORMANCE_NOTIFICATION_SPEC -> PERFORMANCE_NOTIFICATION_SPECIFICATION
@@ -1343,6 +1668,79 @@ SELECT SID_RAW.SYNTH.SYN_ID(635, t.TIER_N * 10 + o.K),
        '<% batch %>'
 FROM SID_RAW.SYNTH.L_PERFORMANCE_TIER t CROSS JOIN (SELECT 1 AS K, 1 AS PARAM UNION ALL SELECT 2, 7) o;
 
+-- negotiated SLA contractual thresholds
+INSERT INTO SID_CORE.COMMON.PERFORMANCE_THRESHOLD (PERFORMANCE_THRESHOLD_ID, ID, NAME, DESCRIPTION, THRESHOLD_TYPE, VALID_FOR_START_DATE_TIME, VALID_FOR_END_DATE_TIME, MONITORED_CLASS_CRITERIA_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+SELECT SID_RAW.SYNTH.SYN_ID(631, n.THR_BASE + o.K),
+       'OBJ-SLA-N' || n.SLA_N || IFF(o.K = 1, '-DISP', '-REP'),
+       'SLA ' || n.TIER_NAME || ' negociado - ' || COALESCE(n.LEGAL_NAME, 'cliente ' || n.CUST_N) || IFF(o.K = 1, ' - disponibilidade mensal mínima de ' || TO_VARCHAR(n.TARGET_PCT) || '%', ' - reposição em ' || n.RESTORE_TARGET_H || ' h'),
+       'Objetivo contratual negociado, avaliado no fecho de cada mês civil',
+       'Objetivo contratual',
+       n.START_DATE::TIMESTAMP_NTZ,
+       n.ENDED_ON::TIMESTAMP_NTZ,
+       SID_RAW.SYNTH.SYN_ID(289, 3000000000000 + n.TIER_N),
+       'SNOWTELCO_SYNTH',
+       '<% batch %>'
+FROM (SELECT * FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n CROSS JOIN (SELECT 1 AS K, 1 AS PARAM UNION ALL SELECT 2, 7) o;
+
+-- negotiated SLA threshold rules: PERFORMANCE_THRESHOLD_RULE_DEFINITION -> PERFORMANCE_THRESHOLD_RULE
+INSERT ALL
+  INTO SID_CORE.COMMON.PERFORMANCE_THRESHOLD_RULE (PERFORMANCE_THRESHOLD_RULE_ID, THRESHOLD_RULE_CONDITION, THRESHOLD_RULE_SEVERITY, PERFORMANCE_THRESHOLD_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V0, V1, V2, 'SNOWTELCO_SYNTH', '<% batch %>')
+  INTO SID_CORE.COMMON.PERFORMANCE_THRESHOLD_RULE_DEFINITION (PERFORMANCE_THRESHOLD_RULE_DEFINITION_ID, CONFORMANCE_COMPARATOR_LOWER, CONFORMANCE_TARGET_LOWER, CONFORMANCE_COMPARATOR_UPPER, CONFORMANCE_TARGET_UPPER, CONFORMANCE_PERIOD, GRACE_PERIODS, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V3, V4, V5, V6, V7, V8, 'SNOWTELCO_SYNTH', '<% batch %>')
+SELECT SID_RAW.SYNTH.SYN_ID(632, n.THR_BASE + o.K) AS SID_ID,
+       IFF(o.K = 1, 'Disponibilidade mensal < ' || TO_VARCHAR(n.TARGET_PCT) || '%', 'Tempo máximo de reposição > ' || n.RESTORE_TARGET_H || ' h') AS V0,
+       'major' AS V1,
+       SID_RAW.SYNTH.SYN_ID(631, n.THR_BASE + o.K) AS V2,
+       IFF(o.K = 1, '>=', NULL) AS V3,
+       IFF(o.K = 1, TO_VARCHAR(n.TARGET_PCT), NULL) AS V4,
+       IFF(o.K = 2, '<=', NULL) AS V5,
+       IFF(o.K = 2, TO_VARCHAR(n.RESTORE_TARGET_H), NULL) AS V6,
+       'P1M' AS V7,
+       0 AS V8
+FROM (SELECT * FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n CROSS JOIN (SELECT 1 AS K, 1 AS PARAM UNION ALL SELECT 2, 7) o;
+
+-- SLA indicator -> negotiated thresholds
+INSERT INTO SID_CORE.COMMON.PERFORMANCE_INDICATOR_SPEC_MEASURED_BY (PERFORMANCE_THRESHOLD_ID, PERFORMANCE_INDICATOR_SPECIFICATION_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+SELECT SID_RAW.SYNTH.SYN_ID(631, n.THR_BASE + o.K),
+       SID_RAW.SYNTH.SYN_ID(629, o.PARAM),
+       'SNOWTELCO_SYNTH',
+       '<% batch %>'
+FROM (SELECT * FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n CROSS JOIN (SELECT 1 AS K, 1 AS PARAM UNION ALL SELECT 2, 7) o;
+
+-- negotiated thresholds not applicable during force majeure
+INSERT INTO SID_CORE.COMMON.PERFORMANCE_THRESHOLD_APPLICABILITY (PERFORMANCE_THRESHOLD_APPLICABILITY_ID, VALID_FOR_START_DATE_TIME, VALID_FOR_END_DATE_TIME, PERFORMANCE_THRESHOLD_ID, PERFORMANCE_APPLICABILITY_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+SELECT SID_RAW.SYNTH.SYN_ID(634, 1000000000000 + (n.SLA_N * 100 + f.FM_N) * 10 + o.K),
+       f.FM_FROM,
+       f.FM_TO,
+       SID_RAW.SYNTH.SYN_ID(631, n.THR_BASE + o.K),
+       SID_RAW.SYNTH.SYN_ID(633, f.FM_N),
+       'SNOWTELCO_SYNTH',
+       '<% batch %>'
+FROM (SELECT * FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n CROSS JOIN (SELECT 1 AS K, 1 AS PARAM UNION ALL SELECT 2, 7) o JOIN SID_RAW.SYNTH.L_PERFORMANCE_FM f ON f.FM_TO > n.START_DATE::TIMESTAMP_NTZ AND (n.ENDED_ON IS NULL OR f.FM_FROM <= n.ENDED_ON::TIMESTAMP_NTZ);
+
+-- negotiated SLA credit consequences
+INSERT INTO SID_CORE.COMMON.PERFORMANCE_CONSEQUENCE (PERFORMANCE_CONSEQUENCE_ID, ID, NAME, DESCRIPTION, PRESCRIBED_ACTION, VALID_FOR_START_DATE_TIME, VALID_FOR_END_DATE_TIME, CONSEQUENCE_PERFORMANCE_NOTIFICATION_SPEC_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+SELECT SID_RAW.SYNTH.SYN_ID(635, n.THR_BASE + o.K),
+       'CRED-SLA-N' || n.SLA_N || IFF(o.K = 1, '-DISP', '-REP'),
+       IFF(o.K = 1, 'Crédito por disponibilidade abaixo do objetivo', 'Crédito por reposição fora do prazo'),
+       'SLA ' || n.TIER_NAME || ' negociado - ' || COALESCE(n.LEGAL_NAME, 'cliente ' || n.CUST_N),
+       'Crédito de ' || n.CREDIT_RULE_TXT,
+       n.START_DATE::TIMESTAMP_NTZ,
+       n.ENDED_ON::TIMESTAMP_NTZ,
+       SID_RAW.SYNTH.SYN_ID(636, 1),
+       'SNOWTELCO_SYNTH',
+       '<% batch %>'
+FROM (SELECT * FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n CROSS JOIN (SELECT 1 AS K, 1 AS PARAM UNION ALL SELECT 2, 7) o;
+
+-- negotiated threshold rule -> its credit
+INSERT INTO SID_CORE.COMMON.PERFORMANCE_THRESHOLD_RULE_RESULTS_IN (PERFORMANCE_CONSEQUENCE_ID, PERFORMANCE_RULE_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+SELECT SID_RAW.SYNTH.SYN_ID(635, n.THR_BASE + o.K),
+       SID_RAW.SYNTH.SYN_ID(632, n.THR_BASE + o.K),
+       'SNOWTELCO_SYNTH',
+       '<% batch %>'
+FROM (SELECT * FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA WHERE IS_NEGOTIATED) n CROSS JOIN (SELECT 1 AS K, 1 AS PARAM UNION ALL SELECT 2, 7) o;
+
 -- customer service level agreements (Ouro, Prata): CUSTOMER_SERVICE_LEVEL_AGREEMENT -> SERVICE_LEVEL_AGREEMENT -> AGREEMENT -> LEGALY_BINDING_AGREEMENT -> ENTITY -> BUSINESS_INTERACTION -> ROOT_ENTITY
 INSERT ALL
   INTO SID_CORE.COMMON.ROOT_ENTITY (ROOT_ENTITY_ID, ID, NAME, DESCRIPTION, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
@@ -1366,7 +1764,7 @@ SELECT SID_RAW.SYNTH.SYN_ID(607, s.SLA_N) AS SID_ID,
        'SLA-' || YEAR(s.START_DATE) || '-' || LPAD(s.SLA_N::VARCHAR, 8, '0') AS V3,
        IFF(s.ENDED_ON IS NULL, 'Em vigor', 'Cessado') AS V4,
        'Acordo de nível de serviço' AS V5,
-       'SLA ' || s.TIER_NAME || ': disponibilidade mensal mínima de ' || TO_VARCHAR(s.TARGET_PCT) || '% e reposição em ' || s.RESTORE_TARGET_H || ' h do acesso de fibra (' || s.OFFER_NAME || ')' AS V6,
+       'SLA ' || s.TIER_NAME || ': disponibilidade mensal mínima de ' || TO_VARCHAR(s.TARGET_PCT) || '% e reposição em ' || s.RESTORE_TARGET_H || ' h do acesso de fibra (' || s.OFFER_NAME || ')'|| IFF(s.IS_NEGOTIATED, ', em condições negociadas', '') AS V6,
        s.START_DATE::TIMESTAMP_NTZ AS V7,
        s.ENDED_ON::TIMESTAMP_NTZ AS V8,
        'SLA-' || s.SLA_N AS V9,
@@ -1415,9 +1813,9 @@ SELECT SID_RAW.SYNTH.SYN_ID(607, s.SLA_N),
        '<% batch %>'
 FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA s;
 
--- SLA item -> service level specification
+-- SLA item -> service level specification (the tier's template or its negotiated one)
 INSERT INTO SID_CORE.COMMON.SERV_LEVEL_AGREEMENT_ITEM_QUALITY_MEASURED_USING (SERVICE_LEVEL_SPECIFICATION_ID, SERVICE_LEVEL_AGREEMENT_ITEM_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
-SELECT SID_RAW.SYNTH.SYN_ID(855, s.TIER_N),
+SELECT SID_RAW.SYNTH.SYN_ID(855, s.SLS_N),
        SID_RAW.SYNTH.SYN_ID(608, s.SLA_N),
        'SNOWTELCO_SYNTH',
        '<% batch %>'
@@ -1433,7 +1831,7 @@ INSERT ALL
     VALUES (SID_ID, V0, V1, V2, V3, V4, V5, 'SNOWTELCO_SYNTH', '<% batch %>')
 SELECT SID_RAW.SYNTH.SYN_ID(617, s.SLA_N * 10 + v.K) AS SID_ID,
        v.K::VARCHAR AS V0,
-       CASE v.K WHEN 1 THEN 'A SnowTelco garante uma disponibilidade mensal do acesso de fibra igual ou superior a ' || TO_VARCHAR(s.TARGET_PCT) || '%, medida por mês civil.' WHEN 2 THEN 'Reposição do serviço até ' || s.RESTORE_TARGET_H || ' horas após a abertura do incidente, 24 horas por dia e 7 dias por semana.' WHEN 3 THEN 'Crédito de 5% da mensalidade do serviço por cada 0.1 p.p. (ou fração) abaixo do objetivo de disponibilidade, mais 10% se a reposição exceder o prazo, até 30%, na fatura do período seguinte.' ELSE 'Os períodos de força maior, como uma falha geral da rede elétrica nacional, não contam para a disponibilidade e são reportados ao cliente.' END AS V1,
+       CASE v.K WHEN 1 THEN 'A SnowTelco garante uma disponibilidade mensal do acesso de fibra igual ou superior a ' || TO_VARCHAR(s.TARGET_PCT) || '%, medida por mês civil.' WHEN 2 THEN 'Reposição do serviço até ' || s.RESTORE_TARGET_H || ' horas após a abertura do incidente, 24 horas por dia e 7 dias por semana.' WHEN 3 THEN 'Crédito de ' || s.CREDIT_RULE_TXT || '.' ELSE 'Os períodos de força maior, como uma falha geral da rede elétrica nacional, não contam para a disponibilidade e são reportados ao cliente.' END AS V1,
        s.START_DATE::TIMESTAMP_NTZ AS V2,
        s.ENDED_ON::TIMESTAMP_NTZ AS V3,
        SID_RAW.SYNTH.SYN_ID(607, s.SLA_N) AS V4,
@@ -1459,14 +1857,17 @@ FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA s CROSS JOIN (VALUES
     (3, 'Compensações por incumprimento'),
     (4, 'Exclusões e força maior')) AS v(K, NAME);
 
--- monthly SLA performance (the last month is provisional)
-INSERT INTO SID_CORE.COMMON.PERFORMANCE (PERFORMANCE_ID, INTERVAL_TIME, PARTY_ROLE_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
-SELECT SID_RAW.SYNTH.SYN_ID(609, p.PERF_N),
-       p.MONTH_START::TIMESTAMP_NTZ,
-       SID_RAW.SYNTH.SYN_ID(105, p.CUST_N),
-       'SNOWTELCO_SYNTH',
-       '<% batch %>'
-FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA_MONTH p;
+-- monthly SLA performance of the fibre service (the last month is provisional): SERVICE_PERFORMANCE -> PERFORMANCE
+INSERT ALL
+  INTO SID_CORE.COMMON.PERFORMANCE (PERFORMANCE_ID, INTERVAL_TIME, PARTY_ROLE_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V0, V1, 'SNOWTELCO_SYNTH', '<% batch %>')
+  INTO SID_CORE.SERVICE.SERVICE_PERFORMANCE (SERVICE_PERFORMANCE_ID, SERVICE_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
+    VALUES (SID_ID, V2, 'SNOWTELCO_SYNTH', '<% batch %>')
+SELECT SID_RAW.SYNTH.SYN_ID(609, p.PERF_N) AS SID_ID,
+       p.MONTH_START::TIMESTAMP_NTZ AS V0,
+       SID_RAW.SYNTH.SYN_ID(105, p.CUST_N) AS V1,
+       SID_RAW.SYNTH.SYN_ID(208, sl.LINE_SEQ) AS V2
+FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA_MONTH p JOIN SID_RAW.SYNTH.L_PERFORMANCE_SLA sl ON sl.SLA_N = p.SLA_N;
 
 -- performance -> specification
 INSERT INTO SID_CORE.COMMON.PERFORMANCE_SPECIFICATION_DEFINES (PERFORMANCE_ID, PERFORMANCE_SPECIFICATION_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
@@ -1514,17 +1915,17 @@ FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA_MONTH p,
 LATERAL FLATTEN(INPUT => ARRAY_CONSTRUCT_COMPACT(OBJECT_CONSTRUCT('k', 1, 'v', (ROUND(p.AVAILABILITY_PCT, 3))::VARCHAR), OBJECT_CONSTRUCT('k', 2, 'v', (ROUND(p.RAW_AVAILABILITY_PCT, 3))::VARCHAR), OBJECT_CONSTRUCT('k', 3, 'v', (ROUND(p.DOWN_MIN))::VARCHAR), OBJECT_CONSTRUCT('k', 4, 'v', (p.FM_DOWN_MIN)::VARCHAR), OBJECT_CONSTRUCT('k', 5, 'v', (p.INCIDENTS)::VARCHAR), OBJECT_CONSTRUCT('k', 6, 'v', (IFF(p.INCIDENTS > 0, ROUND(p.MTTR_H, 2), NULL))::VARCHAR), OBJECT_CONSTRUCT('k', 7, 'v', (ROUND(p.MAX_RESTORE_H, 2))::VARCHAR), OBJECT_CONSTRUCT('k', 8, 'v', (ROUND(p.MOBILE_AVAILABILITY_PCT::FLOAT, 3))::VARCHAR), OBJECT_CONSTRUCT('k', 9, 'v', (ROUND(100 * p.CREDIT_PCT))::VARCHAR))) x
 WHERE x.VALUE:v IS NOT NULL;
 
--- availability and restore indicators -> contractual thresholds
+-- availability and restore indicators -> contractual thresholds (the tier's or the negotiated ones)
 INSERT INTO SID_CORE.COMMON.PERFORMANCE_INDICATOR_MEASURED_USING (PERFORMANCE_INDICATOR_ID, PERFORMANCE_THRESHOLD_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
 SELECT SID_RAW.SYNTH.SYN_ID(610, p.PERF_N * 10 + o.IND),
-       SID_RAW.SYNTH.SYN_ID(631, p.TIER_N * 10 + o.K),
+       SID_RAW.SYNTH.SYN_ID(631, p.THR_BASE + o.K),
        'SNOWTELCO_SYNTH',
        '<% batch %>'
 FROM SID_RAW.SYNTH.L_PERFORMANCE_SLA_MONTH p CROSS JOIN (SELECT 1 AS K, 1 AS IND UNION ALL SELECT 2, 7) o;
 
 -- breached indicators -> credits (força maior already excluded)
 INSERT INTO SID_CORE.COMMON.PERFORMANCE_INDICATOR_RESULTS_IN (PERFORMANCE_CONSEQUENCE_ID, PERFORMANCE_INDICATOR_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
-SELECT SID_RAW.SYNTH.SYN_ID(635, p.TIER_N * 10 + o.K),
+SELECT SID_RAW.SYNTH.SYN_ID(635, p.THR_BASE + o.K),
        SID_RAW.SYNTH.SYN_ID(610, p.PERF_N * 10 + o.IND),
        'SNOWTELCO_SYNTH',
        '<% batch %>'
@@ -1542,7 +1943,7 @@ INSERT ALL
   INTO SID_CORE.COMMON.CONSEQUENCE_PERFORMANCE_NOTIFICATION (CONSEQUENCE_PERFORMANCE_NOTIFICATION_ID, PERFORMANCE_CONSEQUENCE_ID, _SOURCE_SYSTEM, _LOAD_BATCH_ID)
     VALUES (SID_ID, V0, 'SNOWTELCO_SYNTH', '<% batch %>')
 SELECT SID_RAW.SYNTH.SYN_ID(611, p.PERF_N) AS SID_ID,
-       SID_RAW.SYNTH.SYN_ID(635, p.TIER_N * 10 + IFF(p.AVAILABILITY_BREACH, 1, 2)) AS V0,
+       SID_RAW.SYNTH.SYN_ID(635, p.THR_BASE + IFF(p.AVAILABILITY_BREACH, 1, 2)) AS V0,
        SID_RAW.SYNTH.SYN_ID(610, p.PERF_N * 10 + IFF(p.AVAILABILITY_BREACH, 1, 7)) AS V1,
        'AV-SLA-' || TO_VARCHAR(p.MONTH_START, 'YYYYMM') || '-' || p.SLA_N AS V2,
        DATEADD(hour, 10, p.NOTICE_DATE::TIMESTAMP_NTZ) AS V3,
