@@ -77,6 +77,8 @@ def test_val_fraction_out_of_range_is_rejected(tmp_path, fraction):
     ('{"messages": [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}]}\n{broken\n', "line 2"),
     ('{"messages": [{"role": "assistant", "content": "alone"}]}\n', "line 1"),
     ('{"messages": [{"role": "user", "content": "q"}]}\n', "line 1"),
+    ('{"messages": [{"role": "user", "content": "q"}, "not a dict"]}\n', "line 1"),
+    ('{"messages": [{"role": "user", "content": "q"}, null]}\n', "line 1"),
     ('["not", "an", "object"]\n', "line 1"),
 ])
 def test_bad_input_is_rejected_with_a_clear_message(tmp_path, content, message):
