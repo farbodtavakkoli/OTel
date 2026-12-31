@@ -9,8 +9,6 @@ OTel research includes a [NeurIPS 2026 Spotlight paper](https://arxiv.org/pdf/26
   <a href="https://huggingface.co/farbodtavakkoli/models">OTel Models</a> |
   <a href="https://hub.docker.com/u/farbodatdocker">OTel Containers</a> |
   <a href="https://huggingface.co/farbodtavakkoli/datasets">OTel Datasets</a> |
-  <a href="https://arxiv.org/pdf/2610.07766">Paper (NeurIPS 2026 Spotlight)</a> |
-  <a href="https://arxiv.org/abs/2608.15436">Paper (ACM AI Leadership Summit 2026 Breakthrough Impact)</a>
 </p>
 
 Open Telco (OTel) AI is an open ecosystem of telecom datasets, benchmarks, models, and reproducible training and inference recipes. OTel’s mission is to give telecom operators the freedom to choose their models, software, hardware, and infrastructure. With contributions from across the industry, OTel has built a shared, open-source AI foundation that enables operators to build, adapt, and deploy AI on their own terms.
