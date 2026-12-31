@@ -1,4 +1,4 @@
-# OTel: Selected Interviews, Articles, and Technical Assets
+# OTel: Selected Interviews, Articles, Technical Sessions, and Open-Source Assets
 
 OTel 1.0 was released in March 2026 at MWC Barcelona 2026, followed by OTel 2.0 in July 2026 at AMD Advancing AI 2026. OTel 2.5 was released in portions in November 2026 at Microsoft Ignite and in December 2026 at AWS re:Invent. OTel includes more than 45 models, with tens of millions of downloads worldwide.
 
@@ -35,7 +35,7 @@ Below is a selection of interviews, industry articles, and independent reporting
 - **MWC:** [Watch](https://www.youtube.com/watch?v=QOYdtVT5Qxw)
 - **Beyond Summit:** [Watch](https://www.youtube.com/watch?v=K0wfTV1A6kw)
 
-## Selected Technical Assets
+## Selected Open-Source Assets
 
 - **GitHub:** [OTel repository](https://github.com/farbodtavakkoli/OTel) (1,900+ stars and 900+ forks)
 - **Hugging Face:** [OTel models](https://huggingface.co/farbodtavakkoli) (60M+ downloads)
