@@ -39,5 +39,5 @@ Below is a selection of interviews, industry articles, and independent reporting
 
 - **GitHub:** [OTel repository](https://github.com/farbodtavakkoli/OTel) (1,900+ stars and 900+ forks)
 - **Hugging Face:** [OTel models](https://huggingface.co/farbodtavakkoli) (60M+ downloads)
-- **Docker:** [OTel containers](https://hub.docker.com/u/farbodatdocker) (6k+ downloads)
+- **Docker:** [OTel containers](https://hub.docker.com/u/farbodatdocker) (10k+ downloads)
 - **PyPI:** Coming soon
