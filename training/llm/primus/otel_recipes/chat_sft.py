@@ -57,7 +57,12 @@ def render_chat_row(messages, tokenizer):
     again. For Qwen3 the answer therefore starts with the empty ``<think>``
     block its template gives an assistant turn.
     """
-    if len(messages) < 2 or messages[-1].get("role") != "assistant":
+    if (
+        not isinstance(messages, list)
+        or len(messages) < 2
+        or not isinstance(messages[-1], dict)
+        or messages[-1].get("role") != "assistant"
+    ):
         raise ValueError("a row needs at least one turn before a final assistant turn")
     prompt = tokenizer.apply_chat_template(messages[:-1], tokenize=False, add_generation_prompt=True)
     rendered = tokenizer.apply_chat_template(messages, tokenize=False).rstrip()

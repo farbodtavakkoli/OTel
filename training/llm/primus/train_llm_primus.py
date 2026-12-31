@@ -113,7 +113,12 @@ def read_row_offsets(data_path):
                 messages = json.loads(line).get("messages")
             except (json.JSONDecodeError, AttributeError) as error:
                 raise SystemExit(f"{data_path} line {number}: not a JSON object ({error})")
-            if not isinstance(messages, list) or len(messages) < 2 or messages[-1].get("role") != "assistant":
+            if (
+                not isinstance(messages, list)
+                or len(messages) < 2
+                or not isinstance(messages[-1], dict)
+                or messages[-1].get("role") != "assistant"
+            ):
                 raise SystemExit(
                     f"{data_path} line {number}: expected \"messages\" with at least one turn "
                     "before a final assistant turn"

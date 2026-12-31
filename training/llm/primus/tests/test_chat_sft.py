@@ -43,7 +43,14 @@ def test_prompt_plus_answer_plus_eos_is_the_template_rendering():
     assert prompt + answer + tokenizer.eos_token == tokenizer.apply_chat_template(messages).rstrip()
 
 
-@pytest.mark.parametrize("messages", [[], row("only a question"), [{"role": "assistant", "content": "alone"}]])
+@pytest.mark.parametrize("messages", [
+    [],
+    "not a list",
+    row("only a question"),
+    [{"role": "assistant", "content": "alone"}],
+    [{"role": "user", "content": "q"}, "not a dict"],
+    [{"role": "user", "content": "q"}, None],
+])
 def test_rows_without_a_prompt_and_final_assistant_turn_are_rejected(messages):
     with pytest.raises(ValueError, match="final assistant turn"):
         chat_sft.render_chat_row(messages, StubTokenizer())
