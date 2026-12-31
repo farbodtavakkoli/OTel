@@ -80,18 +80,40 @@ For multi-GPU training submit `gpus: 8, nodes: 1` in `train_args`.
 
 ### Helm chart
 
-```yaml
-image:
-  repository: farbodatdocker/scalarlm
-  tag: mi355-v1.8          # AMD MI355X / gfx950; use the H100 tag for NVIDIA
-  pullPolicy: Always
+The chart ships a hardware file for this image. Pass it after the model file:
+
+```bash
+helm install qwen3 repo/deployment/helm/scalarlm -n scalarlm --create-namespace \
+  -f repo/deployment/helm/scalarlm/values/qwen3-32b.yaml \
+  -f repo/deployment/helm/scalarlm/values/hardware/amd-mi355x.yaml \
+  --set megatron.gpus=8 \
+  --set cloudflared.tunnelToken=$CF_TOKEN
 ```
 
-The chart's stock `values.yaml` points at `gdiamos/scalarlm-nvidia-12.0`, an NVIDIA image
-that will not run on this hardware — override the image block. The AMD device flags above
-have no `docker run` equivalent in a pod spec: request GPUs through the AMD device plugin
-(`amd.com/gpu`), mount `/dev/kfd` and `/dev/dri`, and size `/dev/shm` — a pod's default
-64 MB deadlocks RCCL exactly as the Docker default does.
+[`values/hardware/amd-mi355x.yaml`](../repo/deployment/helm/scalarlm/values/hardware/amd-mi355x.yaml)
+is the pod-spec form of the flags above:
+
+| `docker run` | Chart |
+|---|---|
+| `--device=/dev/kfd --device=/dev/dri` | `amd.com/gpu` requests; the AMD GPU device plugin passes the devices in |
+| `--shm-size=64g` | 64Gi memory-backed `/dev/shm` on the vLLM and training pods |
+| `--security-opt seccomp=unconfined` | `seccompProfile: Unconfined` on those pods |
+| `--cap-add SYS_PTRACE --cap-add IPC_LOCK` | added to both containers |
+| `--group-add video` | not set: the containers run as root, which opens the device nodes without the group |
+| `--ulimit memlock=-1` | no pod equivalent; `IPC_LOCK` lets the process lock memory past the runtime's limit |
+| `SCALARLM_MAX_GPUS_PER_NODE=8` | `megatron.gpus=8` sets `max_gpus_per_node` |
+
+The model files carry NVIDIA-cluster settings (`rdma/hca`, the `longhorn` storage class,
+`vllm.extraArgs`); see the chart README before reusing one.
+
+Status: deployed with this file on a two-node cluster with 8 MI325X (gfx942) per node, using
+`Qwen/Qwen3-0.6B`. The training pod saw all 8 GPUs and ran a HIP matrix multiply, Slurm
+listed it with `gpu:8`, `/dev/shm` was 64G on the vLLM and training pods, and
+`max_gpus_per_node: 8` reached the cray config. `helm test` passed shortly after install;
+`/v1/health` later reported `"all":"mixed"` because the vLLM pod registers as a Slurm node
+that the controller cannot reach (`DOWN+NOT_RESPONDING`). That registration is done by the
+image and has not been compared against the unmodified chart. Not yet done: a deployment on
+MI355X hardware.
 
 ## Customizing the training recipe (`ml/`)
 

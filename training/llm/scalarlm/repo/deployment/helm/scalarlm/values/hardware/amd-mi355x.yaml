@@ -1,0 +1,36 @@
+# AMD Instinct MI355X (gfx950, ROCm). Apply after the model file, so the image
+# below replaces the model file's NVIDIA image tag:
+#
+#   helm install qwen3 . -f values/qwen3-32b.yaml -f values/hardware/amd-mi355x.yaml
+#
+# The cluster needs the AMD GPU device plugin (or AMD GPU Operator), which
+# advertises amd.com/gpu and passes /dev/kfd and /dev/dri into the pod.
+#
+# This mirrors the docker run flags of docs/DOCKER_IMAGE_MI355.md. Two of them
+# have no pod field and are not set here:
+#   --group-add video    the containers run as root, which can open the device
+#                        nodes without the group
+#   --ulimit memlock=-1  Kubernetes has no ulimit setting; IPC_LOCK below lets
+#                        the process lock memory beyond the runtime's limit
+image:
+  repository: farbodatdocker/scalarlm
+  tag: mi355-v1.8
+
+gpu:
+  resourceName: amd.com/gpu
+  # HIP needs syscalls that the RuntimeDefault profile blocks.
+  seccompProfile: Unconfined
+  capabilities:
+    - SYS_PTRACE
+    - IPC_LOCK
+
+# RCCL's shared-memory transport deadlocks on the 64Mi default /dev/shm.
+vllm:
+  dshm:
+    kind: emptyDir
+    sizeLimit: 64Gi
+
+megatron:
+  dshm:
+    kind: emptyDir
+    sizeLimit: 64Gi

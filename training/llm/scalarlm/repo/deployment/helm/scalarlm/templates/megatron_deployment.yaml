@@ -22,6 +22,9 @@ spec:
       {{- end }}
       hostPID: {{ .Values.megatron.hostPID }}
       hostIPC: {{ .Values.megatron.hostIPC }}
+      {{- with (include "scalarlm.gpuPodSecurityContext" .) }}
+      {{- . | nindent 6 }}
+      {{- end }}
       {{- include "scalarlm.dnsConfig" . | nindent 6 }}
       containers:
         - name: {{ .Chart.Name }}
@@ -73,19 +76,19 @@ spec:
             {{- end }}
           resources:
             limits:
-              {{- range $k, $v := .Values.megatron.resources.limits }}
-              {{ $k }}: {{ $v }}
-              {{- end }}
+              {{- include "scalarlm.limits" (dict "root" . "component" .Values.megatron) | nindent 14 }}
               {{- range $k, $v := .Values.megatron.extraResources }}
+              {{- if not (kindIs "invalid" $v) }}
               {{ $k }}: {{ $v }}
               {{- end }}
+              {{- end }}
+            {{- with (include "scalarlm.resourcesWithoutLimits" .Values.megatron) }}
+            {{- . | nindent 12 }}
+            {{- end }}
           securityContext:
             capabilities:
               add:
-                {{- range .Values.megatron.capabilities }}
-                - {{ . }}
-                {{- end }}
-                {{- range .Values.megatron.extraCapabilities }}
+                {{- range (concat .Values.megatron.capabilities .Values.megatron.extraCapabilities .Values.gpu.capabilities | uniq) }}
                 - {{ . }}
                 {{- end }}
       volumes:
@@ -111,16 +114,8 @@ spec:
         - name: scalarlm-cache
           emptyDir: {}
         {{- end }}
-        {{- if eq .Values.megatron.dshm.kind "emptyDir" }}
-        - name: dshm
-          emptyDir:
-            medium: Memory
-            sizeLimit: {{ .Values.megatron.dshm.sizeLimit }}
-        {{- else if eq .Values.megatron.dshm.kind "hostPath" }}
-        - name: dshm
-          hostPath:
-            path: {{ .Values.megatron.dshm.hostPath }}
-            type: Directory
+        {{- with (include "scalarlm.dshmVolume" .Values.megatron.dshm) }}
+        {{- . | nindent 8 }}
         {{- end }}
         {{- range .Values.megatron.extraVolumes }}
         - name: {{ .name }}

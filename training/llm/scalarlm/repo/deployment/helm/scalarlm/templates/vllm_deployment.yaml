@@ -19,6 +19,9 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- with (include "scalarlm.gpuPodSecurityContext" .) }}
+      {{- . | nindent 6 }}
+      {{- end }}
       containers:
         - name: {{ .Chart.Name }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
@@ -66,8 +69,24 @@ spec:
             - name: scalarlm-cache
               mountPath: /root/.cache/huggingface
             {{- end }}
+            {{- if ne .Values.vllm.dshm.kind "disabled" }}
+            - name: dshm
+              mountPath: /dev/shm
+            {{- end }}
           resources:
-            {{- toYaml .Values.vllm.resources | nindent 12 }}
+            limits:
+              {{- include "scalarlm.limits" (dict "root" . "component" .Values.vllm) | nindent 14 }}
+            {{- with (include "scalarlm.resourcesWithoutLimits" .Values.vllm) }}
+            {{- . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.gpu.capabilities }}
+          securityContext:
+            capabilities:
+              add:
+                {{- range . }}
+                - {{ . }}
+                {{- end }}
+          {{- end }}
       volumes:
         - name: scalarlm-jobs
           persistentVolumeClaim:
@@ -90,6 +109,9 @@ spec:
         {{- else if eq .Values.storage.cache.kind "emptyDir" }}
         - name: scalarlm-cache
           emptyDir: {}
+        {{- end }}
+        {{- with (include "scalarlm.dshmVolume" .Values.vllm.dshm) }}
+        {{- . | nindent 8 }}
         {{- end }}
       {{- include "scalarlm.nodeAffinity" .Values.vllm.nodeAffinityHostnames | nindent 6 }}
 {{- end }}
