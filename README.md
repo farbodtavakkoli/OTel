@@ -2,17 +2,15 @@
 
 Training and inference recipes, datasets, benchmarks, and open-weight models for telecom AI.
 
-OTel research includes a [NeurIPS 2026 Spotlight paper](https://arxiv.org/pdf/2610.07766) in the Evaluations & Datasets Track and a Breakthrough Impact paper accepted to the [ACM AI Leadership Summit 2026](https://arxiv.org/abs/2608.15436). See [selected blog and media coverage](https://github.com/farbodtavakkoli/OTel/blob/main/docs/OTel-selected-coverage.md) of OTel.
-
+OTel research includes a [NeurIPS 2026 Spotlight paper](https://arxiv.org/pdf/2610.07766) in the Evaluations & Datasets Track and a Breakthrough Impact paper accepted to the [ACM AI Leadership Summit 2026](https://arxiv.org/abs/2608.15436). See also the [selected OTel interviews, articles, technical sessions, and open-source assets.](https://github.com/farbodtavakkoli/OTel/blob/main/docs/OTel-selected-assets.md).
 
 <p align="center">
+  <a href="https://github.com/farbodtavakkoli/OTel">OTel Repository</a> |
+  <a href="https://huggingface.co/farbodtavakkoli/models">OTel Models</a> |
+  <a href="https://hub.docker.com/u/farbodatdocker">OTel Containers</a> |
+  <a href="https://huggingface.co/farbodtavakkoli/datasets">OTel Datasets</a> |
   <a href="https://arxiv.org/pdf/2610.07766">Paper (NeurIPS 2026 Spotlight)</a> |
-  <a href="https://arxiv.org/abs/2608.15436">Paper (ACM AI Leadership Summit 2026 Breakthrough Impact)</a> |
-  <a href="https://huggingface.co/collections/farbodtavakkoli/otel-20-llm">OTel-2.0-LLM</a> |
-  <a href="https://huggingface.co/collections/farbodtavakkoli/otel-10-llm">OTel-1.0-LLM</a> |
-  <a href="https://huggingface.co/collections/farbodtavakkoli/otel-10-embedding">OTel-1.0-Embedding</a> |
-  <a href="https://huggingface.co/collections/farbodtavakkoli/otel-10-reranker">OTel-1.0-Reranker</a> |
-  <a href="https://huggingface.co/farbodtavakkoli/datasets">Datasets</a>
+  <a href="https://arxiv.org/abs/2608.15436">Paper (ACM AI Leadership Summit 2026 Breakthrough Impact)</a>
 </p>
 
 Open Telco (OTel) AI is an open ecosystem of telecom datasets, benchmarks, models, and reproducible training and inference recipes. OTel’s mission is to give telecom operators the freedom to choose their models, software, hardware, and infrastructure. With contributions from across the industry, OTel has built a shared, open-source AI foundation that enables operators to build, adapt, and deploy AI on their own terms.
