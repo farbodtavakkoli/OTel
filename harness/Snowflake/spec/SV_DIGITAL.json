@@ -1,0 +1,37 @@
+{
+  "SV_DIGITAL.vq_account_share_by_age": {
+    "original": "How does digital account adoption change with age?",
+    "question": "What share of individual customers (people, not companies) had a digital account in November 2026, by age band?",
+    "required": ["ACCOUNT_SHARE", "AGE_BAND"]
+  },
+  "SV_DIGITAL.vq_account_share_by_segment": {
+    "original": "What share of our customers have a customer-area or App Snow account, by segment?",
+    "question": "What share of our active customers had a customer-area or App Snow account in November 2026, by segment?",
+    "required": ["ACCOUNT_SHARE", "SEGMENT"]
+  },
+  "SV_DIGITAL.vq_chat_resolution_by_reason": {
+    "original": "How often did the virtual assistant resolve chats in 2025, by contact reason?",
+    "question": "In 2025, what share of chats did the virtual assistant resolve, by contact reason?",
+    "required": ["VIRTUAL_ASSISTANT_RESOLUTION_RATE", "CHAT_REASON"]
+  },
+  "SV_DIGITAL.vq_einvoice_share_by_month": {
+    "original": "What share of our invoices were sent electronically each month in 2025?",
+    "question": "What share of our invoices were sent electronically each month in 2025?",
+    "required": ["EINVOICE_SHARE_OF_BILLS", "MONTH_LABEL"]
+  },
+  "SV_DIGITAL.vq_failed_sign_ins": {
+    "original": "How many failed sign-ins and lockouts were there in 2026, by channel?",
+    "question": "How many failed sign-in attempts and account lockouts were there in 2026, by channel?",
+    "required": ["FAILED_SIGN_IN_ATTEMPTS", "LOCKOUTS", "SESSION_CHANNEL"]
+  },
+  "SV_DIGITAL.vq_monthly_active": {
+    "original": "How many customers used their account each month since September 2026, overall and in the App Snow?",
+    "question": "How many customers used their digital account in each month from September 2026 to the end of the data, in any channel and in the App Snow?",
+    "required": ["MONTHLY_ACTIVE_ACCOUNTS", "MONTHLY_ACTIVE_APP_USERS", "MONTH_LABEL"]
+  },
+  "SV_DIGITAL.vq_sessions_by_channel": {
+    "original": "How many sessions were there in October 2026 by channel and sign-in method?",
+    "question": "How many sessions were there in October 2026 by channel and sign-in method?",
+    "required": ["SESSION_COUNT", "SESSION_CHANNEL", "SIGN_IN_METHOD"]
+  }
+}

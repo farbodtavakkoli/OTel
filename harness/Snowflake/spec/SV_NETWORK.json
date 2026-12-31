@@ -1,0 +1,147 @@
+{
+  "SV_NETWORK.vq_5g_sites_by_quarter": {
+    "original": "What share of our radio sites had 5G at the end of each quarter, and how many of those had 3.6 GHz?",
+    "question": "At the end of each quarter, what share of our radio sites on air had 5G, and how many sites had 3.6 GHz (n78)?",
+    "required": ["SHARE_OF_SITES_WITH_5G", "SITES_WITH_N78", "QUARTER"]
+  },
+  "SV_NETWORK.vq_alarms_planned_vs_unplanned": {
+    "original": "How many planned and unplanned alarms were there each month in 2026?",
+    "question": "How many planned and unplanned alarms were there each month in 2026?",
+    "required": ["PLANNED_ALARMS", "UNPLANNED_ALARMS", "MONTH_LABEL"]
+  },
+  "SV_NETWORK.vq_anomaly_events_found": {
+    "original": "Which crowds and storms did the anomaly radar find, and on how many of their hexagon-days?",
+    "question": "For each crowd and storm event checked by the anomaly radar, did the radar find it, on how many hexagon-days did it find it, and how many hexagon-days does the answer key hold for it?",
+    "required": ["EVENT_NAME", "IS_EVENT_FOUND", "EVENT_FOUND_DAYS", "EVENT_KEY_DAYS"]
+  },
+  "SV_NETWORK.vq_anomaly_radar_grading": {
+    "original": "How well did the anomaly radar find the crowds and outages, against the simple rule?",
+    "question": "On the days the anomaly radar was checked, what were the precision and recall of the radar and of the simple rule, for each anomaly model?",
+    "required": ["ANOMALY_PRECISION", "ANOMALY_RECALL", "RULE_PRECISION", "RULE_RECALL", "ANOMALY_MODEL"]
+  },
+  "SV_NETWORK.vq_availability_by_district": {
+    "original": "Which districts had the lowest cell availability in January 2026?",
+    "question": "Which districts had the lowest average cell availability in January 2026?",
+    "required": ["AVG_AVAILABILITY", "DISTRICT"]
+  },
+  "SV_NETWORK.vq_backhaul_upgrades": {
+    "original": "Did the backhaul upgrades relieve the links, and how long after the capacity alert did they go live?",
+    "question": "For the backhaul upgrade work, by quarter, what was the average link utilisation before and after the upgrade, and how many days after the capacity alert did the work go live on average?",
+    "required": ["AVG_BACKHAUL_UTIL_BEFORE_UPGRADE", "AVG_BACKHAUL_UTIL_AFTER_UPGRADE", "AVG_DAYS_ALERT_TO_WORK", "QUARTER"]
+  },
+  "SV_NETWORK.vq_blackout_cells_down": {
+    "original": "How many cells were down in each hour of the blackout on 28 April 2025?",
+    "question": "How many cells were down in each hour of 28 April 2025, the day of the blackout?",
+    "required": ["CELLS_DOWN", "KPI_HOUR"]
+  },
+  "SV_NETWORK.vq_blackout_power": {
+    "original": "How quickly did our sites get mains power back after the blackout of 28 April 2025?",
+    "question": "For the blackout, how many of our sites' power-failure alarms cleared in each hour?",
+    "required": ["POWER_FAILURE_ALARMS", "ALARM_CLEARED_HOUR"]
+  },
+  "SV_NETWORK.vq_capex_by_value": {
+    "original": "How would ranking the capacity upgrades by value have changed each quarter's plan?",
+    "question": "For each quarter's capacity plan, how many site upgrades would ranking the sites by value have kept, deferred and brought forward?",
+    "required": ["UPGRADES_KEPT", "UPGRADES_DEFERRED", "UPGRADES_BROUGHT_FORWARD", "PRIORITY_QUARTER"]
+  },
+  "SV_NETWORK.vq_capex_top_sites": {
+    "original": "Which radio sites should we upgrade first next, by revenue at risk, and does the plan already include them?",
+    "question": "In the latest quarter, which of the radio sites that are candidates for a value-ranked upgrade come first in the value ranking, with each site's revenue at risk and the plan's decision for it?",
+    "required": ["SITE_REVENUE_AT_RISK", "PRIORITY_SITE_CODE", "PRIORITY_DECISION"]
+  },
+  "SV_NETWORK.vq_congested_lte_cells": {
+    "original": "How many LTE cells were congested on 10 or more days in each quarter of 2026?",
+    "question": "In each quarter of 2026, how many LTE cells were congested on 10 or more days, out of how many LTE cells, and what share was that?",
+    "required": ["QUARTER", "CONGESTED_CELLS", "LTE_CELLS", "CONGESTED_SHARE"]
+  },
+  "SV_NETWORK.vq_daily_traffic": {
+    "original": "How much mobile and fixed data did our customers use each day of November 2026?",
+    "question": "How many TB of mobile and of fixed data did our customers use each day of November 2026?",
+    "required": ["DAILY_MOBILE_DATA_TB", "DAILY_FIXED_DATA_TB", "USAGE_DATE"]
+  },
+  "SV_NETWORK.vq_equipment_in_service": {
+    "original": "How much customer equipment of each type was in service at the end of each quarter of 2026?",
+    "question": "How much customer equipment of each type was in service at the end of each quarter of 2026?",
+    "required": ["EQUIPMENT_IN_SERVICE", "QUARTER", "EQUIPMENT_TYPE"]
+  },
+  "SV_NETWORK.vq_fixed_usage_per_line": {
+    "original": "How much did a fixed internet line use per month in 2025, by technology?",
+    "question": "In 2025, how many GB a month did a fixed internet line use on average, by access technology?",
+    "required": ["AVG_FIXED_GB_PER_LINE", "FIXED_ACCESS_TECHNOLOGY"]
+  },
+  "SV_NETWORK.vq_handsets_by_maker": {
+    "original": "Which handset makers lead among the handsets in service, and how many of them support 5G?",
+    "question": "How many mobile handsets were in service for each maker, and what share of them support 5G?",
+    "required": ["HANDSETS_IN_SERVICE", "SHARE_5G_HANDSETS", "DEVICE_MAKER"]
+  },
+  "SV_NETWORK.vq_hourly_profile": {
+    "original": "At what time of day do our customers make the most calls and use the most data?",
+    "question": "How many calls did our customers make, and how many GB of data did they use, in each hour of the day (0 to 23)?",
+    "required": ["HOURLY_CALLS", "HOURLY_DATA_GB", "HOUR_OF_DAY"]
+  },
+  "SV_NETWORK.vq_ipv6_by_quarter": {
+    "original": "What share of our fixed broadband lines had IPv6 at the end of each quarter?",
+    "question": "What share of our fixed broadband lines had IPv6 at the end of each quarter?",
+    "required": ["DUAL_STACK_SHARE", "QUARTER"]
+  },
+  "SV_NETWORK.vq_kristin_cuts": {
+    "original": "Which cables did storm Kristin cut, by medium and infrastructure owner, and how long did the repairs take?",
+    "question": "How many cables did storm Kristin cut, by medium and infrastructure owner, and what was the median repair time in hours?",
+    "required": ["CUT_CABLE_COUNT", "MEDIAN_REPAIR_HOURS", "CUT_MEDIUM", "CUT_INFRASTRUCTURE_OWNER"]
+  },
+  "SV_NETWORK.vq_mobile_data_by_quarter": {
+    "original": "How much mobile data did our customers use each quarter, and what share of it was on 5G?",
+    "question": "How many TB of mobile data did our customers use each quarter, and what share of it was on 5G?",
+    "required": ["MOBILE_DATA_TB", "MOBILE_5G_DATA_SHARE", "QUARTER"]
+  },
+  "SV_NETWORK.vq_mobile_ipv6_by_quarter": {
+    "original": "What share of our active mobile lines had an IPv4v6 data profile at the end of each quarter?",
+    "question": "What share of our active mobile lines had an IPv4v6 data profile at the end of each quarter?",
+    "required": ["MOBILE_DUAL_STACK_SHARE", "QUARTER"]
+  },
+  "SV_NETWORK.vq_notices_by_month": {
+    "original": "How many customers were notified of planned works on the fibre network each month in 2026, and how far ahead?",
+    "question": "For planned works on the fibre network in 2026, how many notices were sent to customers each month, and how many days ahead on average?",
+    "required": ["NOTICES_SENT", "AVG_DAYS_OF_NOTICE", "MONTH_LABEL"]
+  },
+  "SV_NETWORK.vq_numbers_by_origin": {
+    "original": "How many phone numbers were in use at the end of October 2026, by type and origin?",
+    "question": "How many phone numbers were in use at the end of October 2026, by type and origin?",
+    "required": ["NUMBERS_IN_USE", "NUMBER_TYPE", "NUMBER_ORIGIN"]
+  },
+  "SV_NETWORK.vq_plant_by_owner": {
+    "original": "How many km of fibre cable do we have, by medium and infrastructure owner?",
+    "question": "How many km of cable do we have, by kind of cable, medium and infrastructure owner?",
+    "required": ["CABLE_KM", "CABLE_KIND", "CABLE_MEDIUM", "INFRASTRUCTURE_OWNER"]
+  },
+  "SV_NETWORK.vq_plant_works_2026": {
+    "original": "How many OLT software nights and cable diversions were there each month of 2026, and how many customers were notified of plant works?",
+    "question": "How many OLT software nights and cable diversions were there each month of 2026, and how many notices of plant works were sent to customers?",
+    "required": ["OLT_SOFTWARE_WORKS", "CABLE_DIVERSIONS", "NOTICES_SENT", "MONTH_LABEL"]
+  },
+  "SV_NETWORK.vq_resilience_backtest": {
+    "original": "Would ranking cables by exposure have found the latest year's outages better than ranking them by past cuts?",
+    "question": "In the resilience backtest at the top 10% of cable km, what percentage of the latest year's outages did each way of ranking the cables find?",
+    "required": ["BACKTEST_PCT_LOST", "BACKTEST_RANKING"]
+  },
+  "SV_NETWORK.vq_resilience_value": {
+    "original": "Where does hardening the network keep the most customers in service per euro?",
+    "question": "For each kind of asset and hardening measure, leaving out assets with no hardening, what is the median cost in euros per customer-hour kept in service?",
+    "required": ["MEDIAN_EUR_PER_CUSTOMER_HOUR", "ASSET_KIND", "HARDENING"]
+  },
+  "SV_NETWORK.vq_spectrum_fees": {
+    "original": "What spectrum does SnowTelco hold, until when, and what does it pay ANACOM a year?",
+    "question": "For each frequency band and award of SnowTelco's spectrum usage rights, how many MHz does it hold, until when is the licence valid, and what annual fees does it pay?",
+    "required": ["LICENSED_MHZ", "ANNUAL_FEES_EUR", "LICENCE_BAND", "AWARD", "LICENCE_VALID_TO"]
+  },
+  "SV_NETWORK.vq_upgrade_relief": {
+    "original": "Did the capacity upgrades relieve congestion? Show the busy-hour PRB before and after, by band added.",
+    "question": "Did the capacity upgrades relieve congestion? Show the busy-hour PRB before and after, by band added.",
+    "required": ["AVG_PRB_BEFORE_UPGRADE", "AVG_PRB_AFTER_UPGRADE", "CAPACITY_BAND"]
+  },
+  "SV_NETWORK.vq_visitors_by_country": {
+    "original": "Where did the foreign visitors on our network come from between 10 and 23 November 2026?",
+    "question": "From which home countries did the most foreign visitors come on our network between 10 and 23 November 2026, counted in visitor-site-days?",
+    "required": ["VISITOR_SITE_DAYS", "VISITOR_HOME_COUNTRY"]
+  }
+}

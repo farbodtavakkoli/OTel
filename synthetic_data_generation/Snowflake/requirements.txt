@@ -1,0 +1,4 @@
+# Every script needs only the Snowflake connector (Python 3.11 or 3.12).
+snowflake-connector-python>=3.12,<5
+# synthetic/fetch_geography.py, which rebuilds the four map files, also needs:
+#   shapely pyarrow duckdb

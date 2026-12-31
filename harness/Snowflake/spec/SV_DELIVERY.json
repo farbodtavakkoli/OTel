@@ -1,0 +1,67 @@
+{
+  "SV_DELIVERY.vq_contractor_performance": {
+    "original": "How do the installation contractors compare on first-time fix and finishing on time in 2025?",
+    "question": "In 2025, what were the first-time fix rate and the on-target rate of each contractor's work orders?",
+    "required": ["FIRST_TIME_FIX_RATE", "ON_TARGET_RATE", "CONTRACTOR"]
+  },
+  "SV_DELIVERY.vq_failed_first_visit_cost_by_reason": {
+    "original": "What did failed first visits cost in 2025, by reason, and how can each reason be prevented?",
+    "question": "In 2025, for each reason a first visit failed, how many first visits failed, how many days of delay and hours on site did they cost, how many complaints and how much deferred installation revenue did they bring, and how can the reason be prevented?",
+    "required": ["FAILED_FIRST_VISITS", "FAILURE_DELAY_DAYS", "FAILURE_HOURS_ON_SITE", "FAILURE_COMPLAINTS", "DEFERRED_INSTALL_REVENUE_EUR", "FAILED_VISIT_REASON", "PREVENTION"]
+  },
+  "SV_DELIVERY.vq_failed_visits_by_reason": {
+    "original": "Why did technician visits fail in 2025?",
+    "question": "How many technician visits failed in 2025, by failure reason and type of work?",
+    "required": ["FAILED_VISITS", "FAILURE_REASON", "VISIT_WORK_TYPE"]
+  },
+  "SV_DELIVERY.vq_first_time_fix_by_kind": {
+    "original": "What is the first-time fix rate of installations and repairs in 2025, by kind of work?",
+    "question": "What was the first-time fix rate of the work orders of 2025, by kind of work?",
+    "required": ["FIRST_TIME_FIX_RATE", "WORK_KIND"]
+  },
+  "SV_DELIVERY.vq_first_time_right_by_month": {
+    "original": "What share of first technician visits finished the work each complete month of 2026, and how many failed?",
+    "question": "What share of first technician visits finished the work each complete month of 2026, and how many first visits failed?",
+    "required": ["FIRST_TIME_RIGHT_RATE", "FAILED_FIRST_VISITS", "MONTH_LABEL"]
+  },
+  "SV_DELIVERY.vq_first_visit_prevention_scenarios": {
+    "original": "If we prevented 30%, 45% or 60% of each reason for failed first visits in 2025, how many visits, days of waiting, installation revenue and complaints would that save?",
+    "question": "If we prevented 30%, 45% or 60% of the failed first visits of 2025 for each failure reason, how many visits would we save; and at 45%, how many days of waiting would we avoid, how much installation revenue would we bring forward and how many complaints would we avoid?",
+    "required": ["VISITS_SAVED_30PCT", "VISITS_SAVED_45PCT", "VISITS_SAVED_60PCT", "DELAY_DAYS_AVOIDED_45PCT", "REVENUE_BROUGHT_FORWARD_45PCT_EUR", "COMPLAINTS_AVOIDED_45PCT", "FAILED_VISIT_REASON"]
+  },
+  "SV_DELIVERY.vq_lead_time_by_type": {
+    "original": "How long do orders take to complete, by order type, and how many finish after the day the customer asked for?",
+    "question": "For the orders of 2025, how many days on average did they take to complete, and how many finished after the day the customer asked for, by order type?",
+    "required": ["AVG_LEAD_DAYS", "LATE_ORDERS", "ORDER_TYPE"]
+  },
+  "SV_DELIVERY.vq_parcel_delivery_by_month": {
+    "original": "How many parcels did CTT deliver to our customers each month of 2026, and how many on time?",
+    "question": "How many parcels did CTT deliver to our customers each month of 2026, and what share of them was delivered on time?",
+    "required": ["SHIPMENT_COUNT", "ON_TIME_DELIVERY_RATE", "MONTH_LABEL"]
+  },
+  "SV_DELIVERY.vq_pipeline_by_stage": {
+    "original": "How many orders were in flight at the end of September 2026, by stage?",
+    "question": "How many orders were in flight at the end of September 2026, by stage?",
+    "required": ["ORDERS_IN_FLIGHT", "STAGE"]
+  },
+  "SV_DELIVERY.vq_restock_lead_time": {
+    "original": "How many restock requests did we raise in 2025 by kind, and how long did the stock take to arrive?",
+    "question": "How many restock requests did we raise in 2025 by type of request, and how many days on average did the stock take to arrive?",
+    "required": ["RESTOCK_REQUESTS", "AVG_DAYS_TO_FULFIL", "REQUEST_TYPE"]
+  },
+  "SV_DELIVERY.vq_sales_by_channel_2025": {
+    "original": "How many sign-ups and service additions did each sales channel bring in 2025?",
+    "question": "How many sign-ups and service additions did each sales channel bring in 2025?",
+    "required": ["SIGN_UPS", "ADD_ONS", "SALES_CHANNEL"]
+  },
+  "SV_DELIVERY.vq_services_activated": {
+    "original": "How many services of each kind were activated and ceased each quarter of 2025?",
+    "question": "How many services of each kind were activated and ceased each quarter of 2025?",
+    "required": ["SERVICES_ACTIVATED", "SERVICES_CEASED", "QUARTER", "SERVICE_KIND"]
+  },
+  "SV_DELIVERY.vq_stockouts_by_location_type": {
+    "original": "How many stock positions were out of stock at the end of October 2026, by type of location and equipment?",
+    "question": "How many stock positions were out of stock at the end of October 2026, by type of location and type of equipment?",
+    "required": ["STOCKOUTS", "STOCK_LOCATION_TYPE", "STOCK_ITEM_TYPE"]
+  }
+}

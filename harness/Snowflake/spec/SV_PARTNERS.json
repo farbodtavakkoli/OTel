@@ -1,0 +1,37 @@
+{
+  "SV_PARTNERS.vq_clawbacks_by_offering": {
+    "original": "Which offerings sold by dealers were most often clawed back in 2025?",
+    "question": "List the offerings whose dealer commissions were clawed back in 2025, with the number of clawbacks for each.",
+    "required": ["CLAWBACK_COUNT", "SOLD_OFFERING"]
+  },
+  "SV_PARTNERS.vq_commissions_by_dealer_type": {
+    "original": "How much did each type of dealer earn in commissions in 2025, and how much was clawed back?",
+    "question": "How much did each type of dealer earn in commissions in 2025, and how much was clawed back, in euros?",
+    "required": ["COMMISSIONS_EARNED", "CLAWBACK_EUR", "PARTNER_TYPE"]
+  },
+  "SV_PARTNERS.vq_roaming_balance_by_zone": {
+    "original": "What was our net roaming settlement with EU and non-EU partners in 2025?",
+    "question": "What was our net international roaming settlement in 2025 with the partners in each roaming zone, EU and non-EU?",
+    "required": ["NET_SETTLEMENT_EUR", "ROAMING_ZONE"]
+  },
+  "SV_PARTNERS.vq_roaming_traffic_by_quarter": {
+    "original": "How did inbound and outbound roaming traffic compare each quarter?",
+    "question": "How many GB of inbound and of outbound roaming data traffic were there each quarter?",
+    "required": ["INBOUND_ROAMING_GB", "OUTBOUND_ROAMING_GB", "QUARTER"]
+  },
+  "SV_PARTNERS.vq_top_dealers": {
+    "original": "Which dealers sold the most in 2025, and how often were their commissions clawed back?",
+    "question": "Which dealers had the most commissioned sales in 2025, and what share of their commissions were clawed back?",
+    "required": ["COMMISSIONED_SALES", "CLAWBACK_RATE", "PARTNER"]
+  },
+  "SV_PARTNERS.vq_unpaid_settlements": {
+    "original": "Which partner settlements were still unpaid or overdue at the end of the data?",
+    "question": "How many partner settlements, and for what net amount, were not yet settled at the end of the data, by settlement type and status?",
+    "required": ["SETTLEMENT_COUNT", "NET_SETTLEMENT_EUR", "SETTLEMENT_TYPE", "SETTLEMENT_STATUS"]
+  },
+  "SV_PARTNERS.vq_wholesale_traffic_settled": {
+    "original": "Was all the wholesale traffic our partners owe us in 2025 put on a settlement line, by kind of traffic?",
+    "question": "For each kind of wholesale traffic in 2025, how much did our partners owe us, how much of it was put on a settlement line, and what share was that?",
+    "required": ["RECEIVABLE_TRAFFIC_EUR", "SETTLED_RECEIVABLE_EUR", "SETTLEMENT_COVERAGE_RATE", "TRAFFIC_TYPE"]
+  }
+}

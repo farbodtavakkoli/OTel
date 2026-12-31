@@ -1,0 +1,4 @@
+table,column,reason
+PARTY_ROLE,PARTY_RESOURCE_ID,"EA export marks Partyrole._partyResource NOT NULL; in the SID model a PartyRole is optionally a PartyResource (0..1), so most roles (customers, suppliers) have none"
+PARTY_ROLE,MATURITY_MODEL_ID,"EA export marks Partyrole.MaturitymodelID NOT NULL; the maturity-model association is optional (0..1) and already nullable on ENTITY"
+SERVICE_USAGE,NETWORK_SERVICE_ID,"EA export marks Serviceusage.NetworkserviceID NOT NULL; ServiceUsage already references its Service (SERVICE_ID) and the NetworkService link is optional (0..1)"

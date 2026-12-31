@@ -1,0 +1,47 @@
+{
+  "SV_RISK.vq_breach_notifications": {
+    "original": "How fast were personal data breaches notified to CNPD each year, and how many people did they affect?",
+    "question": "For personal data breaches, what was the average time to notify CNPD, in hours, each year, and how many people did the breaches affect?",
+    "required": ["AVG_HOURS_TO_NOTIFY", "PEOPLE_AFFECTED", "YEAR"]
+  },
+  "SV_RISK.vq_consent_shares": {
+    "original": "What share of our active customers consented to e-mail, SMS and telephone marketing and to profiling at the end of October 2026?",
+    "question": "What share of our active customers consented to e-mail, SMS and telephone marketing and to profiling at the end of October 2026?",
+    "required": ["EMAIL_CONSENT_SHARE", "SMS_CONSENT_SHARE", "PHONE_CONSENT_SHARE", "PROFILING_CONSENT_SHARE"]
+  },
+  "SV_RISK.vq_consent_shares_by_segment": {
+    "original": "How do marketing consents differ between customer segments at the end of October 2026?",
+    "question": "At the end of October 2026, what share of the active customers in each segment had given marketing consent, e-mail consent and SMS consent?",
+    "required": ["MARKETING_CONSENT_SHARE", "EMAIL_CONSENT_SHARE", "SMS_CONSENT_SHARE", "SEGMENT"]
+  },
+  "SV_RISK.vq_fraud_by_month": {
+    "original": "How many fraud cases were detected each month, by type?",
+    "question": "How many fraud cases were detected each month, by type of fraud?",
+    "required": ["FRAUD_CASE_COUNT", "MONTH_LABEL", "FRAUD_TYPE"]
+  },
+  "SV_RISK.vq_fraud_by_type": {
+    "original": "How many fraud cases did we have by type, and how long did the investigations take?",
+    "question": "How many fraud cases did we have of each type, and how many days on average did their investigations take to close?",
+    "required": ["FRAUD_CASE_COUNT", "AVG_DAYS_TO_CLOSE", "FRAUD_TYPE"]
+  },
+  "SV_RISK.vq_fraud_detection": {
+    "original": "How were the fraud cases detected, and what did they target?",
+    "question": "How many fraud cases were there for each detection method and target?",
+    "required": ["FRAUD_CASE_COUNT", "DETECTION_METHOD", "FRAUD_TARGET"]
+  },
+  "SV_RISK.vq_network_incidents_by_tier": {
+    "original": "Which losses of network integrity were notified to ANACOM in 2025, at which impact tier?",
+    "question": "In 2025, how many security incidents of the network category were there at each impact tier, and how many accesses did they affect?",
+    "required": ["NETWORK_INTEGRITY_INCIDENTS", "ACCESSES_AFFECTED", "IMPACT_TIER"]
+  },
+  "SV_RISK.vq_security_by_category": {
+    "original": "How many security incidents of each kind did we have in 2025, and how many were notified to the authorities?",
+    "question": "How many security incidents of each category did we have in 2025, and how many of them were notified to the authorities?",
+    "required": ["SECURITY_INCIDENT_COUNT", "INCIDENTS_NOTIFIED", "INCIDENT_CATEGORY"]
+  },
+  "SV_RISK.vq_withdrawals_by_source": {
+    "original": "Where did customers withdraw their marketing consents in 2025, and for which purpose?",
+    "question": "How many consents did customers withdraw in 2025, by the source of the change and the purpose of the consent? Count only the changes that withdrew a consent.",
+    "required": ["CONSENTS_WITHDRAWN", "CONSENT_SOURCE", "PURPOSE"]
+  }
+}

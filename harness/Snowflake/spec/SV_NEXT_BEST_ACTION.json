@@ -1,0 +1,47 @@
+{
+  "SV_NEXT_BEST_ACTION.vq_best_action_mix": {
+    "original": "What is the next best action for our active customers, and how many can we contact now?",
+    "question": "For each next best action, how many active customers is it the decision for, and how many of them can we contact now?",
+    "required": ["CUSTOMERS_DECIDED", "CONTACT_NOW_CUSTOMERS", "ACTION_NAME"]
+  },
+  "SV_NEXT_BEST_ACTION.vq_churn_drivers": {
+    "original": "What does the churn model weigh most?",
+    "question": "Which features does the churn model weigh most, and what is each one's importance?",
+    "required": ["FEATURE_IMPORTANCE", "FEATURE"]
+  },
+  "SV_NEXT_BEST_ACTION.vq_churn_risk_by_segment": {
+    "original": "Which customer segments are most likely to leave in the next two months?",
+    "question": "What is the average probability of churning in the next two months of the scored customers in each segment?",
+    "required": ["AVG_CHURN_PROBABILITY", "SEGMENT"]
+  },
+  "SV_NEXT_BEST_ACTION.vq_contact_channels": {
+    "original": "Through which channels would we contact the customers whose next best action can be taken now?",
+    "question": "How many customers whose next best action can be taken now would we contact through each channel, by action family?",
+    "required": ["CONTACT_NOW_CUSTOMERS", "CHANNEL", "ACTION_FAMILY"]
+  },
+  "SV_NEXT_BEST_ACTION.vq_customer_reasons": {
+    "original": "Why may customer 100001962 leave?",
+    "question": "What are the churn reasons for customer 100001962, in rank order, with each reason's feature, its value and its weight?",
+    "required": ["REASON_RANK", "REASON_FEATURE", "REASON_VALUE", "REASON_FACTOR"]
+  },
+  "SV_NEXT_BEST_ACTION.vq_explained_vs_current": {
+    "original": "How does the explained churn model compare with the current one, and with the best any model could do?",
+    "question": "What are the AUCs of the explained churn model, of the current churn model and of the best any model could do?",
+    "required": ["EXPLAINED_AUC", "CURRENT_MODEL_AUC", "CEILING_AUC"]
+  },
+  "SV_NEXT_BEST_ACTION.vq_held_back": {
+    "original": "Why do marketing actions have to wait, and for how many customers?",
+    "question": "For each reason a marketing action is held back, how many actions are held and for how many customers?",
+    "required": ["HELD_ACTIONS", "CUSTOMERS_WITH_HELD_ACTION", "HOLD_REASON"]
+  },
+  "SV_NEXT_BEST_ACTION.vq_model_test": {
+    "original": "How well does the churn model rank customers: how many left in each risk decile in the test months?",
+    "question": "In the churn model's test months, how many customers left, and what was the churn rate, in each risk decile?",
+    "required": ["TEST_LEAVERS", "TEST_CHURN_RATE", "TEST_DECILE"]
+  },
+  "SV_NEXT_BEST_ACTION.vq_offers_now": {
+    "original": "Which offers should we make now, and what are they worth?",
+    "question": "For each offer action and offering that we can make now, how many customers would we contact, and what is the expected value?",
+    "required": ["CONTACT_NOW_CUSTOMERS", "EXPECTED_VALUE_NOW", "ACTION_NAME", "OFFERING_NAME"]
+  }
+}

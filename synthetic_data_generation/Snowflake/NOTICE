@@ -1,0 +1,67 @@
+SnowTelco: a SID-compliant telecom data model and synthetic data generators, compatible with Snowflake
+Copyright 2026 the SnowTelco authors
+
+This folder's own code is licensed under the Apache License, Version 2.0, like the rest of this repository: see
+LICENSE at the repository's root, or http://www.apache.org/licenses/LICENSE-2.0. Unless required by applicable
+law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language
+governing permissions and limitations under the License.
+
+This is a personal project, not a Snowflake project: it is made and shared in a personal capacity. It is not a
+Snowflake product, solution or service, and Snowflake does not endorse or support it. It is not affiliated with,
+endorsed by or certified by TM Forum. Every customer, person, company and figure in its data is synthetic.
+
+
+Third-party content
+-------------------
+
+The parts below are not licensed under the Apache License by this folder. Each keeps its owner's terms, and it
+is for whoever uses or redistributes them to comply with those terms.
+
+TM Forum Information Framework (SID) model ("Snowflake DLL.sql", and what generator/generate_sid.py generates
+from it: build/*.sql and build/generation_report.json)
+    The SID model (c) TM Forum, as exported from Enterprise Architect. It includes TM Forum's definitions of the
+    model's entities and attributes, which build/10_core_tables_*.sql and build/40_meta_catalog.sql carry as
+    comments. The overrides (overrides/), the generator (generator/) and the Snowflake deployment around them
+    are this folder's own. build/synth/, which synthetic/synth.py renders from synthetic/loads/, is this
+    folder's own code; it names the model's tables and columns.
+
+Map data (synthetic/reference/municipality_areas.csv, district_areas.csv, municipality_land.csv,
+country_points.csv; synthetic/fetch_geography.py rebuilds them from their sources)
+    - Municipal and district outlines: CAOP, (c) Direção-Geral do Território, under CC BY 4.0, through
+      geoapi.pt.
+    - Water areas subtracted from the outlines (municipality_land.csv): Overture Maps Foundation, base water,
+      derived from OpenStreetMap, (c) OpenStreetMap contributors, under the Open Database License (ODbL) 1.0.
+      municipality_land.csv is a derived database and stays under the ODbL.
+    - Country points: Natural Earth, in the public domain.
+
+Names and addresses (synthetic/reference/postal_streets.csv, first_names.csv, surnames.csv)
+    - postal_streets.csv: street-level postal codes from CTT's postal-code file (snapshot of 16 February 2020),
+      as republished by Central de Dados (https://github.com/centraldedados/codigos_postais). CTT's terms apply
+      to the file; we could not confirm the terms under which it may be redistributed.
+    - first_names.csv: given names from IRN's figures as republished by Central de Dados
+      (https://github.com/centraldedados/nomes_proprios), howto.pt and nomesportugueses.blogspot.com, with
+      estimated weights. We could not confirm their terms.
+    - surnames.csv: Wikipedia's list of the most frequent surnames in Portugal (CC BY-SA) and
+      familynames.org (terms not confirmed), with estimated weights.
+
+Operators' offers and prices (synthetic/reference/competitor_offers.csv, market_price_points.csv,
+retail_usage_rates.csv, roaming_zones.csv)
+    Advertised retail prices and terms of the Portuguese operators, from DECO PROteste's comparison tables as
+    published by CNN Portugal (read by OCR), from adslfibra.pt, news sites and the operators' own published
+    terms, each listed with its link in synthetic/reference/sources.csv. We could not confirm the terms of the
+    compiled tables.
+
+Handsets (synthetic/reference/handsets.csv)
+    Vendor shares from StatCounter Global Stats (CC BY-SA 3.0), launch dates from Wikipedia (CC BY-SA), and
+    sample TACs from https://github.com/MoazEb/tac-database (MIT). Those terms apply to that content.
+
+Calibration sources (synthetic/reference/, synthetic/catalog/)
+    Public statistics, regulatory documents and published terms from ANACOM, INE, Banco de Portugal and the
+    other sources listed, with their links, in synthetic/reference/sources.csv and in the source column of each
+    *_rules.csv file. Their figures calibrate the synthetic data; their owners' terms apply to them.
+
+Trademarks
+    TM Forum, Open API, SID and ODA belong to TM Forum and may be its trademarks; they are used only to describe
+    what this folder implements. Snowflake and the Snowflake logo are trademarks of Snowflake Inc. Other names,
+    including the operators, vendors and banks named in the data, may be trademarks of their owners.
