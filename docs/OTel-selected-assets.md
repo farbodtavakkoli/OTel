@@ -12,7 +12,6 @@ Below is a selection of interviews, industry articles, and independent reporting
 - **AWS:** [Watch](https://www.youtube.com/live/9veA7yyX3q4?t=13120s)
 - **Microsoft:** [Watch](https://ignite.microsoft.com/en-US/sessions/1787855008257001tQws-AAAAAAAAAAAAAAAAAAAA?source=partnerdetail)
 - **AMD:** [Watch](https://www.amd.com/en/resources/case-studies/att-achieves-94-efficiency-for-ai-training-with-amd.html)
-- **The Futurum Group:** [Watch](https://webinars.techstronglearning.com/domain-specific-ai-training-at-scale-lessons-from-telecom)
 
 ## Selected Articles
 
@@ -27,7 +26,6 @@ Below is a selection of interviews, industry articles, and independent reporting
 - **Microsoft:** [Article](https://azure.microsoft.com/en-us/blog/att-and-microsoft-scale-trillion-token-workloads-with-microsoft-foundry-and-amd/)
 - **AMD:** [Article](https://newsroom.amd.com/news/aai-2026-att-open-telco-update/)
 - **Google Cloud:** [Article](https://cloud.google.com/blog/topics/telecommunications/open-models-global-networks-how-att-and-gsma-are-accelerating-innovation-with-gemma)
-- **Yahoo Finance:** [Article](https://finance.yahoo.com/technology/ai/articles/t-t-says-not-scared-231933381.html)
 - **GSMA:** [Article](https://www.gsma.com/newsroom/article/atts-otel-2-0-is-now-live-the-largest-and-best-performing-open-source-model-built-for-telecoms/)
 
 ## Selected Technical Sessions
