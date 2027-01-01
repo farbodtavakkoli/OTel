@@ -2,7 +2,7 @@
 
 Open-source models, datasets, benchmarks, harnesses, synthetic data generation pipelines, and hardware-agnostic training and inference recipes for telecom AI
 
-OTel research includes a [NeurIPS 2026 Spotlight paper](https://arxiv.org/pdf/2610.07766) in the Evaluations & Datasets Track and a Breakthrough Impact paper accepted to the [ACM AI Leadership Summit 2026](https://arxiv.org/abs/2608.15436). See also the [selected OTel interviews, articles, technical sessions, and open-source assets.](https://github.com/farbodtavakkoli/OTel/blob/main/docs/OTel-selected-assets.md).
+OTel research includes a [NeurIPS 2026 Spotlight paper](https://arxiv.org/pdf/2610.07766) in the Evaluations & Datasets Track and a Breakthrough Impact paper accepted to the [ACM AI Leadership Summit 2026](https://arxiv.org/abs/2608.15436). See also the [selected OTel interviews, articles, technical sessions, and open-source assets.](https://github.com/farbodtavakkoli/OTel/blob/main/docs/OTel-selected-assets.md)
 
 <p align="center">
   <a href="https://github.com/farbodtavakkoli/OTel">OTel Repository</a> |
