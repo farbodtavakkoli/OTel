@@ -1,0 +1,39 @@
+iso2,voice_zone,data_zone,day_pass,valid_from,valid_to,derivation
+AO,Z2,D3,true,2017-06-15,,"voice zone = median of MEO V2, Vodafone V2, NOS PG_F tiers [2, 2, 2]; data zone from the median price per MB [12.29, 18.23, 16.0] = 16.0; day pass: offered by MEO (Tarifa Diária Mundo) or Vodafone (DTD/GDR) there"
+AT,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+AU,Z4,D2,true,2017-06-15,,"voice zone = median of MEO V2, Vodafone V4, NOS PG_N tiers [2, 4, 4]; data zone from the median price per MB [7.17, 7.0] = 7.08; day pass: offered by MEO (Tarifa Diária Mundo) or Vodafone (DTD/GDR) there"
+BE,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+BR,Z2,D3,true,2017-06-15,,"voice zone = median of MEO V2, Vodafone V2, NOS PG_F tiers [2, 2, 2]; data zone from the median price per MB [7.17, 16.0] = 11.58; day pass: offered by MEO (Tarifa Diária Mundo) or Vodafone (DTD/GDR) there"
+CA,Z2,D3,true,2017-06-15,,"voice zone = median of MEO V2, Vodafone V2, NOS PG_F tiers [2, 2, 2]; data zone from the median price per MB [7.17, 16.0] = 11.58; day pass: offered by MEO (Tarifa Diária Mundo) or Vodafone (DTD/GDR) there"
+CH,Z2,D1,true,2017-06-15,,"voice zone = median of MEO V2, Vodafone V2, NOS PG_C tiers [2, 2, 2]; data zone from the median price per MB [7.17, 0.04, 0.25] = 0.25; day pass: offered by MEO (Tarifa Diária Mundo) or Vodafone (DTD/GDR) there"
+CN,Z3,D2,true,2017-06-15,,"voice zone = median of MEO V3, Vodafone V3, NOS PG_G tiers [3, 3, 3]; data zone from the median price per MB [7.17, 7.0] = 7.08; day pass: offered by MEO (Tarifa Diária Mundo) or Vodafone (DTD/GDR) there"
+CV,Z2,D3,false,2017-06-15,,"voice zone = median of MEO V2, Vodafone V2, NOS PG_F tiers [2, 2, 2]; data zone from the median price per MB [7.17, 18.23, 16.0] = 16.0; no operator day pass found there"
+CZ,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+DE,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+DK,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+ES,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+FI,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+FR,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+GB,Z1,Z1,false,2021-01-01,,"Not regulated since Brexit, but MEO (Z1), NOS (EEA) and Vodafone (EEA) all keep the UK in roam like at home (roaming_zones.csv); SnowTelco does the same"
+GR,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+HR,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+HU,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+IE,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+IS,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+IT,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+JP,Z3,D2,true,2017-06-15,,"voice zone = median of MEO V2, Vodafone V3, NOS PG_N tiers [2, 3, 4]; data zone from the median price per MB [7.17, 7.0] = 7.08; day pass: offered by MEO (Tarifa Diária Mundo) or Vodafone (DTD/GDR) there"
+KR,Z3,D3,true,2017-06-15,,"voice zone = median of MEO V3, Vodafone V3, NOS PG_O tiers [3, 3, 4]; data zone from the median price per MB [12.29, 16.0] = 14.14; day pass: offered by MEO (Tarifa Diária Mundo) or Vodafone (DTD/GDR) there"
+LU,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+MA,Z3,D2,true,2017-06-15,,"voice zone = median of MEO V2, Vodafone V3, NOS PG_G tiers [2, 3, 3]; data zone from the median price per MB [7.17, 7.0] = 7.08; day pass: offered by MEO (Tarifa Diária Mundo) or Vodafone (DTD/GDR) there"
+MT,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+MZ,Z2,D2,true,2017-06-15,,"voice zone = median of MEO V2, Vodafone V2, NOS PG_E tiers [2, 2, 2]; data zone from the median price per MB [7.17, 7.0] = 7.08; day pass: offered by MEO (Tarifa Diária Mundo) or Vodafone (DTD/GDR) there"
+NL,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+NO,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+PL,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+RO,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+SE,Z1,Z1,false,2017-06-15,,EU/EEA: roam like at home (Reg. (EU) 2022/612)
+TR,Z2,D2,true,2017-06-15,,"voice zone = median of MEO V2, Vodafone V2, NOS PG_E tiers [2, 2, 2]; data zone from the median price per MB [7.17, 7.0] = 7.08; day pass: offered by MEO (Tarifa Diária Mundo) or Vodafone (DTD/GDR) there"
+UA,Z2,D2,false,2022-03-01,2025-12-31,Before the EU-Ukraine roaming deal: MEO voice zone 2 / data zone 2 (estimate rows in roaming_zones.csv); no day pass
+UA,Z1,Z1,false,2026-01-01,,"Roam like at home from 1 Jan 2026 (MEO Z1, NOS EEA, Vodafone EEA in roaming_zones.csv)"
+US,Z2,D2,true,2017-06-15,,"voice zone = median of MEO V2, Vodafone V2, NOS PG_E tiers [2, 2, 2]; data zone from the median price per MB [7.17, 7.0] = 7.08; day pass: offered by MEO (Tarifa Diária Mundo) or Vodafone (DTD/GDR) there"
+ZA,Z2,D2,true,2017-06-15,,"voice zone = median of MEO V2, Vodafone V2, NOS PG_E tiers [2, 2, 2]; data zone from the median price per MB [12.29, 7.0] = 9.64; day pass: offered by MEO (Tarifa Diária Mundo) or Vodafone (DTD/GDR) there"

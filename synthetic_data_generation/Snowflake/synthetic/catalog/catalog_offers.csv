@@ -1,0 +1,26 @@
+offer_code,brand,segment,offer_type,name,components,mobile_lines,mobile_data_gb,download_mbps,tv_channels,loyalty_months,launch_date,withdraw_date,description
+SC_FIB200_VOZ,SnowTelco,RES,2P,Snow Net+Voz 200,FIBRE_200|VOICE_FIXED,0,0,200,0,24,2019-03-01,,Fibra 200 Mb e telefone fixo
+SC_FIB500,SnowTelco,RES,1P,Snow Fibra 500,FIBRE_500,0,0,500,0,24,2020-02-01,,Só internet fibra 500 Mb
+SC_CASA500,SnowTelco,RES,3P,Snow Casa 500,FIBRE_500|TV_140|VOICE_FIXED,0,0,500,140,24,2019-03-01,,Fibra 500 Mb + TV 140 canais + telefone fixo
+SC_CASA1G,SnowTelco,RES,3P,Snow Casa 1 Giga,FIBRE_1000|TV_140|VOICE_FIXED,0,0,1000,140,24,2021-05-01,,Fibra 1 Giga + TV 140 canais + telefone fixo
+SC_CASASAT,SnowTelco,RES,3P,Snow Casa Satélite,DSL_30|TV_SAT_100|VOICE_FIXED,0,0,30,100,24,2016-01-01,,Internet 30 Mb + TV por satélite + telefone fixo (zonas sem fibra)
+SC_4_500,SnowTelco,RES,4P,Snow 4 500,FIBRE_500|TV_140|VOICE_FIXED|MOBILE_30GB,1,30,500,140,24,2019-03-01,,Fibra 500 Mb + TV 140 canais + fixo + 1 cartão móvel 30 GB
+SC_4_1G,SnowTelco,RES,4P,Snow 4 1 Giga,FIBRE_1000|TV_140|VOICE_FIXED|MOBILE_30GB|MOBILE_30GB,2,30,1000,140,24,2021-05-01,,Fibra 1 Giga + TV 140 canais + fixo + 2 cartões móveis 30 GB
+SC_5_MAX,SnowTelco,RES,5P,Snow 5 Max,FIBRE_1000|TV_180|VOICE_FIXED|STREAMING|MOBILE_UNL|MOBILE_UNL|MOBILE_UNL|MOBILE_UNL,4,0,1000,180,24,2022-10-01,,Fibra 1 Giga + TV 180 canais + streaming + 4 cartões móveis ilimitados
+SC_MOV10,SnowTelco,RES,MOBILE_POSTPAID,Snow Móvel 10 GB,MOBILE_10GB,1,10,0,0,0,2020-02-01,,Tarifário móvel 10 GB e chamadas ilimitadas
+SC_MOV30,SnowTelco,RES,MOBILE_POSTPAID,Snow Móvel 30 GB,MOBILE_30GB,1,30,0,0,0,2021-05-01,,Tarifário móvel 30 GB e chamadas ilimitadas
+SC_MOVUNL,SnowTelco,RES,MOBILE_POSTPAID,Snow Móvel Ilimitado 5G,MOBILE_UNL,1,0,0,0,0,2022-10-01,,Dados ilimitados 5G e chamadas ilimitadas
+SC_CARTAO,SnowTelco,RES,MOBILE_PREPAID,Snow Cartão,MOBILE_PREPAID,1,15,0,0,0,2010-01-01,,Pré-pago com carregamentos (15 GB por cada 30 dias com carregamento de 15 euros)
+SC_ADD_MOB,SnowTelco,RES,ADDON,Cartão móvel adicional 30 GB,MOBILE_30GB,1,30,0,0,0,2019-03-01,,Cartão adicional para pacotes Snow 4 e Snow 5
+SC_ADD_DESP,SnowTelco,RES,ADDON,Pacote Desporto Premium,TV_SPORTS,0,0,0,6,0,2018-08-01,,Canais de desporto premium
+SC_ADD_CINE,SnowTelco,RES,ADDON,Pacote Cinema & Séries,TV_MOVIES,0,0,0,8,0,2018-08-01,,Canais de cinema e séries
+FL_MOV50,Floco,RES,MOBILE_POSTPAID,Floco 50 GB,MOBILE_50GB,1,50,0,0,0,2025-02-03,,Marca digital sem fidelização: 50 GB e chamadas ilimitadas
+FL_MOVUNL,Floco,RES,MOBILE_POSTPAID,Floco Ilimitado,MOBILE_UNL,1,0,0,0,0,2025-02-03,,Marca digital sem fidelização: dados ilimitados
+FL_FIB500,Floco,RES,1P,Floco Fibra 500,FIBRE_500,0,0,500,0,0,2025-02-03,,Marca digital sem fidelização: fibra 500 Mb
+FL_FIB1G_MOV,Floco,RES,2P,Floco Fibra 1 Giga + Móvel,FIBRE_1000|MOBILE_50GB,1,50,1000,0,0,2025-02-03,,Marca digital sem fidelização: fibra 1 Giga + 1 cartão 50 GB
+SB_MOV20,SnowTelco,BUS,MOBILE_POSTPAID,Snow Empresas Móvel 20 GB,MOBILE_20GB,1,20,0,0,24,2020-02-01,,Tarifário empresarial 20 GB e chamadas ilimitadas
+SB_MOVUNL,SnowTelco,BUS,MOBILE_POSTPAID,Snow Empresas Ilimitado 5G,MOBILE_UNL,1,0,0,0,24,2022-10-01,,Tarifário empresarial ilimitado 5G
+SB_FIB1G_VOZ,SnowTelco,BUS,2P,Snow Empresas Fibra 1 Giga + Voz,FIBRE_1000|VOICE_FIXED,0,0,1000,0,24,2021-05-01,,Fibra 1 Giga empresarial com IP fixo e telefone
+SB_ESCRITORIO,SnowTelco,BUS,4P,Snow Empresas Escritório,FIBRE_1000|VOICE_FIXED|MOBILE_20GB|MOBILE_20GB|MOBILE_20GB,3,20,1000,0,24,2021-05-01,,Fibra 1 Giga + voz + 3 cartões móveis 20 GB para pequenas empresas
+SB_POOL,SnowTelco,BUS,MOBILE_POOL,Snow Empresas Frota (pool partilhado),MOBILE_POOL,1,0,0,0,24,2020-02-01,,Cartão de frota com plafond de dados partilhado pela empresa
+SB_M2M,SnowTelco,BUS,M2M,Snow IoT M2M 1 GB,M2M_1GB,1,1,0,0,24,2019-03-01,,Cartão M2M para equipamentos (terminais de pagamento ou telemetria)
