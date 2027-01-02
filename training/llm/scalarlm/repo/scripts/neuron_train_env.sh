@@ -1,7 +1,10 @@
-unset NKI_COMPILER_FRONTEND NEURON_CC_FLAGS PJRT_DEVICE NEURON_VISIBLE_DEVICES
+# vLLM Neuron sets TORCH_NEURONX_COMPILE_ONLY=1 in the ScalarLM server process and
+# Slurm exports the submitter environment; clear it so training executes on device
+# instead of compiling-only and returning placeholder host reads.
+unset NKI_COMPILER_FRONTEND NEURON_CC_FLAGS PJRT_DEVICE NEURON_VISIBLE_DEVICES TORCH_NEURONX_COMPILE_ONLY
 export PATH="/opt/venv/bin:${PATH}"
 export PYTHONPATH="/app/cray/infra:/app/cray/sdk"
-export LD_LIBRARY_PATH="/opt/aws/neuron/lib"
+export LD_LIBRARY_PATH="/usr/local/lib:/opt/aws/neuron/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 NEURON_CORES=""
 for DEVICE in $(ls /dev | grep -E '^neuron[0-9]+$' | sed 's/^neuron//' | sort -n); do
     for CORE in 0 1 2 3; do
